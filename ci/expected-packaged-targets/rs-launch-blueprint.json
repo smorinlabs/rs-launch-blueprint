@@ -1,5 +1,13 @@
 [
   {
+    "name": "http_client",
+    "kind": ["example"]
+  },
+  {
+    "name": "minimal",
+    "kind": ["example"]
+  },
+  {
     "name": "rs_launch_blueprint",
     "kind": ["lib"]
   }

@@ -48,11 +48,12 @@ impossible to compile:
   `RSLB###` error catalog. Depends on **no** CLI framework, HTTP client or server,
   async runtime, clipboard, idempotency store, or `tracing-subscriber`.
 - **Root standalone library (`rs-launch-blueprint`, `src/`):** `[lib]`-only crate
-  published on crates.io (`default = ["http", "config"]`, optional `mock` and
-  `keychain`). Wires synchronous `HttpProjectsPort` (`ureq` with caller-supplied
-  `HeaderInjector` hook) and optional `KeychainCredentialStore`, and re-exports the
-  curated public API in `src/lib.rs`. Carries **17** unique normal crates with
-  `--no-default-features` and **56** with defaults (`74` with `--all-features`).
+  published on crates.io (`default = ["serde", "http", "config"]`, optional `mock`,
+  `test-util`, and `keychain`). Wires synchronous `HttpProjectsPort` (`ureq` with
+  caller-supplied `with_header_injector` hook) and optional `KeychainCredentialStore`,
+  and re-exports the curated public API inline in `src/lib.rs`. Carries **14** unique
+  normal crates with `--no-default-features` and **56** with defaults (`74` with
+  `--all-features`).
 - **`crates/cli` (`rs-launch-blueprint-cli`):** published CLI crate owning
   `[[bin]] rslbp`, `Exit`, `clap` grammar, output renderers, color, pager,
   prompter, spinner, `ClipboardPort`/`ArboardClipboard`, `FileCrashSink`, and CLI
@@ -75,7 +76,7 @@ impossible to compile:
    and `ProjectsService` translates `None` into `DomainError::NotFound`
    (`RSLB301`, CLI exit `3`, HTTP `404`).
 3. **Sync library & CLI, async web (`R05`, `OV-18`):** `rs-launch-blueprint` pulls
-   zero async runtime crates (**17** normal crates minimal, **56** default).
+   zero async runtime crates (**14** normal crates minimal, **56** default).
    Inside `crates/web`, Axum handlers invoke the synchronous
    `Arc<ErasedProjectsService>` inside `tokio::task::spawn_blocking`, preserving
    the active `tracing::Span`.

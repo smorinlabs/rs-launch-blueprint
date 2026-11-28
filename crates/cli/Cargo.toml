@@ -45,7 +45,7 @@ anyhow = "1.0.104"
 arboard = { version = "3.6.1", default-features = false, features = [
     "wayland-data-control",
 ], optional = true }
-clap = { version = "4.6.6", features = ["derive", "env", "wrap_help"] }
+clap.workspace = true
 clap_complete = "4.6.9"
 indicatif = "0.18"
 inquire = { version = "0.9.4", default-features = false, features = [
@@ -54,27 +54,26 @@ inquire = { version = "0.9.4", default-features = false, features = [
 ] }
 percent-encoding = "2.3.2"
 rs-launch-blueprint = { version = "0.1.0", path = "../.." }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde.workspace = true
+serde_json.workspace = true
 shlex = "2.0.1"
 supports-hyperlinks = "3.2.0"
 tabled = { version = "=0.22.0", default-features = false, features = ["ansi"] }
-tempfile = "3.27.0"
-thiserror = "2.0.20"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tempfile.workspace = true
+thiserror.workspace = true
+tracing = { workspace = true, features = ["attributes"] }
+tracing-subscriber.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = { version = "0.4.4", default-features = false }
 
 [dev-dependencies]
 anstream = { version = "1.0.0", features = ["test"] }
-assert_cmd = "2.2.2"
-httpmock = { version = "0.8.3", default-features = false }
+assert_cmd.workspace = true
 indicatif = { version = "0.18", features = ["in_memory"] }
 insta = "1.48.0"
-predicates = "3.1.4"
-proptest = "1.11.0"
+predicates.workspace = true
+proptest.workspace = true
 
 [lints]
 workspace = true

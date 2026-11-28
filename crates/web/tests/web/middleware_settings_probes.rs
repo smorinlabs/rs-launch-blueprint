@@ -234,7 +234,7 @@ async fn middleware_stack_request_id_traceparent_security_headers_access_log_pan
             "/panic",
             get(|| async {
                 panic!("SECRET_HANDLER_PANIC_999");
-                #[allow(unreachable_code, reason = "panic test handler return type inference")]
+                #[expect(unreachable_code, reason = "panic test handler return type inference")]
                 ""
             }),
         )

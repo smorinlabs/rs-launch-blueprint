@@ -1,6 +1,8 @@
 //! Loopback HTTP adapter contract and schema-drift tests using `httpmock` (`R01`, `R03`, `R05`,
 //! `R48`).
 
+#![cfg(feature = "http")]
+
 use std::sync::{Arc, Mutex};
 
 use httpmock::prelude::*;
@@ -400,9 +402,9 @@ fn http_adapter_header_injector_applies_custom_headers_across_all_methods() {
         then.status(204);
     });
 
-    let port = HttpProjectsPort::new(server.base_url(), Token::new("tok")).with_header_injector(
-        Arc::new(|| vec![("x-custom-trace".to_owned(), "trace-abc".to_owned())]),
-    );
+    let port = HttpProjectsPort::new(server.base_url(), Token::new("tok"))
+        .with_header_injector(|| vec![("x-custom-trace".to_owned(), "trace-abc".to_owned())])
+        .clone();
 
     assert!(port.list(&ProjectQuery::default()).unwrap().is_empty());
     assert!(port.get("p1").unwrap().is_none());

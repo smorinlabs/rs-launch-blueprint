@@ -61,6 +61,7 @@ pub fn resolve_pager_argv(
 ///
 /// On [`Drop`], drops the child's `stdin` handle (sending EOF) BEFORE calling `child.wait()`
 /// so the pager never deadlocks waiting for input.
+#[derive(Debug)]
 pub struct PagerWriter {
     stdin: Option<ChildStdin>,
     child: Child,

@@ -4,9 +4,9 @@
 use std::error::Error as _;
 use std::io;
 
-use rs_launch_blueprint_core::{
-    AuthError, ConfigError, DomainError, ErrorCode, ErrorEnvelope, PortError,
-};
+#[cfg(feature = "serde")]
+use rs_launch_blueprint::ErrorEnvelope;
+use rs_launch_blueprint::{AuthError, ConfigError, DomainError, ErrorCode, PortError};
 
 #[test]
 fn error_code_all_is_pinned_and_append_only() {
@@ -128,6 +128,7 @@ fn config_and_auth_errors_map_to_expected_r67_codes_with_transport_neutral_hints
         path: "bad.toml".into(),
         detail: "expected '='".to_owned(),
         span: Some(4..5),
+        source: None,
     });
     assert_eq!(unparsable.error_code(), ErrorCode::ConfigUnparsable);
 
@@ -152,6 +153,7 @@ fn config_and_auth_errors_map_to_expected_r67_codes_with_transport_neutral_hints
     );
 }
 
+#[cfg(feature = "serde")]
 #[test]
 fn error_envelope_omits_null_hint_and_serializes_exact_r67_keys() {
     let without_hint = ErrorEnvelope::new(ErrorCode::NotFound, "project 'demo' not found", None);
@@ -236,11 +238,13 @@ fn domain_error_to_envelope_and_remaining_hint_branches() {
         path: "/tmp/bad.toml".into(),
         detail: "bad".to_owned(),
         span: None,
+        source: None,
     });
     assert!(cfg_unparsable.hint().unwrap().contains("bad.toml"));
 
     let auth_unavail = DomainError::from(AuthError::StoreUnavailable {
         detail: "locked".to_owned(),
+        source: None,
     });
     assert_eq!(auth_unavail.error_code(), ErrorCode::Io);
     assert!(auth_unavail.hint().is_none());

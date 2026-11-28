@@ -115,8 +115,7 @@ fn mockall_automock_distinguishes_absence_from_failure() {
 #[test]
 fn port_doubles_service_helpers_and_composition_helpers_work() {
     use rs_launch_blueprint::{
-        CreateProjectInput, Paths, ProjectsPort, default_credential_store, in_memory_service,
-        workspace_info,
+        CreateProjectInput, ProjectsPort, in_memory_service, workspace_info,
     };
 
     // workspace_info reports canonical standalone library metadata.
@@ -199,14 +198,13 @@ fn port_doubles_service_helpers_and_composition_helpers_work() {
     );
 
     // default_credential_store composition helper.
-    let paths = Paths::from_roots(
-        "/tmp/c".into(),
-        "/tmp/d".into(),
-        "/tmp/s".into(),
-        "/tmp/k".into(),
-    );
-    let store = default_credential_store(&paths);
-    assert_eq!(store.path(), paths.credentials_file());
+    #[cfg(feature = "config")]
+    {
+        use rs_launch_blueprint::{PathRoots, Paths, default_credential_store};
+        let paths = Paths::from_roots(PathRoots::new("/tmp/c", "/tmp/d", "/tmp/s", "/tmp/k"));
+        let store = default_credential_store(&paths);
+        assert_eq!(store.path(), paths.credentials_file());
+    }
 
     #[cfg(feature = "keychain")]
     {

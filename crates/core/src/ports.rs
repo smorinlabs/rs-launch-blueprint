@@ -1,5 +1,5 @@
 //! Driven-I/O port trait, first-class in-memory fake, spy wrapper, and shared substitutability
-//! contract suite (`R01`, `R03`, `R48`).
+//! contract suite.
 
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -8,24 +8,43 @@ use std::sync::{Arc, Mutex};
 use crate::error::PortError;
 use crate::models::{CreateProjectInput, Project, ProjectQuery};
 
-/// Driven-I/O port for project storage and remote APIs (`R01`, `R03`, `R05`).
+/// Driven-I/O port for project storage and remote APIs.
 ///
 /// Kept strictly dyn-compatible (synchronous methods, no generics, no non-receiver `Self`) so
-/// the composition root can erase concrete adapters to `Arc<dyn ProjectsPort>`.
+/// composition roots can erase concrete adapters to `Arc<dyn ProjectsPort>`.
 ///
 /// Absence on by-identity reads returns `Ok(None)`; transport and protocol failures return `Err`.
 #[cfg_attr(feature = "mock", mockall::automock)]
 pub trait ProjectsPort: Send + Sync {
     /// List projects matching `query`. An empty `Vec` is a complete answer, never an absence.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing store or remote API fails, rejects credentials, or
+    /// returns a malformed response.
     fn list(&self, query: &ProjectQuery) -> Result<Vec<Project>, PortError>;
 
     /// Fetch one project by identity. `Ok(None)` means authoritatively absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing store or remote API fails, rejects credentials, or
+    /// returns a malformed response.
     fn get(&self, id: &str) -> Result<Option<Project>, PortError>;
 
     /// Create a new project and return the persisted representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing store or remote API fails, rejects credentials, or
+    /// reports a conflict.
     fn create(&self, input: &CreateProjectInput) -> Result<Project, PortError>;
 
     /// Delete a project by identity. Returns `Ok(true)` if deleted or `Ok(false)` if absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing store or remote API fails or rejects credentials.
     fn delete(&self, id: &str) -> Result<bool, PortError>;
 }
 
@@ -47,10 +66,25 @@ impl<T: ProjectsPort + ?Sized> ProjectsPort for Arc<T> {
     }
 }
 
-/// Shipped first-class in-memory [`ProjectsPort`] implementation (`R01` F013).
+/// Shipped first-class in-memory [`ProjectsPort`] implementation.
 ///
-/// Unconditional public library item (no `cfg(test)` or feature gate). Uses `std::sync::Mutex`
-/// and maps a poisoned lock to [`PortError::Unavailable`] rather than panicking.
+/// Always compiled without requiring a test-only feature flag. Uses `std::sync::Mutex` and maps
+/// a poisoned lock to [`PortError::Unavailable`] rather than panicking.
+///
+/// # Examples
+///
+/// ```
+/// use rs_launch_blueprint_core::{
+///     CreateProjectInput, InMemoryProjectsPort, ProjectQuery, ProjectsPort,
+/// };
+///
+/// # fn main() -> Result<(), rs_launch_blueprint_core::PortError> {
+/// let port = InMemoryProjectsPort::new();
+/// let created = port.create(&CreateProjectInput::new("Alpha"))?;
+/// assert_eq!(port.list(&ProjectQuery::default())?, vec![created]);
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug)]
 pub struct InMemoryProjectsPort {
     rows: Mutex<Vec<Project>>,
@@ -96,8 +130,12 @@ impl InMemoryProjectsPort {
         }
     }
 
-    /// Configure a fault detail returned as [`PortError::Unavailable`] by subsequent calls
-    /// (`R48` B2 error injection). Pass `None` to clear the fault.
+    /// Configure a fault detail returned as [`PortError::Unavailable`] by subsequent calls for
+    /// error-injection testing. Pass `None` to clear the fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError::Unavailable`] if the internal failure mutex has been poisoned.
     pub fn set_failure(&self, detail: Option<String>) -> Result<(), PortError> {
         let mut guard = lock_port(&self.injected_failure, "in-memory failure lock poisoned")?;
         *guard = detail;
@@ -162,8 +200,9 @@ impl ProjectsPort for InMemoryProjectsPort {
     }
 }
 
-/// Recorded invocation observed by [`RecordingPort`] (`R48` B3).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Recorded invocation observed by [`RecordingPort`].
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PortCall {
     /// Call to [`ProjectsPort::list`].
     List(ProjectQuery),
@@ -181,11 +220,23 @@ pub enum PortCall {
     },
 }
 
-/// Generic spy wrapper recording every call forwarded to an inner [`ProjectsPort`] (`R48`).
+/// Generic spy wrapper recording every call forwarded to an inner [`ProjectsPort`].
 #[derive(Debug)]
 pub struct RecordingPort<P> {
     inner: P,
     calls: Mutex<Vec<PortCall>>,
+}
+
+impl<P: Default> Default for RecordingPort<P> {
+    fn default() -> Self {
+        Self::new(P::default())
+    }
+}
+
+impl<P> From<P> for RecordingPort<P> {
+    fn from(inner: P) -> Self {
+        Self::new(inner)
+    }
 }
 
 impl<P> RecordingPort<P> {
@@ -249,17 +300,16 @@ impl<P: ProjectsPort> ProjectsPort for RecordingPort<P> {
     }
 }
 
-/// Shared substitutability contract suite run against every [`ProjectsPort`] implementation
-/// (`R01` F121, `R03` rule 6).
+/// Shared substitutability contract suite run against any [`ProjectsPort`] implementation.
 ///
 /// # Panics
 ///
 /// Panics with a diagnostic naming `label` if the adapter violates any port invariant.
 pub fn assert_projects_port_contract<P: ProjectsPort>(
     label: &str,
-    make: impl Fn(Vec<Project>) -> P,
+    mut make: impl FnMut(Vec<Project>) -> P,
 ) {
-    // 1. Empty collection read is Ok(vec![]), never an error (R03).
+    // 1. Empty collection read is Ok(vec![]), never an error.
     let empty = make(Vec::new());
     let empty_rows = expect_contract_ok(
         empty.list(&ProjectQuery::default()),
@@ -295,10 +345,7 @@ pub fn assert_projects_port_contract<P: ProjectsPort>(
     assert_eq!(all.len(), 3, "[{label}] expected 3 seeded projects");
 
     let eng = expect_contract_ok(
-        port.list(&ProjectQuery {
-            workspace: Some("eng".to_owned()),
-            limit: None,
-        }),
+        port.list(&ProjectQuery::new().with_workspace("eng")),
         label,
         "list by workspace",
     );
@@ -314,7 +361,7 @@ pub fn assert_projects_port_contract<P: ProjectsPort>(
     );
     assert_eq!(limited.len(), 1, "[{label}] expected limit=1 to cap rows");
 
-    // 3. By-identity read: present -> Ok(Some), absent -> Ok(None) (R03 rule 1).
+    // 3. By-identity read: present -> Ok(Some), absent -> Ok(None).
     let found = expect_contract_ok(port.get("1"), label, "get existing");
     assert_eq!(
         found.as_ref().map(|p| p.name.as_str()),
@@ -330,10 +377,7 @@ pub fn assert_projects_port_contract<P: ProjectsPort>(
 
     // 4. Create then retrieve.
     let created = expect_contract_ok(
-        port.create(&CreateProjectInput {
-            name: "Delta".to_owned(),
-            workspace: Some("ops".to_owned()),
-        }),
+        port.create(&CreateProjectInput::new("Delta").with_workspace("ops")),
         label,
         "create",
     );

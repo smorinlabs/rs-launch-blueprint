@@ -1,8 +1,7 @@
-//! Error taxonomy, stable `RSLB###` error catalog, and typed library errors
-//! (`R67`, `R03`, `R55`, `R56`, `OV-18`).
+//! Error taxonomy, stable `RSLB###` error catalog, and typed library errors.
 //!
 //! Process exit codes and surface-specific error variants (such as CLI clipboard and prompt
-//! interruptions) belong to front-end crates, keeping `crates/core` strictly transport- and
+//! interruptions) belong to front-end crates, keeping the core library transport- and
 //! presentation-neutral.
 
 use std::borrow::Cow;
@@ -11,13 +10,14 @@ use std::io;
 use std::ops::Range;
 use std::path::PathBuf;
 
+#[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// Stable, append-only `error-contract/v1` error code catalog (`R67`).
+/// Stable, append-only `error-contract/v1` error code catalog.
 ///
 /// Wire tokens are produced exclusively by [`ErrorCode::as_str`] using explicit string literals,
-/// never derived from variant names, `Debug`, or discriminants. New variants may only be appended
+/// never derived from variant names, `Debug`, or discriminants. New variants are only appended
 /// to [`ErrorCode::ALL`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -59,7 +59,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    /// Every registered [`ErrorCode`] variant in append-only registration order (`R67`).
+    /// Every registered [`ErrorCode`] variant in append-only registration order.
     pub const ALL: &'static [Self] = &[
         Self::Unexpected,
         Self::Io,
@@ -111,7 +111,7 @@ impl fmt::Display for ErrorCode {
     }
 }
 
-/// Transport and adapter error vocabulary (`R03`, `R67`).
+/// Transport and adapter error vocabulary.
 ///
 /// Deliberately carries **no** `NotFound` variant: absence on a by-identity read is returned as
 /// `Ok(None)` and translated to [`DomainError::NotFound`] by the application use case.
@@ -128,7 +128,7 @@ pub enum PortError {
     /// Transport failure such as DNS, connect, timeout, or TLS error (`RSLB102`).
     #[error("transport failed: {source}")]
     Transport {
-        /// Type-erased underlying transport cause so no HTTP-client type leaks into `core`.
+        /// Type-erased underlying transport cause so no HTTP-client type leaks into the core API.
         #[source]
         source: Box<dyn std::error::Error + Send + Sync + 'static>,
     },
@@ -180,6 +180,24 @@ impl PortError {
         }
     }
 
+    /// Return `true` if the failure is transient and typically safe to retry with backoff.
+    #[must_use]
+    pub const fn is_retryable(&self) -> bool {
+        matches!(self, Self::Transport { .. } | Self::Unavailable { .. })
+    }
+
+    /// Return `true` if the remote API rejected credentials.
+    #[must_use]
+    pub const fn is_unauthorized(&self) -> bool {
+        matches!(self, Self::Unauthorized { .. })
+    }
+
+    /// Return `true` if the remote API reported a conflict or failed precondition.
+    #[must_use]
+    pub const fn is_conflict(&self) -> bool {
+        matches!(self, Self::Conflict { .. })
+    }
+
     /// Optional actionable next step for error envelopes.
     #[must_use]
     pub fn hint(&self) -> Option<Cow<'_, str>> {
@@ -198,7 +216,7 @@ impl PortError {
     }
 }
 
-/// Configuration read, parse, validation, and write errors (`R52`–`R56`, `R67`).
+/// Configuration read, parse, validation, and write errors.
 #[non_exhaustive]
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -220,6 +238,9 @@ pub enum ConfigError {
         detail: String,
         /// Optional byte range of the offending token.
         span: Option<Range<usize>>,
+        /// Optional underlying parser error.
+        #[source]
+        source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
     },
     /// A configuration key's value violated schema constraints (`RSLB203`).
     #[error("invalid value for config key '{key}': {detail}")]
@@ -254,6 +275,13 @@ pub enum ConfigError {
         #[source]
         source: io::Error,
     },
+    /// The platform home directory could not be determined (`RSLB101`).
+    #[error("cannot determine home directory: {source}")]
+    HomeDirUnavailable {
+        /// Underlying home-directory resolution error.
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync + 'static>,
+    },
 }
 
 impl ConfigError {
@@ -265,7 +293,7 @@ impl ConfigError {
             Self::Unparsable { .. } => ErrorCode::ConfigUnparsable,
             Self::InvalidValue { .. } | Self::UnknownKey { .. } => ErrorCode::ConfigInvalid,
             Self::ProhibitedSecretChannel { .. } => ErrorCode::ProhibitedSecretChannel,
-            Self::WriteFailed { .. } => ErrorCode::Io,
+            Self::WriteFailed { .. } | Self::HomeDirUnavailable { .. } => ErrorCode::Io,
         }
     }
 
@@ -283,6 +311,9 @@ impl ConfigError {
                 "fix the TOML syntax in '{}' or remove the file",
                 path.display()
             ))),
+            Self::HomeDirUnavailable { .. } => Some(Cow::Borrowed(
+                "set HOME or XDG_CONFIG_HOME, or supply explicit directory roots",
+            )),
             Self::Unreadable { .. }
             | Self::InvalidValue { .. }
             | Self::UnknownKey { .. }
@@ -291,7 +322,7 @@ impl ConfigError {
     }
 }
 
-/// Credential storage and resolution errors (`R56`, `R67`).
+/// Credential storage and resolution errors.
 #[non_exhaustive]
 #[derive(Debug, Error)]
 pub enum AuthError {
@@ -315,6 +346,9 @@ pub enum AuthError {
     StoreUnavailable {
         /// Sanitized backend error summary.
         detail: String,
+        /// Optional underlying backend error.
+        #[source]
+        source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
     },
 }
 
@@ -340,7 +374,7 @@ impl AuthError {
     }
 }
 
-/// Top-level typed domain error returned by application services (`R03`, `R67`).
+/// Top-level typed domain error returned by application services.
 #[non_exhaustive]
 #[derive(Debug, Error)]
 pub enum DomainError {
@@ -402,7 +436,49 @@ impl DomainError {
         }
     }
 
-    /// Return an optional structured hint naming a concrete next step (`R67`, `R7.6`).
+    /// Return `true` when the error represents an authoritatively absent resource.
+    #[must_use]
+    pub const fn is_not_found(&self) -> bool {
+        matches!(self, Self::NotFound { .. })
+    }
+
+    /// Return `true` when the failure is transient and typically safe to retry with backoff.
+    #[must_use]
+    pub const fn is_retryable(&self) -> bool {
+        matches!(self, Self::Port(err) if err.is_retryable())
+    }
+
+    /// Return `true` when the failure was caused by missing, invalid, or rejected credentials.
+    #[must_use]
+    pub const fn is_auth(&self) -> bool {
+        matches!(
+            self,
+            Self::Auth(_) | Self::Port(PortError::Unauthorized { .. })
+        )
+    }
+
+    /// Return `true` when the failure originated in configuration loading or mutation.
+    #[must_use]
+    pub const fn is_config(&self) -> bool {
+        matches!(self, Self::Config(_))
+    }
+
+    /// Return `true` when the caller supplied invalid input or lacked required input.
+    #[must_use]
+    pub const fn is_usage(&self) -> bool {
+        matches!(self, Self::Usage { .. } | Self::InputUnavailable { .. })
+    }
+
+    /// Return `true` when the operation failed due to a conflict or unmet precondition.
+    #[must_use]
+    pub const fn is_conflict(&self) -> bool {
+        matches!(
+            self,
+            Self::Conflict { .. } | Self::Port(PortError::Conflict { .. })
+        )
+    }
+
+    /// Return an optional structured hint naming a concrete next step.
     #[must_use]
     pub fn hint(&self) -> Option<Cow<'_, str>> {
         match self {
@@ -416,7 +492,7 @@ impl DomainError {
         }
     }
 
-    /// Build the canonical `error-contract/v1` JSON envelope for this error.
+    /// Build the canonical `error-contract/v1` error envelope for this error.
     #[must_use]
     pub fn to_envelope(&self) -> ErrorEnvelope {
         ErrorEnvelope::new(
@@ -428,19 +504,21 @@ impl DomainError {
 }
 
 /// Inner payload of [`ErrorEnvelope`] (`{"code","message","hint"?}`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ErrorBody {
     /// Stable `RSLBddd` error code token.
     pub code: String,
     /// Human-readable error message.
     pub message: String,
     /// Optional structured next-step hint, omitted (never `null`) when absent.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub hint: Option<String>,
 }
 
-/// Machine-readable error envelope defined by `error-contract/v1` (`R67`, CLI R7.8).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Machine-readable error envelope defined by `error-contract/v1`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ErrorEnvelope {
     /// Nested error object (`{"error": { ... }}`).
     pub error: ErrorBody,
@@ -457,5 +535,72 @@ impl ErrorEnvelope {
                 hint,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error as _;
+    use std::io;
+
+    use super::{AuthError, ConfigError, DomainError, ErrorCode, PortError};
+
+    #[test]
+    fn predicates_classify_domain_and_port_errors() {
+        let not_found = DomainError::NotFound {
+            kind: "project",
+            id: "missing".to_owned(),
+        };
+        assert!(not_found.is_not_found());
+        assert!(!not_found.is_retryable());
+        assert!(!not_found.is_auth());
+
+        let transport = PortError::Transport {
+            source: Box::new(io::Error::new(io::ErrorKind::TimedOut, "timeout")),
+        };
+        assert!(transport.is_retryable());
+        assert!(!transport.is_unauthorized());
+        assert!(!transport.is_conflict());
+        let domain_transport = DomainError::from(transport);
+        assert!(domain_transport.is_retryable());
+
+        let unauth = PortError::Unauthorized {
+            detail: "bad token".to_owned(),
+            source: None,
+        };
+        assert!(unauth.is_unauthorized());
+        assert!(DomainError::from(unauth).is_auth());
+
+        let conflict = PortError::Conflict {
+            detail: "dup".to_owned(),
+            source: None,
+        };
+        assert!(conflict.is_conflict());
+        assert!(DomainError::from(conflict).is_conflict());
+
+        let home_err = ConfigError::HomeDirUnavailable {
+            source: Box::new(io::Error::new(io::ErrorKind::NotFound, "no home")),
+        };
+        assert_eq!(home_err.error_code(), ErrorCode::Io);
+        assert!(home_err.hint().is_some());
+        assert!(home_err.source().is_some());
+        assert!(DomainError::from(home_err).is_config());
+
+        let auth_err = AuthError::CredentialsAbsent {
+            detail: "missing".to_owned(),
+        };
+        assert!(DomainError::from(auth_err).is_auth());
+
+        let usage = DomainError::Usage {
+            message: "bad".to_owned(),
+            hint: None,
+        };
+        assert!(usage.is_usage());
+
+        let domain_conflict = DomainError::Conflict {
+            message: "exists".to_owned(),
+            hint: None,
+        };
+        assert!(domain_conflict.is_conflict());
     }
 }

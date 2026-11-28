@@ -38,6 +38,10 @@ jobs:
             os: ubuntu-latest
             toolchain: beta
             lane: next-toolchain
+          - name: minimal-versions-linux
+            os: ubuntu-latest
+            toolchain: nightly
+            lane: minimal-versions
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,10 +51,17 @@ jobs:
         with:
           toolchain: ${{ matrix.toolchain }}
       - name: Install cargo-nextest and just
+        if: matrix.lane != 'minimal-versions'
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.146,just@1.58.0
+      - name: Install cargo-hack and cargo-minimal-versions
+        if: matrix.lane == 'minimal-versions'
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-hack@0.6.46,cargo-minimal-versions@0.1.39
       - name: Install lefthook 2.1.14 for repo-hygiene integration test
+        if: matrix.lane != 'minimal-versions'
         shell: bash
         run: |
           set -euo pipefail
@@ -102,6 +113,13 @@ jobs:
           rustc --version
           cargo nextest run --locked --profile ci --workspace --all-features
           cargo test --doc --locked --workspace --all-features
+      - name: Verify declared lower-bound dependency versions (minimal-versions)
+        if: matrix.lane == 'minimal-versions'
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          rustc --version
+          cargo minimal-versions check --workspace --ignore-private --direct
 
   report:
     name: report scheduled failure

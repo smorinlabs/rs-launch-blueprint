@@ -137,6 +137,10 @@ impl fmt::Debug for OtelGuard {
 
 impl OtelGuard {
     /// Flush and shut down the tracer provider within its configured timeout budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a formatted diagnostic string if the OpenTelemetry exporter fails to flush or shut down.
     pub fn shutdown_blocking(self) -> Result<(), String> {
         self.provider
             .shutdown_with_timeout(self.shutdown_timeout)

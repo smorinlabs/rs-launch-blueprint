@@ -423,6 +423,11 @@ pub enum ParseShortCircuit {
 }
 
 /// Parse `argv` (including `argv[0]`) with `clap::Command::try_get_matches_from` (`R60`).
+///
+/// # Errors
+///
+/// Returns [`ParseShortCircuit::DisplayHelp`] when `--help`/`-h` is requested, or
+/// [`ParseShortCircuit::UsageError`] when argument parsing fails.
 pub fn parse_cli(argv: &[OsString]) -> Result<ParsedCli, ParseShortCircuit> {
     let cmd = Cli::command();
     match cmd.try_get_matches_from(argv) {
@@ -467,6 +472,10 @@ pub fn render_version_line() -> String {
 }
 
 /// Generate a shell completion script for `shell` into `out` (`R60` F268).
+///
+/// # Errors
+///
+/// Returns an [`io::Error`] if writing the generated completion bytes to `out` fails.
 pub fn generate_completion(shell: Shell, out: &mut dyn Write) -> io::Result<()> {
     let mut cmd = Cli::command();
     let mut buf = Vec::new();

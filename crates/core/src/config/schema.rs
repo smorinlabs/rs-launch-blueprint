@@ -1,4 +1,4 @@
-//! Typed configuration schema, enums, overrides, and typestate validation wrapper (`R55`).
+//! Typed configuration schema, enums, overrides, and typestate validation wrapper.
 
 use std::fmt;
 use std::num::NonZeroU32;
@@ -7,11 +7,13 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::validate;
+use crate::config::validate::{self, is_prohibited_secret_key};
+use crate::config::writer::WRITABLE_KEYS;
 use crate::error::ConfigError;
 
 /// Default human/machine output format (`[output].format`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     /// Human-readable table output (default).
@@ -63,7 +65,7 @@ impl FromStr for OutputFormat {
 }
 
 /// Terminal color policy (`[output].color`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ColorPreference {
     /// Enable color when stderr/stdout is a TTY and `NO_COLOR` is unset (default).
@@ -110,15 +112,17 @@ impl FromStr for ColorPreference {
     }
 }
 
-/// Diagnostic log level (`[logging].level`, `[logging].file-level`, `R58`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+/// Diagnostic log level (`[logging].level`, `[logging].file-level`).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevel {
     /// Disable all diagnostic logging.
     Off,
     /// Errors only.
     Error,
-    /// Warnings and errors (default CLI baseline).
+    /// Warnings and errors (default baseline).
     #[default]
     Warn,
     /// Informational operational milestones and above.
@@ -172,8 +176,9 @@ impl FromStr for LogLevel {
     }
 }
 
-/// File sink serialization format (`[logging].file-format`, `R59`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// File sink serialization format (`[logging].file-format`).
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FileLogFormat {
     /// Plain ANSI-free human-readable text lines (default).
@@ -217,7 +222,7 @@ impl FromStr for FileLogFormat {
 }
 
 /// `[output]` configuration section.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OutputConfig {
     /// Default output format.
@@ -228,8 +233,8 @@ pub struct OutputConfig {
     pub limit: Option<NonZeroU32>,
 }
 
-/// `[logging]` configuration section (`R58`, `R59`).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// `[logging]` configuration section.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LoggingConfig {
     /// Default console diagnostic log level.
@@ -244,10 +249,10 @@ pub struct LoggingConfig {
     pub file_level: Option<LogLevel>,
 }
 
-/// Top-level typed configuration document (`R55`).
+/// Top-level typed configuration document.
 ///
-/// Deliberately contains no `token` or secret field (`R56`) and uses no `#[serde(flatten)]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// Deliberately contains no `token` or secret field and uses no `#[serde(flatten)]`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ConfigFile {
     /// `[output]` settings.
@@ -256,8 +261,8 @@ pub struct ConfigFile {
     pub logging: LoggingConfig,
 }
 
-/// Sparse overrides applied from environment variables (rung 2) or CLI flags (rung 1).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+/// Sparse overrides applied from environment variables or command-line flags.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct ConfigOverrides {
     /// Override for `[output].format`.
     pub output_format: Option<OutputFormat>,
@@ -275,29 +280,52 @@ pub struct ConfigOverrides {
     pub logging_file_level: Option<LogLevel>,
 }
 
-/// Unvalidated TOML configuration table prior to schema validation (`R55`).
-#[derive(Debug, Clone)]
+/// Unvalidated TOML configuration table prior to schema validation.
+#[derive(Debug, Clone, PartialEq)]
 pub struct UnvalidatedConfig {
     table: toml::Table,
 }
 
 impl UnvalidatedConfig {
-    /// Wrap a parsed `toml::Table` for schema validation.
+    /// Wrap a parsed `toml::Table` for schema validation inside the config subsystem.
     #[must_use]
-    pub const fn from_table(table: toml::Table) -> Self {
+    pub(crate) const fn from_table(table: toml::Table) -> Self {
         Self { table }
     }
 
     /// Parse a raw TOML string into an [`UnvalidatedConfig`].
-    pub fn parse_str(raw: &str) -> Result<Self, toml::de::Error> {
-        let table: toml::Table = toml::from_str(raw)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::Unparsable`] if `raw` is not a valid TOML document.
+    pub fn parse_str(raw: &str) -> Result<Self, ConfigError> {
+        let table: toml::Table = toml::from_str(raw).map_err(|err| ConfigError::Unparsable {
+            path: PathBuf::from("<memory>"),
+            detail: err.message().to_owned(),
+            span: err.span(),
+            source: Some(Box::new(err)),
+        })?;
         Ok(Self { table })
     }
 
-    /// Borrow the underlying raw `toml::Table`.
+    /// Return `true` if `key` (top-level or dotted section path, e.g. `"output"` or
+    /// `"output.format"`) is present in the parsed document.
     #[must_use]
-    pub const fn as_table(&self) -> &toml::Table {
-        &self.table
+    pub fn has_key(&self, key: &str) -> bool {
+        let mut segments = key.split('.');
+        let Some(first) = segments.next() else {
+            return false;
+        };
+        let Some(mut current) = self.table.get(first) else {
+            return false;
+        };
+        for seg in segments {
+            let Some(next) = current.as_table().and_then(|t| t.get(seg)) else {
+                return false;
+            };
+            current = next;
+        }
+        true
     }
 
     /// Validate every key in deterministic sorted order, collecting all issues and unknown keys.
@@ -307,19 +335,25 @@ impl UnvalidatedConfig {
     }
 }
 
-/// Validated configuration guaranteed to have passed schema validation (`R55` typestate gate).
-#[derive(Debug, Clone, PartialEq, Eq)]
+impl FromStr for UnvalidatedConfig {
+    type Err = ConfigError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s)
+    }
+}
+
+/// Validated configuration guaranteed to have passed schema validation.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct ValidConfig {
     inner: ConfigFile,
 }
 
 impl ValidConfig {
-    /// Construct a [`ValidConfig`] holding built-in defaults (rung 6).
+    /// Construct a [`ValidConfig`] holding built-in defaults.
     #[must_use]
     pub fn defaults() -> Self {
-        Self {
-            inner: ConfigFile::default(),
-        }
+        Self::default()
     }
 
     /// Construct from a validated [`ConfigFile`] inside the config subsystem.
@@ -337,6 +371,41 @@ impl ValidConfig {
     #[must_use]
     pub fn into_inner(self) -> ConfigFile {
         self.inner
+    }
+
+    /// Read a schema-checked dotted configuration key (for example, `"output.format"`).
+    ///
+    /// Returns `Ok(None)` for optional keys that are unset (such as `"output.limit"` or
+    /// `"logging.file"`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::ProhibitedSecretChannel`] if `key` names a secret channel, or
+    /// [`ConfigError::UnknownKey`] if `key` is not in [`WRITABLE_KEYS`].
+    pub fn value(&self, key: &str) -> Result<Option<String>, ConfigError> {
+        if is_prohibited_secret_key(key) {
+            return Err(ConfigError::ProhibitedSecretChannel {
+                key: key.to_owned(),
+            });
+        }
+        let cfg = &self.inner;
+        match key {
+            "output.format" => Ok(Some(cfg.output.format.as_str().to_owned())),
+            "output.color" => Ok(Some(cfg.output.color.as_str().to_owned())),
+            "output.limit" => Ok(cfg.output.limit.map(|n| n.to_string())),
+            "logging.level" => Ok(Some(cfg.logging.level.as_str().to_owned())),
+            "logging.file" => Ok(cfg
+                .logging
+                .file
+                .as_ref()
+                .map(|p| p.to_string_lossy().into_owned())),
+            "logging.file-format" => Ok(Some(cfg.logging.file_format.as_str().to_owned())),
+            "logging.file-level" => Ok(cfg.logging.file_level.map(|l| l.as_str().to_owned())),
+            _ => Err(ConfigError::UnknownKey {
+                key: key.to_owned(),
+                valid_keys: WRITABLE_KEYS.to_vec(),
+            }),
+        }
     }
 
     /// Return a new [`ValidConfig`] with any `Some` fields in `overrides` applied on top.
@@ -368,8 +437,20 @@ impl ValidConfig {
     }
 }
 
-/// A single schema validation diagnostic anchored to a dotted TOML key path (`R55`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+impl AsRef<ConfigFile> for ValidConfig {
+    fn as_ref(&self) -> &ConfigFile {
+        &self.inner
+    }
+}
+
+impl From<ValidConfig> for ConfigFile {
+    fn from(valid: ValidConfig) -> Self {
+        valid.inner
+    }
+}
+
+/// A single schema validation diagnostic anchored to a dotted TOML key path.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ValidationIssue {
     /// Dotted configuration key path (for example, `"output.format"` or `"output"`).
     pub path: String,
@@ -383,8 +464,8 @@ impl fmt::Display for ValidationIssue {
     }
 }
 
-/// Aggregated validation outcome produced by [`UnvalidatedConfig::validate`] (`R55`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Aggregated validation outcome produced by [`UnvalidatedConfig::validate`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ValidationReport {
     /// Validated configuration with invalid leaves fallen back to defaults.
     pub config: ValidConfig,
@@ -403,5 +484,41 @@ impl ValidationReport {
         self.issues.is_empty()
             && self.unknown_keys.is_empty()
             && self.prohibited_secret_keys.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error as _;
+    use std::str::FromStr;
+
+    use super::{ConfigError, ConfigFile, OutputFormat, UnvalidatedConfig, ValidConfig};
+
+    #[test]
+    fn unvalidated_config_parses_inspects_keys_and_preserves_parse_source() {
+        let parsed: UnvalidatedConfig = "[output]\nformat = \"json\"\n".parse().expect("parse");
+        assert!(parsed.has_key("output"));
+        assert!(parsed.has_key("output.format"));
+        assert!(!parsed.has_key("output.missing"));
+        assert!(!parsed.has_key("logging"));
+
+        let err = UnvalidatedConfig::from_str("[broken").expect_err("invalid toml");
+        assert!(matches!(err, ConfigError::Unparsable { .. }));
+        assert!(err.source().is_some());
+
+        let report = parsed.validate();
+        assert!(report.is_clean());
+        assert_eq!(report.config.as_ref().output.format, OutputFormat::Json);
+        let owned: ConfigFile = report.config.into();
+        assert_eq!(owned.output.format, OutputFormat::Json);
+    }
+
+    #[test]
+    fn from_table_validates_non_table_sections_and_defaults() {
+        let bad_section: toml::Table =
+            toml::from_str("output = 5\nlogging = \"bad\"\n").expect("toml");
+        let report = UnvalidatedConfig::from_table(bad_section).validate();
+        assert_eq!(report.issues.len(), 2);
+        assert_eq!(report.config, ValidConfig::default());
     }
 }

@@ -28,6 +28,10 @@ pub const fn is_machine_format(format: OutputFormat) -> bool {
 ///
 /// Rejects `--json` paired with any explicit `-o`/`--output <format>` (including `-o json`) with
 /// `RSLB201` (exit `2`).
+///
+/// # Errors
+///
+/// Returns [`DomainError::Usage`] when `--json` is combined with an explicit `--output` flag.
 pub fn resolve_output_format(
     explicit_flag: Option<OutputFormat>,
     env_output: Option<OutputFormat>,
@@ -84,6 +88,10 @@ pub trait CliView {
     }
 
     /// Structured JSON wire representation (`R66`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`serde_json::Error`] if serializing the view into a JSON value fails.
     fn to_json_value(&self) -> Result<serde_json::Value, serde_json::Error>;
 }
 
@@ -476,6 +484,10 @@ fn json_io_error(err: serde_json::Error) -> io::Error {
 ///
 /// Only `OutputFormat::Table` consults `caps` or `rows_rich`; `Json`, `Markdown`, and `Name`
 /// emit zero ANSI/OSC escape bytes under all terminal states (`R66` AC11).
+///
+/// # Errors
+///
+/// Returns an [`io::Error`] if JSON serialization or writing to `out` fails.
 pub fn render_view(
     view: &dyn CliView,
     format: OutputFormat,
@@ -496,12 +508,16 @@ pub fn render_view(
             }
             Ok(())
         }
-        OutputFormat::Table => render_table(view, caps, out),
+        OutputFormat::Table | _ => render_table(view, caps, out),
     }
 }
 
 /// Render version output adhering to R60 F267 option (b): single line `rslbp <semver>\n` for
 /// human/name modes and `{"version","target","rustc"}` JSON for `-o json` / `--json`.
+///
+/// # Errors
+///
+/// Returns an [`io::Error`] if rendering or writing to `out` fails.
 pub fn render_version(format: OutputFormat, out: &mut dyn Write) -> io::Result<()> {
     match format {
         OutputFormat::Json => {
@@ -516,7 +532,9 @@ pub fn render_version(format: OutputFormat, out: &mut dyn Write) -> io::Result<(
             };
             render_view(&view, OutputFormat::Markdown, TermCaps::plain(), out)
         }
-        OutputFormat::Table | OutputFormat::Name => out.write_all(render_version_line().as_bytes()),
+        OutputFormat::Table | OutputFormat::Name | _ => {
+            out.write_all(render_version_line().as_bytes())
+        }
     }
 }
 
@@ -611,6 +629,11 @@ fn port_io_error(source: io::Error) -> DomainError {
 ///
 /// When `no_clobber` is `true` and `target` already exists, returns [`DomainError::Conflict`]
 /// (`RSLB501`, exit `5`) without modifying the existing file.
+///
+/// # Errors
+///
+/// Returns [`DomainError::Conflict`] when `no_clobber` prevents overwriting an existing file, or
+/// [`DomainError::Port`] wrapping the underlying I/O error if creating, syncing, or renaming fails.
 pub fn write_output_file_atomic(
     target: &Path,
     bytes: &[u8],
@@ -652,6 +675,10 @@ pub fn write_output_file_atomic(
 ///
 /// - Machine formats (`json`, `name`): one JSON line `{"error":{"code","message","hint"?}}\n`.
 /// - Human formats (`table`, `markdown`): `error[<CODE>]: <message>\n` plus optional `hint: <text>\n`.
+///
+/// # Errors
+///
+/// Returns an [`io::Error`] if serializing or writing the formatted error to `err` fails.
 pub fn render_error(
     code: ErrorCode,
     message: &str,

@@ -89,6 +89,10 @@ pub fn encode_cursor(id: &str) -> String {
 }
 
 /// Decode an opaque pagination cursor back into its underlying resource identifier (`R72`).
+///
+/// # Errors
+///
+/// Returns [`CursorError`] if `cursor` is empty, not valid unpadded URL-safe base64, or not UTF-8.
 pub fn decode_cursor(cursor: &str) -> Result<String, CursorError> {
     if cursor.is_empty() {
         return Err(CursorError::Empty);

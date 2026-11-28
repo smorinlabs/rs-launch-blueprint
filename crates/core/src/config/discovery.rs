@@ -1,4 +1,4 @@
-//! Layered configuration discovery, upward project walk, and documented precedence (`R54`).
+//! Layered configuration discovery, upward project walk, and documented precedence.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::paths::{CONFIG_FILE_NAME, PROJECT_CONFIG_DIR, Paths, TOOL_NAME};
 
-/// Pinned six-rung configuration precedence order (`R54` AC9, CLI Design Standard R5.1).
+/// Pinned six-rung configuration precedence order.
 pub const PRECEDENCE_CHAIN_DOC: &str = "\
 Configuration precedence (highest to lowest):
 1. Command-line flags
@@ -16,13 +16,14 @@ Configuration precedence (highest to lowest):
 5. System config file ($XDG_CONFIG_DIRS/rslbp/rslbp_config.toml, fallback /etc/xdg)
 6. Built-in defaults";
 
-/// Pinned layered TOML merge strategy (`R54` AC11).
+/// Pinned layered TOML merge strategy.
 pub const MERGE_STRATEGY_DOC: &str = "\
 Layered TOML tables merge recursively across configuration tiers, while scalars and arrays \
 replace wholesale with the nearer tier winning.";
 
-/// Origin of an explicit configuration path override (`R54` AC4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Origin of an explicit configuration path override.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ExplicitOrigin {
     /// Supplied via `--config <PATH>`.
     Flag,
@@ -30,8 +31,9 @@ pub enum ExplicitOrigin {
     Env,
 }
 
-/// Precedence tier of a configuration file source (`R54`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Precedence tier of a configuration file source.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ConfigTier {
     /// System-wide configuration (`$XDG_CONFIG_DIRS` or `/etc/xdg`).
     System,
@@ -44,7 +46,7 @@ pub enum ConfigTier {
 }
 
 /// A discovered or explicitly supplied configuration file source.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ConfigSource {
     /// Filesystem path to the TOML document.
     pub path: PathBuf,
@@ -53,22 +55,22 @@ pub struct ConfigSource {
 }
 
 /// Pure inputs for [`discover_config_sources`] and [`crate::load_config`].
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConfigDiscoveryInputs<'a> {
     /// Value of `--config <PATH>`, if supplied.
     pub explicit_flag: Option<&'a Path>,
-    /// Value of `RSLBP_CONFIG`, if set (empty value ignored per F242).
+    /// Value of `RSLBP_CONFIG`, if set (empty value treated as unset).
     pub explicit_env: Option<&'a OsStr>,
     /// Starting directory for the upward project config walk.
     pub cwd: &'a Path,
-    /// Resolved per-user XDG paths (`R57`).
+    /// Resolved per-user XDG paths.
     pub paths: &'a Paths,
     /// Raw value of `$XDG_CONFIG_DIRS` (`None` falls back to `/etc/xdg`).
     pub xdg_config_dirs: Option<&'a OsStr>,
 }
 
 /// Resolve system configuration file candidates from `$XDG_CONFIG_DIRS` in priority order
-/// (highest-priority directory first, `R54` AC2).
+/// (highest-priority directory first).
 ///
 /// Per the XDG Base Directory Specification, relative entries are ignored. When unset, empty, or
 /// containing no absolute paths, falls back to `/etc/xdg/rslbp/rslbp_config.toml`.
@@ -96,11 +98,10 @@ pub fn discover_system_config_files(xdg_config_dirs: Option<&OsStr>) -> Vec<Path
 }
 
 /// Walk upward from `start` looking for `.rslbp/rslbp_config.toml`, stopping inclusively at a
-/// `.git` directory/file or a Cargo workspace root (`Cargo.toml` containing `[workspace]`,
-/// `R54` AC7 / AC7b).
+/// `.git` directory/file or a Cargo workspace root (`Cargo.toml` containing `[workspace]`).
 #[must_use]
-pub fn discover_project_config_file(start: &Path) -> Option<PathBuf> {
-    for dir in start.ancestors() {
+pub fn discover_project_config_file(start: impl AsRef<Path>) -> Option<PathBuf> {
+    for dir in start.as_ref().ancestors() {
         let candidate = dir.join(PROJECT_CONFIG_DIR).join(CONFIG_FILE_NAME);
         if candidate.is_file() {
             return Some(candidate);
@@ -135,10 +136,10 @@ fn is_cargo_workspace_root(dir: &Path) -> bool {
 }
 
 /// Discover configuration file sources ordered from lowest to highest precedence so callers can
-/// merge them sequentially (`R54`).
+/// merge them sequentially.
 ///
 /// When `explicit_flag` or a non-empty `explicit_env` is present, all discovered layers are
-/// suppressed and only that single explicit source is returned (`R54` AC4).
+/// suppressed and only that single explicit source is returned.
 #[must_use]
 pub fn discover_config_sources(inputs: &ConfigDiscoveryInputs<'_>) -> Vec<ConfigSource> {
     if let Some(flag_path) = inputs.explicit_flag {

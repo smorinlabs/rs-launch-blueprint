@@ -539,7 +539,16 @@ fn standalone_library_dependency_trees_contain_zero_cli_or_web_crates() {
             );
         }
         if extra_args == ["--no-default-features"] {
-            for opt_crate in ["ureq ", "toml ", "toml_edit ", "etcetera ", "keyring-core "] {
+            for opt_crate in [
+                "ureq ",
+                "toml ",
+                "toml_edit ",
+                "etcetera ",
+                "keyring-core ",
+                "serde ",
+                "serde_core ",
+                "serde_derive ",
+            ] {
                 assert!(
                     !tree.contains(opt_crate),
                     "--no-default-features library tree must omit optional `{opt_crate}`:\n{tree}"

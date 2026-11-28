@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use rs_launch_blueprint::{
-    DomainError, ErrorCode, InMemoryProjectsPort, OutputFormat, Paths, Project, ProjectQuery,
-    ProjectsPort, workspace_info,
+    DomainError, ErrorCode, InMemoryProjectsPort, OutputFormat, PathRoots, Paths, Project,
+    ProjectQuery, ProjectsPort, workspace_info,
 };
 use rs_launch_blueprint_cli::{
     CliError, CliRuntime, ClipboardError, ClipboardPort, ConfigPathView, ConfigShowView,
@@ -34,12 +34,7 @@ fn args(slice: &[&str]) -> Vec<OsString> {
 }
 
 fn temp_paths(tmp: &TempDir) -> Paths {
-    Paths::from_roots(
-        tmp.path().join("config"),
-        tmp.path().join("data"),
-        tmp.path().join("state"),
-        tmp.path().join("cache"),
-    )
+    Paths::from_roots(PathRoots::under(tmp.path()))
 }
 
 fn sample_projects() -> Vec<Project> {

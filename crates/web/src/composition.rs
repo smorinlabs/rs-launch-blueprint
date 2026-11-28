@@ -37,7 +37,7 @@ pub fn in_memory_rate_limit_store(settings: &WebSettings) -> Arc<dyn RateLimitSt
 pub fn web_http_projects_port(base_url: impl Into<String>, token: Token) -> HttpProjectsPort {
     let port = HttpProjectsPort::new(base_url, token);
     #[cfg(feature = "otel")]
-    let port = port.with_header_injector(Arc::new(crate::otel::outbound_trace_headers));
+    let port = port.with_header_injector(crate::otel::outbound_trace_headers);
     port
 }
 

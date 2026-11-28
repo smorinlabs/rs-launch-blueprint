@@ -4,19 +4,29 @@
 //! invariants across the input space with automatic shrinking and committed
 //! `proptest-regressions/` replay.
 
+#![cfg(any(feature = "serde", feature = "config"))]
+
+#[cfg(feature = "config")]
 use std::fs;
+#[cfg(feature = "config")]
 use std::num::NonZeroU32;
+#[cfg(feature = "config")]
 use std::str::FromStr;
 
 use proptest::prelude::*;
+#[cfg(feature = "config")]
 use rs_launch_blueprint::{
-    ColorPreference, ConfigDiscoveryInputs, ErrorCode, ErrorEnvelope, FileLogFormat, LogLevel,
-    OutputFormat, Paths, Project, load_config, set_config_value,
+    ColorPreference, ConfigDiscoveryInputs, FileLogFormat, LogLevel, OutputFormat, PathRoots,
+    Paths, load_config, set_config_value,
 };
+#[cfg(feature = "serde")]
+use rs_launch_blueprint::{ErrorCode, ErrorEnvelope, Project};
+#[cfg(feature = "config")]
 use tempfile::TempDir;
 
 /// Non-control Unicode text strategy matching py's alphabet narrowing so
 /// properties test our serialization round-trip rather than control-byte quirks.
+#[cfg(feature = "serde")]
 fn safe_text() -> impl Strategy<Value = String> {
     proptest::collection::vec(
         any::<char>().prop_filter("non-control char", |c| !c.is_control()),
@@ -25,6 +35,7 @@ fn safe_text() -> impl Strategy<Value = String> {
     .prop_map(|chars| chars.into_iter().collect())
 }
 
+#[cfg(feature = "serde")]
 fn non_empty_safe_text() -> impl Strategy<Value = String> {
     proptest::collection::vec(
         any::<char>().prop_filter("non-control char", |c| !c.is_control()),
@@ -33,6 +44,7 @@ fn non_empty_safe_text() -> impl Strategy<Value = String> {
     .prop_map(|chars| chars.into_iter().collect())
 }
 
+#[cfg(feature = "config")]
 fn output_format_strategy() -> impl Strategy<Value = OutputFormat> {
     prop_oneof![
         Just(OutputFormat::Table),
@@ -42,6 +54,7 @@ fn output_format_strategy() -> impl Strategy<Value = OutputFormat> {
     ]
 }
 
+#[cfg(feature = "config")]
 fn color_pref_strategy() -> impl Strategy<Value = ColorPreference> {
     prop_oneof![
         Just(ColorPreference::Auto),
@@ -50,6 +63,7 @@ fn color_pref_strategy() -> impl Strategy<Value = ColorPreference> {
     ]
 }
 
+#[cfg(feature = "config")]
 fn log_level_strategy() -> impl Strategy<Value = LogLevel> {
     prop_oneof![
         Just(LogLevel::Off),
@@ -61,10 +75,12 @@ fn log_level_strategy() -> impl Strategy<Value = LogLevel> {
     ]
 }
 
+#[cfg(feature = "config")]
 fn file_log_format_strategy() -> impl Strategy<Value = FileLogFormat> {
     prop_oneof![Just(FileLogFormat::Text), Just(FileLogFormat::Json)]
 }
 
+#[cfg(feature = "serde")]
 proptest! {
     #[test]
     fn project_json_wire_round_trip(
@@ -96,7 +112,10 @@ proptest! {
         let decoded: ErrorEnvelope = serde_json::from_str(&encoded).expect("deserialize envelope");
         prop_assert_eq!(decoded, envelope);
     }
+}
 
+#[cfg(feature = "config")]
+proptest! {
     #[test]
     fn config_enum_display_from_str_round_trip(
         fmt in output_format_strategy(),
@@ -135,12 +154,7 @@ proptest! {
         let raw = fs::read_to_string(&cfg_path).expect("read config");
         prop_assert!(raw.contains(&header_comment), "header comment must survive edits");
 
-        let paths = Paths::from_roots(
-            tmp.path().join("c"),
-            tmp.path().join("d"),
-            tmp.path().join("s"),
-            tmp.path().join("k"),
-        );
+        let paths = Paths::from_roots(PathRoots::under(tmp.path()));
         let loaded = load_config(&ConfigDiscoveryInputs {
             explicit_flag: Some(&cfg_path),
             explicit_env: None,

@@ -82,6 +82,10 @@ impl ClipboardError {
 /// Driven-I/O port for writing textual command output to the system clipboard (`R62`).
 pub trait ClipboardPort: Send + Sync {
     /// Copy `text` to the system clipboard.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ClipboardError`] if the system clipboard backend is unavailable or rejects the write.
     fn set_text(&self, text: &str) -> Result<(), ClipboardError>;
 }
 
