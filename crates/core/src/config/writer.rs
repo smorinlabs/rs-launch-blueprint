@@ -1,4 +1,4 @@
-//! Decor-preserving TOML configuration mutations via `toml_edit` (`R52`, `R56`).
+//! Decor-preserving TOML configuration mutations via `toml_edit`.
 
 use std::fs;
 use std::io;
@@ -6,12 +6,13 @@ use std::num::NonZeroU32;
 use std::path::Path;
 use std::str::FromStr;
 
-use crate::config::schema::{ColorPreference, FileLogFormat, LogLevel, OutputFormat, ValidConfig};
+use crate::config::schema::{ColorPreference, FileLogFormat, LogLevel, OutputFormat};
 use crate::config::validate::is_prohibited_secret_key;
 use crate::error::ConfigError;
 use crate::secrets::write_atomic_0600;
 
-/// Schema-checked dotted keys accepted by [`set_config_value`] and [`get_config_value`].
+/// Schema-checked dotted keys accepted by [`set_config_value`] and
+/// [`crate::ValidConfig::value`].
 pub const WRITABLE_KEYS: &[&str] = &[
     "output.format",
     "output.color",
@@ -22,37 +23,13 @@ pub const WRITABLE_KEYS: &[&str] = &[
     "logging.file-level",
 ];
 
-/// Read a typed dotted key from a [`ValidConfig`] for `config get <key>`.
-pub fn get_config_value(config: &ValidConfig, key: &str) -> Result<Option<String>, ConfigError> {
-    if is_prohibited_secret_key(key) {
-        return Err(ConfigError::ProhibitedSecretChannel {
-            key: key.to_owned(),
-        });
-    }
-    let cfg = config.as_config();
-    match key {
-        "output.format" => Ok(Some(cfg.output.format.as_str().to_owned())),
-        "output.color" => Ok(Some(cfg.output.color.as_str().to_owned())),
-        "output.limit" => Ok(cfg.output.limit.map(|n| n.to_string())),
-        "logging.level" => Ok(Some(cfg.logging.level.as_str().to_owned())),
-        "logging.file" => Ok(cfg
-            .logging
-            .file
-            .as_ref()
-            .map(|p| p.to_string_lossy().into_owned())),
-        "logging.file-format" => Ok(Some(cfg.logging.file_format.as_str().to_owned())),
-        "logging.file-level" => Ok(cfg.logging.file_level.map(|l| l.as_str().to_owned())),
-        _ => Err(ConfigError::UnknownKey {
-            key: key.to_owned(),
-            valid_keys: WRITABLE_KEYS.to_vec(),
-        }),
-    }
-}
-
 /// Validate and canonicalize one dotted `(key, raw_value)` assignment without touching disk.
 ///
-/// Refuses prohibited secret keys with [`ConfigError::ProhibitedSecretChannel`] (`RSLB204`) and
-/// unknown/invalid keys with `RSLB203`.
+/// # Errors
+///
+/// Returns [`ConfigError::ProhibitedSecretChannel`] (`RSLB204`) for secret keys,
+/// [`ConfigError::UnknownKey`] (`RSLB203`) for keys outside [`WRITABLE_KEYS`], or
+/// [`ConfigError::InvalidValue`] (`RSLB203`) when `raw_value` violates the key's schema.
 pub fn validate_config_assignment(key: &str, raw_value: &str) -> Result<String, ConfigError> {
     if is_prohibited_secret_key(key) {
         return Err(ConfigError::ProhibitedSecretChannel {
@@ -66,7 +43,16 @@ pub fn validate_config_assignment(key: &str, raw_value: &str) -> Result<String, 
 /// Read the raw value currently stored for dotted `key` in a single TOML file at `path`.
 ///
 /// Returns `Ok(None)` when `path` does not exist or does not explicitly set `key`.
-pub fn read_config_file_key(path: &Path, key: &str) -> Result<Option<String>, ConfigError> {
+///
+/// # Errors
+///
+/// Returns [`ConfigError::Unreadable`] if `path` exists but cannot be read, or
+/// [`ConfigError::Unparsable`] if the file contains invalid TOML.
+pub fn read_config_file_key(
+    path: impl AsRef<Path>,
+    key: &str,
+) -> Result<Option<String>, ConfigError> {
+    let path = path.as_ref();
     let raw = match fs::read_to_string(path) {
         Ok(content) => content,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -81,6 +67,7 @@ pub fn read_config_file_key(path: &Path, key: &str) -> Result<Option<String>, Co
         path: path.to_path_buf(),
         detail: err.message().to_owned(),
         span: err.span(),
+        source: Some(Box::new(err)),
     })?;
     let Some((section, field)) = key.split_once('.') else {
         return Ok(None);
@@ -101,12 +88,24 @@ pub fn read_config_file_key(path: &Path, key: &str) -> Result<Option<String>, Co
 }
 
 /// Update one dotted configuration key in `path` while preserving all comments, whitespace, and
-/// key ordering (`R52` AC3), writing atomically at mode `0600` (`R52` AC5).
+/// key ordering, writing atomically at mode `0600`.
 ///
-/// Refuses prohibited secret keys with [`ConfigError::ProhibitedSecretChannel`] (`RSLB204`, `R56`
-/// AC7) before touching the filesystem, and refuses to modify a corrupt existing file (`R52` AC6).
-/// Returns the canonical coerced string representation of the stored value.
-pub fn set_config_value(path: &Path, key: &str, raw_value: &str) -> Result<String, ConfigError> {
+/// Refuses prohibited secret keys before touching the filesystem, and refuses to modify a
+/// corrupt existing file. Returns the canonical coerced string representation of the stored
+/// value.
+///
+/// # Errors
+///
+/// Returns [`ConfigError::ProhibitedSecretChannel`] for secret keys, [`ConfigError::UnknownKey`]
+/// or [`ConfigError::InvalidValue`] for schema violations, [`ConfigError::Unreadable`] or
+/// [`ConfigError::Unparsable`] if an existing file cannot be read or parsed, or
+/// [`ConfigError::WriteFailed`] if the atomic replacement fails.
+pub fn set_config_value(
+    path: impl AsRef<Path>,
+    key: &str,
+    raw_value: &str,
+) -> Result<String, ConfigError> {
+    let path = path.as_ref();
     if is_prohibited_secret_key(key) {
         return Err(ConfigError::ProhibitedSecretChannel {
             key: key.to_owned(),
@@ -122,6 +121,7 @@ pub fn set_config_value(path: &Path, key: &str, raw_value: &str) -> Result<Strin
                     path: path.to_path_buf(),
                     detail: err.message().to_owned(),
                     span: err.span(),
+                    source: Some(Box::new(err)),
                 }
             })?,
             Err(err) if err.kind() == io::ErrorKind::NotFound => toml_edit::DocumentMut::new(),
@@ -145,8 +145,7 @@ pub fn set_config_value(path: &Path, key: &str, raw_value: &str) -> Result<Strin
         });
     };
 
-    // R52 decor-preservation recipe: copy the existing Value's decor so inline trailing comments
-    // survive in-place replacement.
+    // Preserve the existing Value's decor so inline trailing comments survive in-place edits.
     if let Some(existing_item) = table.get_mut(field) {
         if let Some(existing_val) = existing_item.as_value_mut() {
             let decor = existing_val.decor().clone();

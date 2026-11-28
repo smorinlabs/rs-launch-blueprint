@@ -12,8 +12,8 @@ use clap::Parser;
 use clap::error::ErrorKind;
 use rs_launch_blueprint::{
     ConfigDiscoveryInputs, DEFAULT_API_BASE_URL, DiagnosticsContext, ErrorCode, ErrorEnvelope,
-    LogLevel, Paths, TOKEN_ENV_VAR, TokenResolutionInputs, VERSION, default_credential_store,
-    in_memory_service, load_config, resolve_token, run_diagnostics,
+    LogLevel, PathRoots, Paths, TOKEN_ENV_VAR, TokenResolutionInputs, VERSION,
+    default_credential_store, in_memory_service, load_config, resolve_token, run_diagnostics,
 };
 use rs_launch_blueprint_web::{
     DiagnosticsRunner, Exit, ServiceTelemetryProfile, WebSettings, build_web_app_state,
@@ -165,12 +165,12 @@ fn main() -> ExitCode {
     // 3. Resolve XDG paths and load layered config (honoring --config / RSLBP_CONFIG).
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let paths = Paths::from_process_env().unwrap_or_else(|_| {
-        Paths::from_roots(
+        Paths::from_roots(PathRoots::new(
             cwd.join(".config"),
             cwd.join(".local/share"),
             cwd.join(".local/state"),
             cwd.join(".cache"),
-        )
+        ))
     });
     let explicit_env_cfg = env::var_os("RSLBP_CONFIG");
     let xdg_config_dirs = env::var_os("XDG_CONFIG_DIRS");

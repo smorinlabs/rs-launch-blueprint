@@ -1,11 +1,10 @@
-//! Secret policy, redacted [`Token`] carrier, credential stores, and three-tier resolution
-//! (`R56`).
+//! Secret policy, redacted [`Token`] carrier, credential stores, and three-tier resolution.
 //!
-//! Layered configuration files (`rslbp_config.toml`) NEVER supply credentials. Credentials
+//! Layered configuration files (`rslbp_config.toml`) never supply credentials. Credentials
 //! resolve strictly in the order:
 //!
 //! 1. Explicit token file path (or `Path::new("-")` for pre-read stdin contents)
-//! 2. `RSLBP_TOKEN` environment variable (empty string treated as unset per F242)
+//! 2. `RSLBP_TOKEN` environment variable (empty string treated as unset)
 //! 3. Stored credential (`0600 credentials.toml` under `state_dir()`, or optional OS keychain)
 
 use std::fmt;
@@ -21,21 +20,21 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use secrecy::{ExposeSecret, SecretString};
-use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 use crate::error::AuthError;
 
-/// Environment variable supplying an API token (`R56` F241).
+/// Environment variable supplying an API token.
 pub const TOKEN_ENV_VAR: &str = "RSLBP_TOKEN";
 
 #[cfg(feature = "config")]
 static NEXT_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// Redacted API token backed by [`secrecy::SecretString`] (`R56`).
+/// Redacted API token backed by a zeroizing secret buffer.
 ///
 /// Deliberately does **not** implement `Serialize` so it can never be written into a config
-/// document or JSON log accidentally. `Debug` delegates to `SecretString`'s redacted placeholder
-/// and `Display` prints a masked preview (`***` + last 4 chars for tokens of length ≥ 8).
+/// document or JSON log accidentally. `Debug` outputs a redacted placeholder and `Display`
+/// prints a masked preview (`***` + last 4 characters for tokens of length ≥ 8).
 #[derive(Clone)]
 pub struct Token(SecretString);
 
@@ -78,8 +77,9 @@ impl fmt::Display for Token {
     }
 }
 
-/// Which channel supplied a resolved [`Token`] (`R56`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which channel supplied a resolved [`Token`].
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TokenSource {
     /// Supplied via an explicit token file path.
     TokenFile,
@@ -110,7 +110,7 @@ impl fmt::Display for TokenSource {
     }
 }
 
-/// A resolved token paired with its provenance (`R56`).
+/// A resolved token paired with its provenance.
 #[derive(Debug, Clone)]
 pub struct ResolvedToken {
     /// The redacted credential value.
@@ -119,8 +119,9 @@ pub struct ResolvedToken {
     pub source: TokenSource,
 }
 
-/// Kind of non-fatal warning detected during credential resolution (`R56`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Kind of non-fatal warning detected during credential resolution.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum CredentialWarningKind {
     /// Credential or token file is readable/writable/executable by group or others (`mode & 0o077 != 0`).
     LoosePermissions {
@@ -129,8 +130,8 @@ pub enum CredentialWarningKind {
     },
 }
 
-/// Non-fatal credential warning returned as data so the library never writes to stderr (`R56` AC10).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Non-fatal credential warning returned as data so the library never writes to stderr.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CredentialWarning {
     /// File path carrying loose permissions.
     pub path: PathBuf,
@@ -152,7 +153,7 @@ impl fmt::Display for CredentialWarning {
     }
 }
 
-/// Outcome of [`resolve_token`]: optional resolved token plus non-fatal warnings (`R56`).
+/// Outcome of [`resolve_token`]: optional resolved token plus non-fatal warnings.
 #[derive(Debug, Clone)]
 pub struct TokenResolution {
     /// Resolved credential if any tier supplied one.
@@ -161,8 +162,9 @@ pub struct TokenResolution {
     pub warnings: Vec<CredentialWarning>,
 }
 
-/// Result of inspecting POSIX permissions on a file containing a secret (`R56`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Result of inspecting POSIX permissions on a file containing a secret.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PermissionCheck {
     /// File is restricted to its owner (`mode & 0o077 == 0`).
     Secure,
@@ -175,8 +177,14 @@ pub enum PermissionCheck {
     Unchecked,
 }
 
-/// Inspect file permissions for group/other accessibility (`mode & 0o077 != 0`, `R56`).
-pub fn inspect_file_permissions(path: &Path) -> io::Result<PermissionCheck> {
+/// Inspect file permissions for group/other accessibility (`mode & 0o077 != 0`).
+///
+/// # Errors
+///
+/// Returns an [`io::Error`] if `path` cannot be stat'd (for example, if it does not exist or
+/// parent directory permissions deny access).
+pub fn inspect_file_permissions(path: impl AsRef<Path>) -> io::Result<PermissionCheck> {
+    let path = path.as_ref();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -206,21 +214,36 @@ fn check_loose_permissions(path: &Path) -> Option<CredentialWarning> {
     }
 }
 
-/// Dedicated credential storage backend (`R56`, tier 3).
+/// Dedicated credential storage backend (tier 3).
 pub trait CredentialStore: Send + Sync {
     /// Load the stored credential, returning `Ok((None, ...))` when no credential is stored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError::Io`] or [`AuthError::StoreUnavailable`] if the backend cannot be
+    /// read or parsed.
     fn load(&self) -> Result<(Option<Token>, Vec<CredentialWarning>), AuthError>;
 
     /// Persist `token` securely at rest.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError::Io`] or [`AuthError::StoreUnavailable`] if the backend cannot write
+    /// the credential.
     fn save(&self, token: &Token) -> Result<(), AuthError>;
 
     /// Delete any stored credential, returning `Ok(true)` if removed or `Ok(false)` if absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError::Io`] or [`AuthError::StoreUnavailable`] if the backend cannot remove
+    /// the credential.
     fn delete(&self) -> Result<bool, AuthError>;
 }
 
-/// Default plaintext `0600` TOML credential file store under `state_dir()` (`R56`).
+/// Default plaintext `0600` TOML credential file store under `state_dir()`.
 #[cfg(feature = "config")]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FileCredentialStore {
     path: PathBuf,
 }
@@ -243,7 +266,7 @@ impl FileCredentialStore {
 #[cfg(feature = "config")]
 impl CredentialStore for FileCredentialStore {
     fn load(&self) -> Result<(Option<Token>, Vec<CredentialWarning>), AuthError> {
-        let mut raw = match fs::read_to_string(&self.path) {
+        let raw = Zeroizing::new(match fs::read_to_string(&self.path) {
             Ok(content) => content,
             Err(err) if err.kind() == io::ErrorKind::NotFound => {
                 return Ok((None, Vec::new()));
@@ -254,22 +277,23 @@ impl CredentialStore for FileCredentialStore {
                     source: err,
                 });
             }
-        };
+        });
 
         let mut warnings = Vec::new();
         if let Some(warning) = check_loose_permissions(&self.path) {
             warnings.push(warning);
         }
 
-        let parsed: Result<toml::Table, _> = toml::from_str(&raw);
-        raw.zeroize();
-
-        let table = parsed.map_err(|err| AuthError::StoreUnavailable {
-            detail: format!(
+        let table: toml::Table = toml::from_str(&raw).map_err(|err| {
+            let detail = format!(
                 "invalid TOML in credentials file '{}': {}",
                 self.path.display(),
                 err.message()
-            ),
+            );
+            AuthError::StoreUnavailable {
+                detail,
+                source: Some(Box::new(err)),
+            }
         })?;
 
         let raw_token = table
@@ -294,14 +318,11 @@ impl CredentialStore for FileCredentialStore {
     fn save(&self, token: &Token) -> Result<(), AuthError> {
         let mut doc = toml_edit::DocumentMut::new();
         doc["token"] = toml_edit::value(token.expose_secret());
-        let mut rendered = doc.to_string();
-        let result =
-            write_atomic_0600(&self.path, rendered.as_bytes()).map_err(|source| AuthError::Io {
-                path: self.path.clone(),
-                source,
-            });
-        rendered.zeroize();
-        result
+        let rendered = Zeroizing::new(doc.to_string());
+        write_atomic_0600(&self.path, rendered.as_bytes()).map_err(|source| AuthError::Io {
+            path: self.path.clone(),
+            source,
+        })
     }
 
     fn delete(&self) -> Result<bool, AuthError> {
@@ -340,6 +361,7 @@ impl InMemoryCredentialStore {
     fn lock_token(&self) -> Result<std::sync::MutexGuard<'_, Option<Token>>, AuthError> {
         self.token.lock().map_err(|_| AuthError::StoreUnavailable {
             detail: "in-memory credential lock poisoned".to_owned(),
+            source: None,
         })
     }
 }
@@ -363,23 +385,59 @@ impl CredentialStore for InMemoryCredentialStore {
 }
 
 /// Inputs to [`resolve_token`], injected so resolution stays pure and hermetically testable.
-#[derive(Default)]
+///
+/// Its `Debug` implementation redacts `stdin_token` and `env_token` so raw secrets are never
+/// printed by debug formatting.
+#[derive(Clone, Copy, Default)]
 pub struct TokenResolutionInputs<'a> {
     /// Explicit token file path (`Path::new("-")` selects pre-read stdin contents).
     pub token_file: Option<&'a Path>,
     /// Pre-read stdin contents used when `token_file == Some(Path::new("-"))`.
     pub stdin_token: Option<&'a str>,
-    /// Value of `RSLBP_TOKEN` environment variable (empty string treated as unset per F242).
+    /// Value of `RSLBP_TOKEN` environment variable (empty string treated as unset).
     pub env_token: Option<&'a str>,
     /// Dedicated stored-credential backend (`FileCredentialStore` or OS keychain).
     pub store: Option<&'a dyn CredentialStore>,
 }
 
-/// Resolve an API token across the three R56 tiers (explicit token file > `RSLBP_TOKEN` > stored).
+impl fmt::Debug for TokenResolutionInputs<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TokenResolutionInputs")
+            .field("token_file", &self.token_file)
+            .field("stdin_token", &self.stdin_token.map(|_| "<redacted>"))
+            .field("env_token", &self.env_token.map(|_| "<redacted>"))
+            .field("has_store", &self.store.is_some())
+            .finish()
+    }
+}
+
+/// Resolve an API token across the three credential tiers (explicit token file > `RSLBP_TOKEN` >
+/// stored credential).
 ///
-/// Never reads the layered config file and never writes to stdout or stderr (`R56` AC10).
-/// An explicit token file pointing to a missing or empty file fails with
-/// [`AuthError::CredentialsAbsent`] (`RSLB401`) and never falls through to lower tiers (`R56` AC6).
+/// Never reads the layered config file and never writes to stdout or stderr. An explicit token
+/// file pointing to a missing or empty file fails with [`AuthError::CredentialsAbsent`]
+/// (`RSLB401`) and never falls through to lower tiers.
+///
+/// # Errors
+///
+/// Returns [`AuthError::CredentialsAbsent`] when an explicit token file or stdin input is missing
+/// or empty, [`AuthError::Io`] on filesystem I/O failures, or [`AuthError::StoreUnavailable`] if
+/// the configured credential store fails.
+///
+/// # Examples
+///
+/// ```
+/// use rs_launch_blueprint_core::{TokenResolutionInputs, TokenSource, resolve_token};
+///
+/// # fn main() -> Result<(), rs_launch_blueprint_core::AuthError> {
+/// let res = resolve_token(&TokenResolutionInputs {
+///     env_token: Some("demo-secret-token"),
+///     ..TokenResolutionInputs::default()
+/// })?;
+/// assert_eq!(res.resolved.as_ref().map(|r| r.source), Some(TokenSource::Env));
+/// # Ok(())
+/// # }
+/// ```
 pub fn resolve_token(inputs: &TokenResolutionInputs<'_>) -> Result<TokenResolution, AuthError> {
     // Tier 1: explicit token file path (or `-` for pre-read stdin).
     if let Some(path) = inputs.token_file {
@@ -400,7 +458,7 @@ pub fn resolve_token(inputs: &TokenResolutionInputs<'_>) -> Result<TokenResoluti
             });
         }
 
-        let mut raw = match fs::read_to_string(path) {
+        let raw = Zeroizing::new(match fs::read_to_string(path) {
             Ok(content) => content,
             Err(err) if err.kind() == io::ErrorKind::NotFound => {
                 return Err(AuthError::CredentialsAbsent {
@@ -413,15 +471,14 @@ pub fn resolve_token(inputs: &TokenResolutionInputs<'_>) -> Result<TokenResoluti
                     source,
                 });
             }
-        };
+        });
 
         let mut warnings = Vec::new();
         if let Some(warning) = check_loose_permissions(path) {
             warnings.push(warning);
         }
 
-        let trimmed = raw.trim_end_matches(['\r', '\n']).trim().to_owned();
-        raw.zeroize();
+        let trimmed = raw.trim_end_matches(['\r', '\n']).trim();
         if trimmed.is_empty() {
             return Err(AuthError::CredentialsAbsent {
                 detail: format!("token file '{}' is empty", path.display()),
@@ -437,7 +494,7 @@ pub fn resolve_token(inputs: &TokenResolutionInputs<'_>) -> Result<TokenResoluti
         });
     }
 
-    // Tier 2: RSLBP_TOKEN (empty string treated as unset per F242).
+    // Tier 2: RSLBP_TOKEN (empty string treated as unset).
     if let Some(env_val) = inputs.env_token {
         let trimmed = env_val.trim_end_matches(['\r', '\n']);
         if !trimmed.is_empty() {
@@ -468,7 +525,7 @@ pub fn resolve_token(inputs: &TokenResolutionInputs<'_>) -> Result<TokenResoluti
 }
 
 /// Atomically write `bytes` to `target` using a sibling temporary file created with mode `0600`
-/// at `O_CREAT` (`F243`, `R52` AC5, `R56` AC3).
+/// at `O_CREAT`.
 ///
 /// Creates parent directories with mode `0700` on Unix. Never uses `std::env::temp_dir()` so the
 /// rename is guaranteed same-filesystem and atomic.
@@ -524,4 +581,27 @@ pub(crate) fn write_atomic_0600(target: &Path, bytes: &[u8]) -> io::Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{InMemoryCredentialStore, TokenResolutionInputs};
+
+    #[test]
+    fn token_resolution_inputs_debug_redacts_raw_secrets() {
+        let store = InMemoryCredentialStore::new();
+        let inputs = TokenResolutionInputs {
+            token_file: Some(Path::new("/tmp/tok")),
+            stdin_token: Some("super-secret-stdin-value"),
+            env_token: Some("super-secret-env-value"),
+            store: Some(&store),
+        };
+        let rendered = format!("{inputs:?}");
+        assert!(!rendered.contains("super-secret-stdin-value"));
+        assert!(!rendered.contains("super-secret-env-value"));
+        assert!(rendered.contains("<redacted>"));
+        assert!(rendered.contains("has_store: true"));
+    }
 }

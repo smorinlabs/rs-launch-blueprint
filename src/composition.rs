@@ -1,5 +1,4 @@
-//! Library composition helpers wiring core ports, credential stores, and services (`R01`,
-//! `R02`, `R56`, `OV-18`).
+//! Library composition helpers wiring core ports, credential stores, and services.
 
 use std::sync::Arc;
 
@@ -28,10 +27,9 @@ pub const fn workspace_info() -> WorkspaceInfo {
     WorkspaceInfo::new(env!("CARGO_PKG_NAME"), crate::VERSION)
 }
 
-/// Construct an [`ErasedProjectsService`] from any concrete [`ProjectsPort`] implementation (`R01`).
+/// Construct an [`ErasedProjectsService`] from any concrete [`ProjectsPort`] implementation.
 ///
-/// Library embedders, the CLI binary (`crates/cli`), and the optional web service (`crates/web`)
-/// all share this erased service type.
+/// Library embedders, CLI binaries, and web services can all share this erased service type.
 #[must_use]
 pub fn build_projects_service(port: Arc<dyn ProjectsPort>) -> ErasedProjectsService {
     ProjectsService::new(port)
@@ -53,14 +51,19 @@ pub fn in_memory_service(projects: impl IntoIterator<Item = Project>) -> ErasedP
 }
 
 /// Build the default `0600` file-backed credential store under [`Paths::credentials_file`]
-/// (`config` feature, `R56`).
+/// (`config` feature).
 #[cfg(feature = "config")]
 #[must_use]
 pub fn default_credential_store(paths: &Paths) -> FileCredentialStore {
     FileCredentialStore::new(paths.credentials_file())
 }
 
-/// Build the native OS keychain credential store (`keychain` feature required, `R56`).
+/// Build the native OS keychain credential store (`keychain` feature required).
+///
+/// # Errors
+///
+/// Returns [`AuthError::StoreUnavailable`] if the platform keychain backend cannot be initialized
+/// or is unsupported on the current target.
 #[cfg(feature = "keychain")]
 pub fn keychain_credential_store(
     service: impl Into<String>,

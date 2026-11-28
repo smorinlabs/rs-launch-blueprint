@@ -395,6 +395,11 @@ pub async fn shutdown_signal() -> ShutdownSignal {
 /// Serve `app` on `listener` using `into_make_service_with_connect_info::<SocketAddr>()` until
 /// `shutdown` resolves, flipping `readiness` immediately, pausing for `readiness_pause`, and
 /// draining in-flight connections within `drain_budget` (`R69`, `R74`, `R80`).
+///
+/// # Errors
+///
+/// Returns [`ServeError::Serve`] if the Axum server fails, or
+/// [`ServeError::GracefulShutdownTimedOut`] if in-flight connections exceed `drain_budget`.
 pub async fn serve_until<F>(
     listener: TcpListener,
     app: Router,
@@ -467,6 +472,11 @@ where
 /// until `SIGINT`/`SIGTERM`, and return the mapped POSIX [`Exit`] code (`R69`).
 ///
 /// Keeping Tokio runtime construction here preserves root-crate isolation from `tokio`/`axum`.
+///
+/// # Errors
+///
+/// Returns [`ServeError`] if Tokio runtime creation, TCP listener binding, serving, or graceful
+/// shutdown fails.
 pub fn run_server_blocking(state: AppState) -> Result<Exit, ServeError> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

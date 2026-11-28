@@ -36,6 +36,10 @@ pub enum PromptError {
 impl PromptError {
     /// Convert a non-interrupt [`PromptError`] on a consent or required-value prompt into a
     /// [`DomainError`]; `Ok(None)` signals [`PromptError::Interrupted`] (`RSLB903`, exit `130`).
+    ///
+    /// # Errors
+    ///
+    /// Returns the unexpected prompt diagnostic message when `self` is [`PromptError::Unexpected`].
     pub fn into_required_domain_error(
         self,
         missing_hint: &str,
@@ -58,12 +62,24 @@ pub trait Prompter: Send + Sync {
     fn set_color(&self, _enabled: bool) {}
 
     /// Yes/no confirmation prompt (F276). `Ok(None)` indicates ESC cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromptError`] if no TTY is available, the user interrupts with Ctrl-C, or terminal I/O fails.
     fn confirm(&self, message: &str, default: bool) -> Result<Option<bool>, PromptError>;
 
     /// Free-text value prompt (F279). `Ok(None)` indicates ESC cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromptError`] if no TTY is available, the user interrupts with Ctrl-C, or terminal I/O fails.
     fn text(&self, message: &str, default: Option<&str>) -> Result<Option<String>, PromptError>;
 
     /// Single-choice selection prompt over a closed list (F279). `Ok(None)` indicates ESC.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromptError`] if no TTY is available, the user interrupts with Ctrl-C, or terminal I/O fails.
     fn select(
         &self,
         message: &str,
@@ -72,6 +88,10 @@ pub trait Prompter: Send + Sync {
     ) -> Result<Option<String>, PromptError>;
 
     /// Multi-select prompt returning zero-based selected indices (F280). `Ok(None)` indicates ESC.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromptError`] if no TTY is available, the user interrupts with Ctrl-C, or terminal I/O fails.
     fn multi_select(
         &self,
         message: &str,

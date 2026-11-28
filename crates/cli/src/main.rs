@@ -17,7 +17,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use rs_launch_blueprint::{
-    ColorPreference, DEFAULT_API_BASE_URL, HttpProjectsPort, LogLevel, Paths, ProjectsPort, Token,
+    ColorPreference, DEFAULT_API_BASE_URL, HttpProjectsPort, LogLevel, PathRoots, Paths,
+    ProjectsPort, Token,
 };
 use rs_launch_blueprint_cli::{
     ArboardClipboard, CliRuntime, CliTelemetryProfile, CrashSink, EnvLookup, Exit, FileCrashSink,
@@ -86,12 +87,12 @@ fn main() -> ExitCode {
         None => Box::new(NoopCrashSink),
     };
     let paths = resolved_paths.unwrap_or_else(|| {
-        Paths::from_roots(
+        Paths::from_roots(PathRoots::new(
             cwd.join(".config"),
             cwd.join(".local/share"),
             cwd.join(".local/state"),
             cwd.join(".cache"),
-        )
+        ))
     });
 
     let base_url = env_lookup

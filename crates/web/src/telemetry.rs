@@ -560,6 +560,10 @@ impl fmt::Debug for ServiceTelemetryHandles {
 
 impl ServiceTelemetryHandles {
     /// Dynamically swap the service console layer's diagnostic level (`R58`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`reload::Error`] if the underlying subscriber has been dropped.
     pub fn reload_level(&self, level: LogLevel) -> Result<(), reload::Error> {
         self.console_filter.reload(level_to_env_filter(level))
     }

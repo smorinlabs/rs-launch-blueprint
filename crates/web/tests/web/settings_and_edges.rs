@@ -187,12 +187,10 @@ async fn problems_extractors_accessors_and_edge_cases() {
     // Cover ProblemPath, ProblemQuery, ProblemJson (missing field pointer & missing params).
     #[derive(Deserialize)]
     struct QueryParams {
-        #[allow(dead_code, reason = "deserialization target for ProblemQuery test")]
         count: u32,
     }
     #[derive(Deserialize)]
     struct BodyPayload {
-        #[allow(dead_code, reason = "deserialization target for ProblemJson test")]
         required_field: String,
     }
 

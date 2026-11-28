@@ -194,6 +194,10 @@ impl Default for WebSettings {
 
 impl WebSettings {
     /// Load and validate [`WebSettings`] from the current process environment (`R77`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SettingsError`] if any `RSLBP_WEB_*` variable is non-UTF-8 or fails validation.
     pub fn from_env() -> Result<Self, SettingsError> {
         Self::from_vars(std::env::vars_os())
     }
@@ -202,6 +206,11 @@ impl WebSettings {
     ///
     /// Variables without [`WEB_ENV_PREFIX`] and exported-but-empty values are ignored, leaving
     /// defaults intact.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SettingsError`] if any `RSLBP_WEB_*` variable is non-UTF-8, unknown, or fails
+    /// validation.
     pub fn from_vars<I>(vars: I) -> Result<Self, SettingsError>
     where
         I: IntoIterator<Item = (OsString, OsString)>,

@@ -1,33 +1,35 @@
-//! Shared synchronous diagnostics contract used by both the CLI `diagnostics` command and the
-//! web service `/readyz` probe (`R80` F329, `R02`, `R03`, `R05`).
+//! Shared synchronous diagnostics contract used by CLI diagnostics and HTTP readiness probes.
 //!
 //! This module is the single source of truth for the diagnostic check list and check names.
-//! Because `crates/core` is framework-agnostic, types here derive `serde::Serialize` only and
-//! carry no HTTP or CLI attributes.
+//! Because the core crate is framework-agnostic, types here carry no HTTP or CLI attributes
+//! (and derive `serde::Serialize` only when the `serde` feature is enabled).
 
+use std::fmt;
 use std::path::Path;
 
+#[cfg(feature = "serde")]
 use serde::Serialize;
 
 use crate::metadata::VERSION;
 use crate::secrets::TOKEN_ENV_VAR;
 
-/// Outcome severity of a single diagnostic check (`R80`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+/// Outcome severity of a single diagnostic check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum CheckStatus {
     /// Check passed without findings.
     Ok,
     /// Advisory finding that does not make the service unready.
     Warn,
-    /// Blocking error that fails `/readyz` (`503`) and exits CLI diagnostics non-zero.
+    /// Blocking error that marks the service unready.
     Error,
 }
 
 impl CheckStatus {
     /// Return the canonical lowercase wire representation (`"ok"`, `"warn"`, `"error"`).
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Ok => "ok",
             Self::Warn => "warn",
@@ -36,8 +38,15 @@ impl CheckStatus {
     }
 }
 
-/// Single diagnostic check item (`R80`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+impl fmt::Display for CheckStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Single diagnostic check item.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Check {
     /// Stable literal check name (defined exclusively in this module).
     pub name: &'static str,
@@ -47,14 +56,28 @@ pub struct Check {
     pub detail: String,
 }
 
-/// Ordered collection of diagnostic checks returned by [`run_diagnostics`] (`R80`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Ordered collection of diagnostic checks returned by [`run_diagnostics`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Diagnostics {
     /// Executed diagnostic checks in stable order.
     pub checks: Vec<Check>,
 }
 
 impl Diagnostics {
+    /// Build the single-check [`Diagnostics`] payload emitted by readiness probes once the
+    /// service has entered graceful shutdown.
+    #[must_use]
+    pub fn draining() -> Self {
+        Self {
+            checks: vec![Check {
+                name: "readiness",
+                status: CheckStatus::Error,
+                detail: "service is draining".to_owned(),
+            }],
+        }
+    }
+
     /// Return `true` when at least one check reported [`CheckStatus::Error`].
     #[must_use]
     pub fn has_error(&self) -> bool {
@@ -62,7 +85,7 @@ impl Diagnostics {
     }
 
     /// Return a copy whose `detail` strings omit filesystem paths, internal hostnames, and raw
-    /// backend error strings so HTTP `/readyz` responses satisfy REST R5.17 (`R80`).
+    /// backend error strings so HTTP readiness responses never leak host internals.
     #[must_use]
     pub fn redacted_for_http(&self) -> Self {
         let checks = self
@@ -94,7 +117,7 @@ impl Diagnostics {
 }
 
 /// Inputs inspected by [`run_diagnostics`].
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DiagnosticsContext<'a> {
     /// Active configuration file path to inspect for presence.
     pub config_path: &'a Path,
@@ -104,7 +127,7 @@ pub struct DiagnosticsContext<'a> {
     pub token_error: Option<&'a str>,
 }
 
-/// Collect shared local environment and readiness diagnostics (`R80`, `R03`, `R05`).
+/// Collect shared local environment and readiness diagnostics.
 ///
 /// Synchronous and infallible: a failing check is data inside [`Diagnostics`], never an `Err`.
 #[must_use]
@@ -161,21 +184,6 @@ pub fn run_diagnostics(ctx: &DiagnosticsContext<'_>) -> Diagnostics {
     }
 }
 
-/// Build the single-check [`Diagnostics`] payload emitted by `/readyz` once the service has
-/// entered graceful shutdown (`R80` AC6, AC9).
-///
-/// Defined here so all diagnostic check-name literals stay exclusively in `crates/core`.
-#[must_use]
-pub fn draining_diagnostics() -> Diagnostics {
-    Diagnostics {
-        checks: vec![Check {
-            name: "readiness",
-            status: CheckStatus::Error,
-            detail: "service is draining".to_owned(),
-        }],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -193,6 +201,9 @@ mod tests {
         assert_eq!(diag.checks.len(), 3);
         assert_eq!(diag.checks[0].name, "build");
         assert_eq!(diag.checks[0].status, CheckStatus::Ok);
+        assert_eq!(CheckStatus::Ok.to_string(), "ok");
+        assert_eq!(CheckStatus::Warn.to_string(), "warn");
+        assert_eq!(CheckStatus::Error.to_string(), "error");
         assert_eq!(diag.checks[1].name, "config-file");
         assert_eq!(diag.checks[1].status, CheckStatus::Warn);
         assert!(diag.checks[1].detail.contains("secret-path"));
@@ -259,6 +270,7 @@ mod tests {
         assert_eq!(red.checks[3].detail, "ok");
         assert_eq!(red.checks[4].detail, "warning");
         assert_eq!(red.checks[5].detail, "failed");
-        assert_eq!(super::draining_diagnostics().checks[0].name, "readiness");
+        assert_eq!(Diagnostics::draining().checks[0].name, "readiness");
+        assert!(Diagnostics::default().checks.is_empty());
     }
 }

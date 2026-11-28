@@ -6,6 +6,8 @@ Cargo.toml.orig
 LICENSE
 LICENSE-MIT
 README.md
+examples/http_client.rs
+examples/minimal.rs
 src/composition.rs
 src/http_adapter.rs
 src/internal.rs

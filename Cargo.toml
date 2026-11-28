@@ -26,16 +26,42 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/smorinlabs/rs-launch-blueprint"
 rust-version = "1.98"
 
+[workspace.dependencies]
+assert_cmd = "2.2.2"
+clap = { version = "4.6.6", features = ["derive", "env", "wrap_help"] }
+etcetera = "0.11.0"
+httpmock = { version = "0.8.3", default-features = false }
+mockall = "0.15.0"
+predicates = "3.1.4"
+proptest = "1.11.0"
+secrecy = "0.10.3"
+serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
+serde_json = "1.0.151"
+tempfile = "3.27.0"
+thiserror = "2.0.20"
+toml = "1.1.6"
+toml_edit = "0.25.15"
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+zeroize = { version = "1.9.0", default-features = false, features = ["alloc"] }
+
 [workspace.lints.rust]
 # Safe-authoring hard boundary (R06): single source of truth; inherited via `[lints] workspace = true`.
 unsafe_code = "forbid"
-# Curated public-API surface enforcement (R04).
+# Curated public-API surface enforcement (R04) and public library trait hygiene (C-DEBUG).
 unreachable_pub = "deny"
 private_interfaces = "deny"
 private_bounds = "deny"
 missing_docs = "deny"
+missing_debug_implementations = "deny"
 # Type-check strictness (R30); priority = -1 allows individual lints to override.
 rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "warn"
+invalid_html_tags = "warn"
 
 [workspace.lints.clippy]
 # Pre-armed R06 safety-comment lints so any fork downgrading `unsafe_code` to `deny`
@@ -47,9 +73,14 @@ unnecessary_safety_comment = "deny"
 # Per-member disallowed API enforcement (R02 F009 + per-crate clippy.toml + OV-18).
 disallowed_types = "deny"
 disallowed_methods = "deny"
-# Named lints on top of Clippy's default groups (R28; no group line so correctness stays deny).
+# Public library API hygiene and documentation lints (R28).
+allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 dbg_macro = "warn"
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+result_large_err = "deny"
+return_self_not_must_use = "deny"
 todo = "warn"
 unimplemented = "warn"
 unwrap_used = "warn"
@@ -64,6 +95,7 @@ edition.workspace = true
 homepage.workspace = true
 include = [
     "/src",
+    "/examples",
     "/README.md",
     "/CHANGELOG.md",
     "/LICENSE",
@@ -78,16 +110,29 @@ description = "Standalone Rust library for rs-launch-blueprint: domain models, p
 
 [package.metadata.docs.rs]
 all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+cargo-args = ["-Zunstable-options", "-Zrustdoc-scrape-examples"]
 
 [lib]
 name = "rs_launch_blueprint"
 path = "src/lib.rs"
 
+[[example]]
+name = "minimal"
+path = "examples/minimal.rs"
+
+[[example]]
+name = "http_client"
+path = "examples/http_client.rs"
+required-features = ["http"]
+
 [features]
-default = ["http", "config"]
-http = ["dep:ureq", "dep:serde", "dep:serde_json", "dep:zeroize"]
+default = ["http", "config", "serde"]
+serde = ["rs-launch-blueprint-core/serde"]
+http = ["dep:ureq", "dep:serde", "dep:serde_json", "dep:zeroize", "serde"]
 config = ["rs-launch-blueprint-core/config"]
 mock = ["rs-launch-blueprint-core/mock"]
+test-util = ["rs-launch-blueprint-core/test-util"]
 keychain = [
     "dep:keyring-core",
     "dep:zeroize",
@@ -98,11 +143,11 @@ keychain = [
 [dependencies]
 keyring-core = { version = "1.0.0", optional = true }
 rs-launch-blueprint-core = { version = "0.1.0", path = "crates/core", default-features = false }
-serde = { version = "1.0.229", features = ["derive"], optional = true }
-serde_json = { version = "1.0.151", optional = true }
-tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tracing.workspace = true
 ureq = { version = "3.4.2", features = ["json"], optional = true }
-zeroize = { version = "1.9.0", default-features = false, features = ["alloc"], optional = true }
+zeroize = { workspace = true, optional = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 apple-native-keyring-store = { version = "1.0.2", features = ["keychain"], optional = true }
@@ -113,12 +158,11 @@ zbus-secret-service-keyring-store = { version = "1.0.1", features = [
 ], optional = true }
 
 [dev-dependencies]
-httpmock = { version = "0.8.3", default-features = false }
-proptest = "1.11.0"
-secrecy = "0.10.3"
-serde_json = "1.0.151"
-tempfile = "3.27.0"
-toml = "1.1.6"
+httpmock.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

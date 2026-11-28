@@ -13,7 +13,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rs_launch_blueprint::{Diagnostics, VERSION, draining_diagnostics};
+use rs_launch_blueprint::{Diagnostics, VERSION};
 use serde::Serialize;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -124,7 +124,7 @@ async fn readyz(
     State(settings): State<WebSettings>,
 ) -> Response {
     if !readiness.is_ready() {
-        let redacted = draining_diagnostics().redacted_for_http();
+        let redacted = Diagnostics::draining().redacted_for_http();
         return WebError::service_unavailable(
             &settings.problem_base_uri,
             "/readyz",

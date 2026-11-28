@@ -22,13 +22,13 @@ verified by contract tests across Linux (`ubuntu-latest`) and macOS
 ## Features at a Glance
 
 - **Library-First 4-Crate Hexagonal Workspace (`OV-18`):** `[lib]`-only root crate
-  (`rs-launch-blueprint`, zero CLI/web/Tokio/OTel dependencies — **17** crates with
-  `--no-default-features`, **56** with default `http,config`), pure domain `crates/core`
+  (`rs-launch-blueprint`, zero CLI/web/Tokio/OTel dependencies — **14** crates with
+  `--no-default-features`, **56** with default `serde,http,config`), pure domain `crates/core`
   (`ProjectsPort`, `ProjectsService`, layered TOML config, secret policy, `RSLB###` error
   catalog), `crates/cli` (`[[bin]] rslbp`), and internal `crates/web` (`publish = false`,
   `[[bin]] rslbp-serve`). Mechanically enforced by Cargo's DAG, `cargo-deny` bans,
-  per-crate `clippy.toml`, `tests/workspace_edges.rs`, `just lib-check`, and PR + release
-  `cargo-semver-checks`.
+  per-crate `clippy.toml`, `tests/workspace_edges.rs`, `just lib-check`, `cargo-hack`
+  feature-powerset checks, `cargo-machete`, and PR + release `cargo-semver-checks`.
 - **Native Toolchain & Quality Gates:** two-level bootstrap (`Makefile` + `Justfile`),
   `rust-toolchain.toml`, `rustfmt`, `clippy`, strict `cargo check`, `dprint`
   (checksum-pinned Wasm plugins for TOML/JSON/YAML/Markdown), `ast-grep` security
@@ -65,19 +65,21 @@ Add the standalone library directly to any Rust project without pulling CLI or w
 dependencies (see [Library Reference](docs/reference/library-reference.md)):
 
 ```bash
-cargo add rs-launch-blueprint                        # default: http + config (56 normal crates)
-cargo add rs-launch-blueprint --no-default-features  # minimal domain + ports only (17 normal crates)
+cargo add rs-launch-blueprint                        # default: serde + http + config (56 normal crates)
+cargo add rs-launch-blueprint --no-default-features  # minimal domain + ports only (14 normal crates)
 ```
 
 ```rust
-use rs_launch_blueprint::{CreateProjectInput, ProjectQuery, in_memory_service};
+use rs_launch_blueprint::{CreateProjectInput, DomainError, ProjectQuery, in_memory_service};
 
-let service = in_memory_service([]);
-let project = service.create_project(&CreateProjectInput {
-    name: "Roadmap".to_owned(),
-    workspace: Some("core".to_owned()),
-})?;
-assert_eq!(service.list_projects(&ProjectQuery::default())?.len(), 1);
+fn main() -> Result<(), DomainError> {
+    let service = in_memory_service([]);
+    let project =
+        service.create_project(&CreateProjectInput::new("Roadmap").with_workspace("core"))?;
+    assert_eq!(project.name, "Roadmap");
+    assert_eq!(service.list_projects(&ProjectQuery::default())?.len(), 1);
+    Ok(())
+}
 ```
 
 Verify packed downstream consumption (default features, `--no-default-features`, and

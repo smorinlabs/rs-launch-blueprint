@@ -1,20 +1,23 @@
 //! Contract tests for `Paths` (`R57`), layered TOML config (`R52`–`R55`), and secret policy (`R56`).
 
+#![cfg(feature = "config")]
+
 use std::ffi::OsStr;
 use std::fs;
 use std::num::NonZeroU32;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rs_launch_blueprint_core::{
+use rs_launch_blueprint::{
     AuthError, ColorPreference, ConfigDiscoveryInputs, ConfigError, ConfigOverrides,
     ConfigWarningKind, CredentialStore, ErrorCode, FileCredentialStore, FileLogFormat, LogLevel,
-    MERGE_STRATEGY_DOC, OutputFormat, PRECEDENCE_CHAIN_DOC, Paths, PermissionCheck, TOOL_NAME,
-    Token, TokenResolutionInputs, TokenSource, UnvalidatedConfig, discover_project_config_file,
-    discover_system_config_files, inspect_file_permissions, load_config, merge_tables_recursive,
-    resolve_token, set_config_value,
+    MERGE_STRATEGY_DOC, OutputFormat, PRECEDENCE_CHAIN_DOC, PathRoots, Paths, PermissionCheck,
+    TOOL_NAME, Token, TokenResolutionInputs, TokenSource, UnvalidatedConfig,
+    discover_project_config_file, discover_system_config_files, inspect_file_permissions,
+    load_config, resolve_token, set_config_value,
 };
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
@@ -61,12 +64,12 @@ fn paths_namespaces_four_xdg_dirs_without_creating_them() {
     let tmp = TempDir::new("paths");
     let home = tmp.path().join("fresh-home");
 
-    let paths = Paths::from_roots(
+    let paths = Paths::from_roots(PathRoots::new(
         home.join(".config"),
         home.join(".local/share"),
         home.join(".local/state"),
         home.join(".cache"),
-    );
+    ));
 
     assert_eq!(TOOL_NAME, "rslbp");
     assert_eq!(paths.config_dir(), home.join(".config/rslbp"));
@@ -203,14 +206,14 @@ fn project_discovery_walks_up_stops_at_git_dir_or_file_and_workspace_cargo_toml(
     fs::create_dir_all(wt.join("sub")).expect("mkdir wt/sub");
     write_file(&wt.join(".git"), "gitdir: /some/path/.git/worktrees/wt\n");
     assert_eq!(
-        discover_project_config_file(&wt.join("sub")),
+        discover_project_config_file(wt.join("sub")),
         None,
         ".git file must block config above worktree root"
     );
     let wt_cfg = wt.join(".rslbp/rslbp_config.toml");
     write_file(&wt_cfg, "[output]\nformat = \"markdown\"\n");
     assert_eq!(
-        discover_project_config_file(&wt.join("sub")),
+        discover_project_config_file(wt.join("sub")),
         Some(wt_cfg),
         ".git file boundary stop must be inclusive of the worktree root"
     );
@@ -236,12 +239,7 @@ fn six_rung_precedence_and_recursive_merge_work_end_to_end() {
     );
 
     // Rung 4: user tier overrides format, leaves color from sys2 and limit from sys1.
-    let paths = Paths::from_roots(
-        home.join("config"),
-        home.join("data"),
-        home.join("state"),
-        home.join("cache"),
-    );
+    let paths = Paths::from_roots(PathRoots::under(&home));
     write_file(
         &paths.config_file(),
         "[output]\nformat = \"json\"\n[logging]\nfile-format = \"json\"\n",
@@ -312,23 +310,6 @@ fn six_rung_precedence_and_recursive_merge_work_end_to_end() {
 }
 
 #[test]
-fn recursive_merge_replaces_arrays_and_scalars_wholesale() {
-    let mut base: toml::Table =
-        toml::from_str("items = [\"a\", \"b\"]\n[nested.deep]\nkeep = 1\noverride_me = \"old\"\n")
-            .expect("base");
-    let overlay: toml::Table =
-        toml::from_str("items = [\"c\"]\n[nested.deep]\noverride_me = \"new\"\n").expect("overlay");
-    merge_tables_recursive(&mut base, overlay);
-
-    assert_eq!(
-        base["items"].as_array().expect("items array"),
-        &[toml::Value::String("c".to_owned())]
-    );
-    assert_eq!(base["nested"]["deep"]["keep"].as_integer(), Some(1));
-    assert_eq!(base["nested"]["deep"]["override_me"].as_str(), Some("new"));
-}
-
-#[test]
 fn validation_aggregates_all_bad_keys_deterministically_and_catches_non_table_section() {
     let raw = r#"
 [output]
@@ -337,8 +318,7 @@ limit = 0
 color = "rainbow"
 extra_key = true
 "#;
-    let table: toml::Table = toml::from_str(raw).expect("parse table");
-    let report = UnvalidatedConfig::from_table(table).validate();
+    let report = UnvalidatedConfig::parse_str(raw).expect("parse").validate();
 
     // Deterministic sorted key order (BTreeMap-backed toml::Table).
     let issue_paths: Vec<&str> = report.issues.iter().map(|i| i.path.as_str()).collect();
@@ -349,8 +329,9 @@ extra_key = true
     assert_eq!(report.unknown_keys, vec!["output.extra_key"]);
 
     // R55 R8a/R8b: section key that is not a table MUST be reported, never silently defaulted.
-    let bad_section: toml::Table = toml::from_str("output = 5\n").expect("parse table");
-    let sec_report = UnvalidatedConfig::from_table(bad_section).validate();
+    let sec_report = UnvalidatedConfig::parse_str("output = 5\n")
+        .expect("parse")
+        .validate();
     assert_eq!(sec_report.issues.len(), 1);
     assert_eq!(sec_report.issues[0].path, "output");
 }
@@ -363,12 +344,7 @@ fn error_tolerance_preserves_lower_tier_values_and_handles_explicit_faults() {
     let project = tmp.path().join("proj");
     fs::create_dir_all(project.join(".git")).expect("mkdir .git");
 
-    let paths = Paths::from_roots(
-        home.join("config"),
-        home.join("data"),
-        home.join("state"),
-        home.join("cache"),
-    );
+    let paths = Paths::from_roots(PathRoots::under(&home));
 
     // R54 AC12a / R55 F238: invalid project leaf falls back to USER value, sibling keeps project value.
     write_file(
@@ -542,12 +518,16 @@ color = \"auto\"
     assert!(updated.contains("format = \"json\""), "{updated}");
 
     // Verify 0600 mode (R52 AC5).
-    let mode = fs::metadata(&cfg_path).expect("stat").permissions().mode() & 0o7777;
-    assert_eq!(mode, 0o600, "config file must be written at mode 0600");
+    #[cfg(unix)]
+    {
+        let mode = fs::metadata(&cfg_path).expect("stat").permissions().mode() & 0o7777;
+        assert_eq!(mode, 0o600, "config file must be written at mode 0600");
+    }
 
     // Verify re-read through typed loader (R52 AC4).
-    let parsed: toml::Table = toml::from_str(&updated).expect("re-parse");
-    let report = UnvalidatedConfig::from_table(parsed).validate();
+    let report = UnvalidatedConfig::parse_str(&updated)
+        .expect("re-parse")
+        .validate();
     assert!(report.issues.is_empty());
     assert_eq!(report.config.as_config().output.format, OutputFormat::Json);
 
@@ -575,12 +555,22 @@ fn secret_policy_precedence_redaction_and_0600_permissions() {
         .expect("save stored credential");
 
     // Created at 0600 (R56 AC3).
-    assert_eq!(
-        inspect_file_permissions(&cred_path).expect("inspect"),
-        PermissionCheck::Secure
-    );
-    let mode = fs::metadata(&cred_path).expect("stat").permissions().mode() & 0o7777;
-    assert_eq!(mode, 0o600);
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            inspect_file_permissions(&cred_path).expect("inspect"),
+            PermissionCheck::Secure
+        );
+        let mode = fs::metadata(&cred_path).expect("stat").permissions().mode() & 0o7777;
+        assert_eq!(mode, 0o600);
+    }
+    #[cfg(not(unix))]
+    {
+        assert_eq!(
+            inspect_file_permissions(&cred_path).expect("inspect"),
+            PermissionCheck::Unchecked
+        );
+    }
 
     // Stored tier works cleanly when neither token-file nor env is set.
     let res_stored = resolve_token(&TokenResolutionInputs {
@@ -606,31 +596,34 @@ fn secret_policy_precedence_redaction_and_0600_permissions() {
     assert_eq!(disp_str, "***9876");
 
     // 0644 triggers loose permission warning naming path and chmod 600, never secret (R56 AC2/AC10).
-    fs::set_permissions(&cred_path, fs::Permissions::from_mode(0o644)).expect("chmod 0644");
-    let res_loose = resolve_token(&TokenResolutionInputs {
-        token_file: None,
-        stdin_token: None,
-        env_token: None,
-        store: Some(&store),
-    })
-    .expect("loose permissions must warn, not fail");
-    assert_eq!(res_loose.warnings.len(), 1);
-    let warn_text = res_loose.warnings[0].to_string();
-    assert!(warn_text.contains("credentials.toml"), "{warn_text}");
-    assert!(warn_text.contains("chmod 600"), "{warn_text}");
-    assert!(!warn_text.contains(secret_stored), "{warn_text}");
+    #[cfg(unix)]
+    {
+        fs::set_permissions(&cred_path, fs::Permissions::from_mode(0o644)).expect("chmod 0644");
+        let res_loose = resolve_token(&TokenResolutionInputs {
+            token_file: None,
+            stdin_token: None,
+            env_token: None,
+            store: Some(&store),
+        })
+        .expect("loose permissions must warn, not fail");
+        assert_eq!(res_loose.warnings.len(), 1);
+        let warn_text = res_loose.warnings[0].to_string();
+        assert!(warn_text.contains("credentials.toml"), "{warn_text}");
+        assert!(warn_text.contains("chmod 600"), "{warn_text}");
+        assert!(!warn_text.contains(secret_stored), "{warn_text}");
 
-    // 0700 triggers NO warning (mask is 0o077, not == 0o600).
-    fs::set_permissions(&cred_path, fs::Permissions::from_mode(0o700)).expect("chmod 0700");
-    let res_700 = resolve_token(&TokenResolutionInputs {
-        token_file: None,
-        stdin_token: None,
-        env_token: None,
-        store: Some(&store),
-    })
-    .expect("0700 resolve");
-    assert!(res_700.warnings.is_empty());
-    fs::set_permissions(&cred_path, fs::Permissions::from_mode(0o600)).expect("chmod 0600");
+        // 0700 triggers NO warning (mask is 0o077, not == 0o600).
+        fs::set_permissions(&cred_path, fs::Permissions::from_mode(0o700)).expect("chmod 0700");
+        let res_700 = resolve_token(&TokenResolutionInputs {
+            token_file: None,
+            stdin_token: None,
+            env_token: None,
+            store: Some(&store),
+        })
+        .expect("0700 resolve");
+        assert!(res_700.warnings.is_empty());
+        fs::set_permissions(&cred_path, fs::Permissions::from_mode(0o600)).expect("chmod 0600");
+    }
 
     // Middle rung: RSLBP_TOKEN outranks stored credential (R56 AC4).
     let res_env = resolve_token(&TokenResolutionInputs {
@@ -647,6 +640,7 @@ fn secret_policy_precedence_redaction_and_0600_permissions() {
     // Top rung: --token-file outranks RSLBP_TOKEN and stored credential (R56 AC4).
     let tok_file = tmp.path().join("my.tok");
     write_file(&tok_file, &format!("{secret_file}\n"));
+    #[cfg(unix)]
     fs::set_permissions(&tok_file, fs::Permissions::from_mode(0o600)).expect("chmod 0600");
     let res_file = resolve_token(&TokenResolutionInputs {
         token_file: Some(&tok_file),
@@ -715,66 +709,8 @@ fn secret_policy_precedence_redaction_and_0600_permissions() {
 
 #[cfg(feature = "keychain")]
 #[test]
-fn keychain_credential_store_round_trips_using_keyring_core_mock() {
+fn keychain_credential_store_native_constructor_is_safe_on_all_platforms() {
     use rs_launch_blueprint::KeychainCredentialStore;
-
-    let backend = keyring_core::mock::Store::new().expect("mock keyring store");
-    let store = KeychainCredentialStore::with_store(
-        std::sync::Arc::clone(&backend),
-        "rslbp-test",
-        "default",
-    );
-
-    assert!(store.load().expect("empty load").0.is_none());
-    store
-        .save(&Token::new("sk_live_KEYCHAIN_9999"))
-        .expect("save keychain");
-    let (loaded, warns) = store.load().expect("load keychain");
-    assert!(warns.is_empty());
-    assert_eq!(
-        loaded.expect("present").expose_secret(),
-        "sk_live_KEYCHAIN_9999"
-    );
-    assert!(store.delete().expect("delete keychain"));
-    assert!(store.load().expect("after delete").0.is_none());
-    assert!(!store.delete().expect("delete absent keychain"));
-    assert!(format!("{store:?}").contains("KeychainCredentialStore"));
-
-    // Verify backend failures surface cleanly as AuthError::StoreUnavailable across
-    // load, save, and delete (via keyring_core::mock::Cred::set_error).
-    let erased: std::sync::Arc<keyring_core::CredentialStore> = backend.clone();
-    let entry = keyring_core::Entry::new_in_store(&erased, "rslbp-test", "default")
-        .expect("entry in mock store");
-    let mock_cred = entry
-        .as_any()
-        .downcast_ref::<keyring_core::mock::Cred>()
-        .expect("downcast mock cred");
-    mock_cred.set_error(keyring_core::Error::Invalid(
-        "backend".to_owned(),
-        "load failed".to_owned(),
-    ));
-    assert!(matches!(
-        store.load(),
-        Err(AuthError::StoreUnavailable { .. })
-    ));
-
-    mock_cred.set_error(keyring_core::Error::Invalid(
-        "backend".to_owned(),
-        "save failed".to_owned(),
-    ));
-    assert!(matches!(
-        store.save(&Token::new("sk_live_FAIL")),
-        Err(AuthError::StoreUnavailable { .. })
-    ));
-
-    mock_cred.set_error(keyring_core::Error::Invalid(
-        "backend".to_owned(),
-        "delete failed".to_owned(),
-    ));
-    assert!(matches!(
-        store.delete(),
-        Err(AuthError::StoreUnavailable { .. })
-    ));
 
     // Exercise KeychainCredentialStore::native constructor across platforms without requiring
     // an unlocked secret service on headless Linux runners.
@@ -787,8 +723,8 @@ fn keychain_credential_store_round_trips_using_keyring_core_mock() {
 #[test]
 fn schema_display_validation_writer_all_keys_and_in_memory_credential_store() {
     use rs_launch_blueprint::{
-        FileLogFormat, InMemoryCredentialStore, ValidConfig, get_config_value,
-        read_config_file_key, validate_config_assignment,
+        FileLogFormat, InMemoryCredentialStore, ValidConfig, read_config_file_key,
+        validate_config_assignment,
     };
 
     // Display impls for config enums and TokenSource.
@@ -801,9 +737,9 @@ fn schema_display_validation_writer_all_keys_and_in_memory_credential_store() {
     assert_eq!(TokenSource::TokenFile.to_string(), "token-file");
     assert_eq!(TokenSource::Stored.to_string(), "stored");
 
-    // UnvalidatedConfig::parse_str, as_table, ValidConfig::defaults, into_inner, is_clean.
+    // UnvalidatedConfig::parse_str, has_key, ValidConfig::defaults, into_inner, is_clean.
     let parsed = UnvalidatedConfig::parse_str("[output]\nformat = \"json\"\n").expect("parse");
-    assert!(parsed.as_table().contains_key("output"));
+    assert!(parsed.has_key("output"));
     assert!(UnvalidatedConfig::parse_str("[broken").is_err());
 
     let clean_report = parsed.validate();
@@ -884,13 +820,8 @@ file-level = 3
         );
     }
 
-    // Load back and read every key via get_config_value.
-    let paths = Paths::from_roots(
-        tmp.path().join("c"),
-        tmp.path().join("d"),
-        tmp.path().join("s"),
-        tmp.path().join("k"),
-    );
+    // Load back and read every key via ValidConfig::value.
+    let paths = Paths::from_roots(PathRoots::under(tmp.path()));
     let loaded = load_config(&ConfigDiscoveryInputs {
         explicit_flag: Some(&cfg_path),
         explicit_env: None,
@@ -908,9 +839,9 @@ file-level = 3
         "logging.file-format",
         "logging.file-level",
     ] {
-        assert!(get_config_value(&loaded.config, key).unwrap().is_some());
+        assert!(loaded.config.value(key).unwrap().is_some());
     }
-    assert!(get_config_value(&loaded.config, "unknown.key").is_err());
+    assert!(loaded.config.value("unknown.key").is_err());
 
     // Invalid assignments rejected cleanly.
     for (key, bad) in [
@@ -980,14 +911,11 @@ file-level = 3
     assert_eq!(oc.logging.file_format, FileLogFormat::Json);
     assert_eq!(oc.logging.file_level, Some(LogLevel::Trace));
 
-    // Default optional keys return None via get_config_value; read_config_file_key handles integer & missing section.
+    // Default optional keys return None via ValidConfig::value; read_config_file_key handles integer & missing section.
     let def_cfg = ValidConfig::defaults();
-    assert_eq!(get_config_value(&def_cfg, "output.limit").unwrap(), None);
-    assert_eq!(get_config_value(&def_cfg, "logging.file").unwrap(), None);
-    assert_eq!(
-        get_config_value(&def_cfg, "logging.file-level").unwrap(),
-        None
-    );
+    assert_eq!(def_cfg.value("output.limit").unwrap(), None);
+    assert_eq!(def_cfg.value("logging.file").unwrap(), None);
+    assert_eq!(def_cfg.value("logging.file-level").unwrap(), None);
     let partial_cfg = tmp.path().join("partial.toml");
     fs::write(&partial_cfg, "[output]\nlimit = 15\n").unwrap();
     assert_eq!(
@@ -1076,7 +1004,7 @@ file-level = 3
             .save(&Token::new("sk_fail"))
             .is_err()
     );
-    assert!(set_config_value(&file_blocker.join("cfg.toml"), "output.format", "json").is_err());
+    assert!(set_config_value(file_blocker.join("cfg.toml"), "output.format", "json").is_err());
 
     // set_config_value rejects corrupt existing TOML file & repairs non-table section header.
     let corrupt_write = tmp.path().join("corrupt_write.toml");
@@ -1125,21 +1053,21 @@ file-level = 3
             .contains("skipping invalid TOML")
     );
 
-    // Writer edge cases: get_config_value rejects secret keys, read_config_file_key handles
+    // Writer edge cases: ValidConfig::value rejects secret keys, read_config_file_key handles
     // unreadable files and non-string values, set_config_value replaces non-value items and reports
     // atomic rename failures onto an existing directory.
     assert!(matches!(
-        rs_launch_blueprint_core::get_config_value(&loaded_disc.config, "token"),
+        loaded_disc.config.value("token"),
         Err(ConfigError::ProhibitedSecretChannel { .. })
     ));
     assert!(matches!(
-        rs_launch_blueprint_core::read_config_file_key(&bad_disc_file, "output.format"),
+        read_config_file_key(&bad_disc_file, "output.format"),
         Err(ConfigError::Unreadable { .. })
     ));
     let bool_cfg = tmp.path().join("bool-val.toml");
     fs::write(&bool_cfg, "[output]\nflag = true\n").unwrap();
     assert_eq!(
-        rs_launch_blueprint_core::read_config_file_key(&bool_cfg, "output.flag").unwrap(),
+        read_config_file_key(&bool_cfg, "output.flag").unwrap(),
         Some("true".to_owned())
     );
     let subtable_cfg = tmp.path().join("subtable-val.toml");

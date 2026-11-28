@@ -652,6 +652,10 @@ pub struct RotatingFile {
 
 impl RotatingFile {
     /// Open or create a rotating log file at `path`, creating parent directories (`0700` on Unix).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`io::Error`] if `path` is empty, parent directory creation fails, or opening the file fails.
     pub fn open(path: impl Into<PathBuf>, max_bytes: u64, backup_count: usize) -> io::Result<Self> {
         let path = path.into();
         if path.as_os_str().is_empty() {
@@ -823,17 +827,29 @@ impl fmt::Debug for TelemetryHandles {
 
 impl TelemetryHandles {
     /// Dynamically swap the console layer's diagnostic level (`R58`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`reload::Error`] if the underlying subscriber has been dropped.
     pub fn reload_level(&self, level: LogLevel) -> Result<(), reload::Error> {
         self.console_filter.reload(level_to_env_filter(level))
     }
 
     /// Dynamically swap the console layer's full [`EnvFilter`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`reload::Error`] if the underlying subscriber has been dropped.
     pub fn reload_filter(&self, filter: EnvFilter) -> Result<(), reload::Error> {
         self.console_filter.reload(filter)
     }
 
     /// Attach a rotating file sink at `path` with independent `level` and `format` using the
     /// default R59 limits ([`ROTATE_MAX_BYTES`] and [`ROTATE_BACKUP_COUNT`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`io::Error`] if opening the log file or reloading the file sink layer fails.
     pub fn attach_file_sink(
         &self,
         path: impl Into<PathBuf>,
@@ -850,6 +866,10 @@ impl TelemetryHandles {
     }
 
     /// Attach a rotating file sink with explicit byte-limit and backup-count overrides.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`io::Error`] if opening the log file or reloading the file sink layer fails.
     pub fn attach_file_sink_with_limits(
         &self,
         path: impl Into<PathBuf>,
@@ -860,17 +880,17 @@ impl TelemetryHandles {
     ) -> io::Result<()> {
         let writer = RotatingFile::open(path, max_bytes, backup_count)?;
         let layer: Box<dyn Layer<Registry> + Send + Sync> = match format {
-            FileLogFormat::Text => tracing_subscriber::fmt::layer()
-                .with_writer(Mutex::new(writer))
-                .with_ansi(false)
-                .fmt_fields(HumanFields)
-                .log_internal_errors(true)
-                .boxed(),
             FileLogFormat::Json => tracing_subscriber::fmt::layer()
                 .with_writer(Mutex::new(writer))
                 .with_ansi(false)
                 .fmt_fields(JsonFields)
                 .event_format(JsonEvent::new(false))
+                .log_internal_errors(true)
+                .boxed(),
+            FileLogFormat::Text | _ => tracing_subscriber::fmt::layer()
+                .with_writer(Mutex::new(writer))
+                .with_ansi(false)
+                .fmt_fields(HumanFields)
                 .log_internal_errors(true)
                 .boxed(),
         };
@@ -885,6 +905,10 @@ impl TelemetryHandles {
     }
 
     /// Disable and drop any attached file sink.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`reload::Error`] if the underlying subscriber has been dropped.
     pub fn disable_file_sink(&self) -> Result<(), reload::Error> {
         self.file_filter.modify(|f| *f = LevelFilter::OFF)?;
         self.file_body.reload(None)

@@ -1,10 +1,8 @@
-//! Synchronous HTTP adapter for [`ProjectsPort`] backed by `ureq` (`R01`, `R03`, `R05`, `R48`,
-//! `OV-18`).
+//! Synchronous HTTP adapter for [`ProjectsPort`] backed by `ureq`.
 //!
-//! Gated behind the root library's default-on `http` feature so `crates/core` stays completely
-//! free of HTTP client crates and TLS stacks, and minimal library consumers can opt out with
-//! `default-features = false`. Every HTTP status and schema-drift condition is mapped explicitly
-//! per operation.
+//! Gated behind the root library's default-on `http` feature so minimal library consumers can
+//! opt out with `default-features = false`. Every HTTP status and schema-drift condition is
+//! mapped explicitly per operation.
 
 use std::fmt;
 use std::sync::Arc;
@@ -14,24 +12,40 @@ use rs_launch_blueprint_core::{
     CreateProjectInput, PortError, Project, ProjectQuery, ProjectsPort, Token,
 };
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 /// Default global request timeout applied by [`HttpProjectsPort::new`].
 pub const DEFAULT_HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Optional callback invoked on every outbound HTTP request to supply additional headers (for
-/// example, W3C Trace Context `traceparent` / `tracestate` headers when used from an
-/// OpenTelemetry-instrumented web service) without coupling the standalone library to
-/// `opentelemetry` crates (`OV-18`, `R78`).
-pub type HeaderInjector = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>;
+type HeaderInjector = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>;
 
-/// Concrete HTTP [`ProjectsPort`] adapter using blocking `ureq` (`R05`).
+/// Concrete HTTP [`ProjectsPort`] adapter using blocking `ureq`.
 ///
-/// The internal module cannot be deep-imported by external consumers (`R04`):
+/// Cheap to clone: cloning shares the underlying HTTP connection pool and optional header
+/// injector callback.
+///
+/// The internal module cannot be deep-imported by external consumers:
 ///
 /// ```compile_fail,E0603
 /// use rs_launch_blueprint::http_adapter::HttpProjectsPort;
 /// ```
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+/// use rs_launch_blueprint::{HttpProjectsPort, Token};
+///
+/// let port = HttpProjectsPort::with_timeout(
+///     "https://api.example.com/v1/",
+///     Token::new("demo-token"),
+///     Duration::from_secs(10),
+/// )
+/// .with_header_injector(|| vec![("x-tenant".to_owned(), "acme".to_owned())]);
+///
+/// assert_eq!(port.base_url(), "https://api.example.com/v1");
+/// ```
+#[derive(Clone)]
 pub struct HttpProjectsPort {
     base_url: String,
     token: Token,
@@ -73,10 +87,14 @@ impl HttpProjectsPort {
         }
     }
 
-    /// Attach an optional [`HeaderInjector`] called on every outbound HTTP request.
+    /// Attach an optional callback invoked on every outbound HTTP request to supply additional
+    /// headers (for example, W3C Trace Context `traceparent` / `tracestate` or tenant headers).
     #[must_use]
-    pub fn with_header_injector(mut self, injector: HeaderInjector) -> Self {
-        self.header_injector = Some(injector);
+    pub fn with_header_injector<F>(mut self, injector: F) -> Self
+    where
+        F: Fn() -> Vec<(String, String)> + Send + Sync + 'static,
+    {
+        self.header_injector = Some(Arc::new(injector));
         self
     }
 
@@ -86,8 +104,8 @@ impl HttpProjectsPort {
         &self.base_url
     }
 
-    fn bearer_header(&self) -> String {
-        format!("Bearer {}", self.token.expose_secret())
+    fn bearer_header(&self) -> Zeroizing<String> {
+        Zeroizing::new(format!("Bearer {}", self.token.expose_secret()))
     }
 
     fn outbound_headers(&self) -> Vec<(String, String)> {
@@ -243,23 +261,20 @@ impl ProjectsPort for HttpProjectsPort {
             http.request.method = "GET"
         );
         let _enter = span.enter();
-        let mut auth = self.bearer_header();
+        let auth = self.bearer_header();
         let mut req = self
             .agent
             .get(&url)
-            .header("Authorization", &auth)
+            .header("Authorization", auth.as_str())
             .header("Accept", "application/json");
         for (name, val) in self.outbound_headers() {
             req = req.header(&name, &val);
         }
-        let result = req.call();
-        auth.zeroize();
-
-        let response = result.map_err(|err| PortError::Transport {
+        let response = req.call().map_err(|err| PortError::Transport {
             source: Box::new(err),
         })?;
         let status = response.status().as_u16();
-        // R03 AC8: HTTP 404 on a collection endpoint is an upstream error, NEVER Ok(vec![]).
+        // HTTP 404 on a collection endpoint is an upstream error, never Ok(vec![]).
         if status != 200 {
             return Err(map_error_status("GET /projects", status));
         }
@@ -280,25 +295,22 @@ impl ProjectsPort for HttpProjectsPort {
             http.request.method = "GET"
         );
         let _enter = span.enter();
-        let mut auth = self.bearer_header();
+        let auth = self.bearer_header();
         let mut req = self
             .agent
             .get(&url)
-            .header("Authorization", &auth)
+            .header("Authorization", auth.as_str())
             .header("Accept", "application/json");
         for (name, val) in self.outbound_headers() {
             req = req.header(&name, &val);
         }
-        let result = req.call();
-        auth.zeroize();
-
-        let response = result.map_err(|err| PortError::Transport {
+        let response = req.call().map_err(|err| PortError::Transport {
             source: Box::new(err),
         })?;
         let status = response.status().as_u16();
         match status {
             200 => {
-                // R03 AC9: malformed 200 payload is Err(RemoteApi), NEVER Ok(None).
+                // Malformed 200 payload is Err(RemoteApi), never Ok(None).
                 let envelope: Envelope<WireProject> =
                     read_json_body("GET /projects/{id}", response)?;
                 Ok(Some(envelope.data.into_domain()?))
@@ -321,21 +333,20 @@ impl ProjectsPort for HttpProjectsPort {
             http.request.method = "POST"
         );
         let _enter = span.enter();
-        let mut auth = self.bearer_header();
+        let auth = self.bearer_header();
         let mut req = self
             .agent
             .post(&url)
-            .header("Authorization", &auth)
+            .header("Authorization", auth.as_str())
             .header("Accept", "application/json");
         for (name, val) in self.outbound_headers() {
             req = req.header(&name, &val);
         }
-        let result = req.send_json(&payload);
-        auth.zeroize();
-
-        let response = result.map_err(|err| PortError::Transport {
-            source: Box::new(err),
-        })?;
+        let response = req
+            .send_json(&payload)
+            .map_err(|err| PortError::Transport {
+                source: Box::new(err),
+            })?;
         let status = response.status().as_u16();
         match status {
             200 | 201 => {
@@ -354,19 +365,16 @@ impl ProjectsPort for HttpProjectsPort {
             http.request.method = "DELETE"
         );
         let _enter = span.enter();
-        let mut auth = self.bearer_header();
+        let auth = self.bearer_header();
         let mut req = self
             .agent
             .delete(&url)
-            .header("Authorization", &auth)
+            .header("Authorization", auth.as_str())
             .header("Accept", "application/json");
         for (name, val) in self.outbound_headers() {
             req = req.header(&name, &val);
         }
-        let result = req.call();
-        auth.zeroize();
-
-        let response = result.map_err(|err| PortError::Transport {
+        let response = req.call().map_err(|err| PortError::Transport {
             source: Box::new(err),
         })?;
         let status = response.status().as_u16();

@@ -13,7 +13,7 @@ clippy.toml                 # Root library disallowed APIs (zero CLI/web/process
 src/
   lib.rs                    # Curated public library barrel (`pub use`, R04)
   composition.rs            # Pure library composition helpers (`in_memory_service`, `production_service`)
-  http_adapter.rs           # Synchronous `ureq` adapter (`HttpProjectsPort`, `HeaderInjector`, opt `http`)
+  http_adapter.rs           # Synchronous `ureq` adapter (`HttpProjectsPort`, opt `http`)
   keychain.rs               # Optional OS keychain credential store (`--features keychain`, R56)
   internal.rs               # Private internal helpers verified unreachable by compile_fail doctests
 crates/
@@ -38,7 +38,8 @@ crates/
 tests/
   workspace_edges.rs        # Crate DAG, allow-lists, source leak scans, license parity, R02/R06/OV-18 guards
   ports_contract.rs         # Port substitutability contract tests (fake vs. adapter parity)
-  http_adapter_boundary.rs  # `httpmock` boundary + `HeaderInjector` suite for `HttpProjectsPort`
+  http_adapter_boundary.rs  # `httpmock` boundary + header-injection suite for `HttpProjectsPort`
+  library_api_contract.rs   # Public library auto-trait, redacting Debug, error predicate, and size guards
   config_and_secrets_contract.rs  # R52–R57 config discovery, validation, and secret isolation
   error_contract.rs         # R67 transport-neutral append-only `ErrorCode::ALL` and library error hints
   properties.rs             # `proptest` generative invariant suite for library models & config (R33)

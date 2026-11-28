@@ -373,7 +373,7 @@ jobs:
         id: tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-nextest@0.9.146,cargo-deny@0.20.2,just@1.58.0
+          tool: cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0
       - name: Install lefthook 2.1.14 for repo-hygiene integration test
         id: lefthook
         shell: bash
@@ -411,6 +411,12 @@ jobs:
       - name: Enforce workspace bans, advisories, licenses, and sources (R02)
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
         run: cargo deny --workspace --all-features check
+      - name: Detect unused direct dependencies (cargo-machete)
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
+        run: cargo machete --with-metadata --skip-target-dir --skip-patterns research --skip-patterns clients
+      - name: Feature-powerset check on standalone library crates (cargo-hack)
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
+        run: cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
       - name: Clippy, default features (R28)
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -427,6 +433,9 @@ jobs:
         env:
           CARGO_BUILD_WARNINGS: deny
         run: cargo check --workspace --all-targets --all-features --locked --keep-going
+      - name: Test, minimal standalone library crates (--no-default-features) (OV-18)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: cargo nextest run --locked --profile ci -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
       - name: Test, library and CLI packages (zero web crates) (R11, R32, OV-18)
         if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
         run: cargo nextest run --locked --profile ci -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli
@@ -450,7 +459,11 @@ jobs:
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --workspace --no-deps --all-features --document-private-items
+        run: |
+          cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+          cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
+          cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
+          cargo doc --locked --workspace --no-deps --all-features --document-private-items
 
   # Tier 2 — declared `rust-version` MSRV floor job (R11, F033).
   msrv-floor:
@@ -482,6 +495,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
         run: |
+          cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
           cargo check --locked --workspace --all-targets
           cargo check --locked --workspace --all-targets --all-features
 
@@ -526,7 +540,23 @@ jobs:
         with:
           env-vars: "ImageOS"
           prefix-key: "v1-rslbp"
-      - name: Check rs-launch-blueprint-core public API with cargo-semver-checks (R04)
+      - name: Check rs-launch-blueprint-core public API (default features) (R04)
+        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
+        with:
+          package: rs-launch-blueprint-core
+          baseline-rev: ${{ steps.semver-baseline.outputs.rev }}
+          feature-group: default-features
+          rust-toolchain: stable
+      - name: Check rs-launch-blueprint-core public API (minimal no-default-features) (R04)
+        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
+        with:
+          package: rs-launch-blueprint-core
+          baseline-rev: ${{ steps.semver-baseline.outputs.rev }}
+          feature-group: only-explicit-features
+          rust-toolchain: stable
+      - name: Check rs-launch-blueprint-core public API (all features) (R04)
         if: ${{ steps.semver-baseline.outputs.rev != '' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
         with:
@@ -534,7 +564,23 @@ jobs:
           baseline-rev: ${{ steps.semver-baseline.outputs.rev }}
           feature-group: all-features
           rust-toolchain: stable
-      - name: Check rs-launch-blueprint standalone library public API with cargo-semver-checks (R04)
+      - name: Check rs-launch-blueprint public API (default features) (R04)
+        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
+        with:
+          package: rs-launch-blueprint
+          baseline-rev: ${{ steps.semver-baseline.outputs.rev }}
+          feature-group: default-features
+          rust-toolchain: stable
+      - name: Check rs-launch-blueprint public API (minimal no-default-features) (R04)
+        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
+        with:
+          package: rs-launch-blueprint
+          baseline-rev: ${{ steps.semver-baseline.outputs.rev }}
+          feature-group: only-explicit-features
+          rust-toolchain: stable
+      - name: Check rs-launch-blueprint public API (all features) (R04)
         if: ${{ steps.semver-baseline.outputs.rev != '' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
         with:

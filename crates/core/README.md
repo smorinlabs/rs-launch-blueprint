@@ -14,7 +14,8 @@ re-exports this crate alongside optional HTTP (`ureq`) and OS keychain adapters.
 cargo add rs-launch-blueprint-core
 ```
 
-For a minimal pure-domain dependency graph without XDG path discovery or TOML config parsing:
+For a minimal pure-domain dependency graph without `serde`, XDG path discovery, or TOML config
+parsing:
 
 ```sh
 cargo add rs-launch-blueprint-core --no-default-features
@@ -22,27 +23,31 @@ cargo add rs-launch-blueprint-core --no-default-features
 
 ## Feature flags
 
-| Feature  | Default | Description                                                                                    |
-| -------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `config` | yes     | XDG path resolution (`Paths`), layered TOML config loading/editing, and `FileCredentialStore`. |
-| `mock`   | no      | Enables `mockall`-generated `MockProjectsPort` for unit testing.                               |
+| Feature     | Default | Description                                                                                                           |
+| ----------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `serde`     | yes     | Enables `serde::Serialize` / `serde::Deserialize` on domain models, error envelopes, and diagnostics types.           |
+| `config`    | yes     | XDG path resolution (`Paths`, `PathRoots`), layered TOML config loading/editing, and `FileCredentialStore` (`serde`). |
+| `mock`      | no      | Enables `mockall`-generated `MockProjectsPort` for unit testing.                                                      |
+| `test-util` | no      | Alias for `mock` following Rust ecosystem conventions.                                                                |
 
 ## Usage
 
 ```rust
 use rs_launch_blueprint_core::{
-    InMemoryProjectsPort, Project, ProjectQuery, ProjectsService,
+    DomainError, InMemoryProjectsPort, Project, ProjectQuery, ProjectsService,
 };
 
-let port = InMemoryProjectsPort::with_projects([Project {
-    id: "1".to_owned(),
-    name: "Demo".to_owned(),
-    workspace: None,
-}]);
-let service = ProjectsService::new(port);
-let projects = service.list_projects(&ProjectQuery::default())?;
-assert_eq!(projects.len(), 1);
-# Ok::<(), rs_launch_blueprint_core::DomainError>(())
+fn main() -> Result<(), DomainError> {
+    let port = InMemoryProjectsPort::with_projects([Project {
+        id: "1".to_owned(),
+        name: "Demo".to_owned(),
+        workspace: None,
+    }]);
+    let service = ProjectsService::new(port);
+    let projects = service.list_projects(&ProjectQuery::default())?;
+    assert_eq!(projects.len(), 1);
+    Ok(())
+}
 ```
 
 ## License

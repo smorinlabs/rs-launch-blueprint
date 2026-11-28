@@ -18,7 +18,7 @@ openapi_to_rust_version := "0.17.0"
 oasdiff_version := "v1.32.1"
 contributors_runner := "npx --yes contributors-please@1.4.3"
 rustup_components := "rustfmt clippy llvm-tools-preview"
-cargo_tools := "cargo-deny:cargo-deny@0.20.2 cargo-audit:cargo-audit@0.22.2 cargo-nextest:cargo-nextest@0.9.146 cargo-insta:cargo-insta@1.48.0 cargo-llvm-cov:cargo-llvm-cov@0.9.1 dprint:dprint@0.57.4 ast-grep:ast-grep@0.45.3 committed:committed@1.1.11 typos:typos-cli@1.50.3 ryl:ryl@0.22.0 mdbook:mdbook@0.5.4"
+cargo_tools := "cargo-deny:cargo-deny@0.20.2 cargo-audit:cargo-audit@0.22.2 cargo-nextest:cargo-nextest@0.9.146 cargo-insta:cargo-insta@1.48.0 cargo-llvm-cov:cargo-llvm-cov@0.9.1 cargo-hack:cargo-hack@0.6.46 cargo-machete:cargo-machete@0.10.1 cargo-semver-checks:cargo-semver-checks@0.51.0 dprint:dprint@0.57.4 ast-grep:ast-grep@0.45.3 committed:committed@1.1.11 typos:typos-cli@1.50.3 ryl:ryl@0.22.0 mdbook:mdbook@0.5.4"
 ubi_tools := "lefthook:ubi:evilmartians/lefthook@v2.1.14 gitleaks:ubi:gitleaks/gitleaks@v8.30.1 editorconfig-checker:ubi:editorconfig-checker/editorconfig-checker@v4.0.2 actionlint:ubi:rhysd/actionlint@v1.7.12 zizmor:ubi:zizmorcore/zizmor@v1.30.1 lychee:ubi:lycheeverse/lychee@lychee-v0.24.2"
 
 # Coverage floors (LLVM metrics). The ONLY place the threshold values live (R35).
@@ -319,9 +319,39 @@ typecheck:
 
 alias tc := typecheck
 
+# Check library crates across their Cargo feature powerset (depth 2)
+[group('dev')]
+check-features:
+    cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
+
+# Scan workspace manifests for unused direct dependencies with cargo-machete
+[group('dev')]
+check-unused-deps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Clear inherited CARGO_PKG_NAME (e.g. from `cargo test`) so cargo-machete recognizes subcommand mode.
+    unset CARGO_PKG_NAME
+    cargo machete --with-metadata --skip-target-dir --skip-patterns research --skip-patterns clients
+
+# Check published library crates for SemVer breaks across default, minimal, and all-features
+[group('dev'), group('releases')]
+semver-check baseline="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base_args=()
+    if [ -n "{{baseline}}" ]; then
+        base_args=(--baseline-rev "{{baseline}}")
+    fi
+    for pkg in rs-launch-blueprint-core rs-launch-blueprint; do
+        cargo semver-checks check-release -p "$pkg" --default-features "${base_args[@]}"
+        cargo semver-checks check-release -p "$pkg" --only-explicit-features "${base_args[@]}"
+        cargo semver-checks check-release -p "$pkg" --all-features "${base_args[@]}"
+    done
+
 # Run workspace unit, integration, and doc tests with cargo-nextest (R32 rev 3; covers default, minimal library, and all-features)
 [group('test'), group('dev')]
 test *options:
+    cargo nextest run --locked -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features {{options}}
     cargo nextest run --locked --workspace {{options}}
     cargo nextest run --locked --workspace --all-features {{options}}
     cargo test --doc --locked -p rs-launch-blueprint-core --no-default-features
@@ -397,8 +427,8 @@ lib-check:
     EOF
     cat > "${scratch}/consumer-default/src/main.rs" <<'EOF'
     use rs_launch_blueprint::{
-        CreateProjectInput, HttpProjectsPort, Paths, ProjectQuery, Token, in_memory_service,
-        workspace_info,
+        CreateProjectInput, HttpProjectsPort, PathRoots, Paths, ProjectQuery, Token,
+        in_memory_service, workspace_info,
     };
 
     fn main() {
@@ -406,20 +436,12 @@ lib-check:
         assert_eq!(info.version, rs_launch_blueprint::VERSION);
         let svc = in_memory_service([]);
         let created = svc
-            .create_project(&CreateProjectInput {
-                name: "smoke".to_owned(),
-                workspace: None,
-            })
+            .create_project(&CreateProjectInput::new("smoke"))
             .expect("create project");
         assert_eq!(svc.list_projects(&ProjectQuery::default()).unwrap().len(), 1);
         svc.delete_project(&created.id).expect("delete project");
         let _port = HttpProjectsPort::new("http://127.0.0.1:1", Token::new("tok"));
-        let _paths = Paths::from_roots(
-            "/tmp/c".into(),
-            "/tmp/d".into(),
-            "/tmp/s".into(),
-            "/tmp/k".into(),
-        );
+        let _paths = Paths::from_roots(PathRoots::under("/tmp/rslbp-smoke"));
     }
     EOF
     cargo run --manifest-path "${scratch}/consumer-default/Cargo.toml" --target-dir "${target_dir}/lib-check"
@@ -460,7 +482,7 @@ lib-check:
     EOF
     cargo run --manifest-path "${scratch}/consumer-minimal/Cargo.toml" --target-dir "${target_dir}/lib-check"
     tree=$(cargo tree --manifest-path "${scratch}/consumer-minimal/Cargo.toml" --edges normal --prefix none)
-    for forbidden in "ureq " "toml " "toml_edit " "etcetera " "clap " "axum " "tokio " "arboard "; do
+    for forbidden in "ureq " "toml " "toml_edit " "etcetera " "serde " "serde_core " "serde_derive " "clap " "axum " "tokio " "arboard "; do
         if grep -q "$forbidden" <<<"$tree"; then
             echo "lib-check: minimal consumer pulled forbidden crate '${forbidden}'" >&2
             exit 1
@@ -613,7 +635,7 @@ check-workflows:
 # Run all read-only workspace quality gates in parallel (py P11; format-check then check-files first per R27/R29)
 [group('test'), group('dev'), group('quick start')]
 [parallel]
-@check: format-check check-files security check-hygiene check-shell lint typecheck test deny
+@check: format-check check-files security check-hygiene check-shell check-unused-deps check-features lint typecheck test deny
     echo "All checks passed!"
 
 alias ca := check
@@ -882,9 +904,12 @@ docs-clean:
 docs-check:
     lychee --offline --no-progress --root-dir "$(pwd)" .
 
-# Build workspace rustdoc API reference across all features with warnings denied (R82 F353)
+# Build public docs.rs-faithful library docs across feature sets and workspace rustdoc with warnings denied (R82 F353)
 [group('docs'), group('dev')]
 docs-api:
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --all-features --document-private-items
 
 # ================================
@@ -949,6 +974,9 @@ debug-info:
     echo "- cargo-nextest: $(cargo nextest --version 2>/dev/null | head -n 1 || echo 'not found')"
     echo "- cargo-insta: $(cargo insta --version 2>/dev/null || echo 'not found')"
     echo "- cargo-llvm-cov: $(cargo llvm-cov --version 2>/dev/null || echo 'not found')"
+    echo "- cargo-hack: $(cargo hack --version 2>/dev/null || echo 'not found')"
+    echo "- cargo-machete: $(cargo machete --version 2>/dev/null || echo 'not found')"
+    echo "- cargo-semver-checks: $(cargo semver-checks --version 2>/dev/null || echo 'not found')"
     echo "- just: $(just --version 2>/dev/null || echo 'not found')"
     echo "- lefthook: $(lefthook version 2>/dev/null || echo 'not found')"
     echo "- dprint: $(dprint --version 2>/dev/null || echo 'not found')"

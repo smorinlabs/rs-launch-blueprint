@@ -15,9 +15,9 @@ use anstream::{AutoStream, ColorChoice};
 use rs_launch_blueprint::{
     AuthError, ColorPreference, ConfigDiscoveryInputs, CreateProjectInput, CredentialStore,
     DiagnosticsContext, DomainError, ErasedProjectsService, ErrorCode, FileCredentialStore,
-    FileLogFormat, LoadedConfig, LogLevel, OutputFormat, Paths, PortError, Project, ProjectQuery,
-    ProjectsPort, ProjectsService, ResolvedToken, TOKEN_ENV_VAR, Token, TokenResolutionInputs,
-    WRITABLE_KEYS, WorkspaceInfo, get_config_value, load_config, read_config_file_key,
+    FileLogFormat, LoadedConfig, LogLevel, OutputFormat, PathRoots, Paths, PortError, Project,
+    ProjectQuery, ProjectsPort, ProjectsService, ResolvedToken, TOKEN_ENV_VAR, Token,
+    TokenResolutionInputs, WRITABLE_KEYS, WorkspaceInfo, load_config, read_config_file_key,
     resolve_token, run_diagnostics, set_config_value, validate_config_assignment,
 };
 
@@ -135,6 +135,24 @@ pub struct CliRuntime<'a> {
     pub allow_spawn_pager: bool,
 }
 
+impl fmt::Debug for CliRuntime<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CliRuntime")
+            .field("cwd", &self.cwd)
+            .field("paths", &self.paths)
+            .field("terminal", &self.terminal)
+            .field(
+                "stdin_token",
+                &self.stdin_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("has_credential_store", &self.credential_store.is_some())
+            .field("has_injected_port", &self.injected_port.is_some())
+            .field("has_port_factory", &self.port_factory.is_some())
+            .field("allow_spawn_pager", &self.allow_spawn_pager)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Typed CLI failure returned to the binary boundary (`R67`, `OV-18`).
 #[derive(Debug)]
 pub enum CliError {
@@ -203,6 +221,11 @@ impl std::error::Error for CliError {
 /// Execute `rslbp` against `argv` (including `argv[0]`) using `rt`.
 ///
 /// Never calls `std::process::exit`, never installs signal handlers, and never uses `println!`.
+///
+/// # Errors
+///
+/// Returns [`CliError`] for usage errors, domain/port/config/auth failures, clipboard failures,
+/// prompt interruptions, broken pipes, or unexpected I/O errors.
 pub fn execute_cli(rt: &mut CliRuntime<'_>, argv: &[OsString]) -> Result<Exit, CliError> {
     let parsed = match parse_cli(argv) {
         Ok(p) => p,
@@ -712,7 +735,7 @@ fn handle_config(
             };
             let mut entries = Vec::with_capacity(WRITABLE_KEYS.len());
             for &key in WRITABLE_KEYS {
-                let value = get_config_value(&loaded.config, key).map_err(&map_cfg)?;
+                let value = loaded.config.value(key).map_err(&map_cfg)?;
                 entries.push(ConfigValueView {
                     key: key.to_owned(),
                     value,
@@ -737,7 +760,7 @@ fn handle_config(
                 let view = ConfigValueView { key, value, source };
                 return render_and_deliver(rt, global, &view, format, caps, stderr_color);
             }
-            let value = get_config_value(&loaded.config, &key).map_err(&map_cfg)?;
+            let value = loaded.config.value(&key).map_err(&map_cfg)?;
             let source = if loaded.sources.is_empty() {
                 "default"
             } else {
@@ -836,7 +859,9 @@ fn handle_config(
 
             if yes {
                 for &(key, _) in INIT_KEYS {
-                    let current = get_config_value(&loaded.config, key)
+                    let current = loaded
+                        .config
+                        .value(key)
                         .map_err(&map_cfg)?
                         .unwrap_or_default();
                     chosen.push((key, current));
@@ -854,7 +879,9 @@ fn handle_config(
                 }));
             } else {
                 for &(key, allowed) in INIT_KEYS {
-                    let current = get_config_value(&loaded.config, key)
+                    let current = loaded
+                        .config
+                        .value(key)
                         .map_err(&map_cfg)?
                         .unwrap_or_default();
                     let default_idx = allowed.iter().position(|&v| v == current).unwrap_or(0);
@@ -1226,12 +1253,12 @@ pub fn run(info: WorkspaceInfo, args: &[String]) -> ExitCode {
     let cwd = std::env::current_dir().unwrap_or(PathBuf::from("."));
     let paths = match Paths::from_process_env() {
         Ok(p) => p,
-        Err(_) => Paths::from_roots(
+        Err(_) => Paths::from_roots(PathRoots::new(
             cwd.join(".config"),
             cwd.join(".local/share"),
             cwd.join(".local/state"),
             cwd.join(".cache"),
-        ),
+        )),
     };
     let prompter = crate::prompter::InquirePrompter::new(false);
     let clipboard = RecordingClipboard::new();
@@ -1369,5 +1396,46 @@ fn parse_log_format_arg(token: &str) -> Option<crate::args::LogFormatArg> {
         "console" => Some(crate::args::LogFormatArg::Console),
         "json" => Some(crate::args::LogFormatArg::Json),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use rs_launch_blueprint::{PathRoots, Paths};
+
+    use super::{CliRuntime, TerminalState};
+    use crate::clipboard::RecordingClipboard;
+    use crate::color::ProcessEnv;
+    use crate::prompter::InquirePrompter;
+
+    #[test]
+    fn cli_runtime_debug_redacts_stdin_token() {
+        let env = ProcessEnv;
+        let prompter = InquirePrompter::new(false);
+        let clipboard = RecordingClipboard::new();
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let rt = CliRuntime {
+            env: &env,
+            cwd: PathBuf::from("."),
+            paths: Paths::from_roots(PathRoots::under("/tmp/rslbp-dbg")),
+            terminal: TerminalState::default(),
+            stdin_token: Some("sk_live_cli_secret_value".to_owned()),
+            credential_store: None,
+            injected_port: None,
+            port_factory: None,
+            prompter: &prompter,
+            clipboard: &clipboard,
+            stdout: &mut stdout,
+            stderr: &mut stderr,
+            on_telemetry: None,
+            allow_spawn_pager: false,
+        };
+        let rendered = format!("{rt:?}");
+        assert!(rendered.contains("CliRuntime"));
+        assert!(rendered.contains("<redacted>"));
+        assert!(!rendered.contains("sk_live_cli_secret_value"));
     }
 }

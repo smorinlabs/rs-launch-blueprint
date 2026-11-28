@@ -150,6 +150,10 @@ impl Clock for FakeClock {
 /// (`R73`, `R01`, `R05`).
 pub trait IdempotencyStore: Send + Sync {
     /// Atomically inspect or claim `key` for `fingerprint`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing idempotency store is unavailable or fails.
     fn begin(
         &self,
         key: &IdempotencyCacheKey,
@@ -157,6 +161,10 @@ pub trait IdempotencyStore: Send + Sync {
     ) -> Result<IdempotencyBegin, PortError>;
 
     /// Transition an owned in-flight claim into a completed entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing idempotency store is unavailable or fails.
     fn complete(
         &self,
         key: &IdempotencyCacheKey,
@@ -165,6 +173,10 @@ pub trait IdempotencyStore: Send + Sync {
     ) -> Result<bool, PortError>;
 
     /// Release an owned in-flight claim after a non-2xx outcome, panic, or dropped future.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PortError`] if the backing idempotency store is unavailable or fails.
     fn abandon(&self, key: &IdempotencyCacheKey, token: ClaimToken) -> Result<bool, PortError>;
 }
 

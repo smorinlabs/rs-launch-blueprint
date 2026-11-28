@@ -53,6 +53,10 @@ static HANDLE: OnceLock<PrometheusHandle> = OnceLock::new();
 /// Install and return the process-wide [`PrometheusHandle`] idempotently (`R79`).
 ///
 /// Uses [`OnceLock`] so repeated router construction across integration tests never panics.
+///
+/// # Panics
+///
+/// Panics if another global `metrics` recorder was installed prior to the first call.
 #[must_use]
 pub fn metrics_recorder() -> &'static PrometheusHandle {
     HANDLE.get_or_init(|| {
