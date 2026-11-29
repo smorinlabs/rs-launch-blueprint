@@ -1,6 +1,6 @@
 [package]
 name = "rs-launch-blueprint-cli"
-version = "0.1.0"
+version = "0.2.0"
 authors.workspace = true
 autobins = false
 categories = ["command-line-utilities"]
@@ -53,7 +53,7 @@ inquire = { version = "0.9.4", default-features = false, features = [
     "macros",
 ] }
 percent-encoding = "2.3.2"
-rs-launch-blueprint = { version = "0.1.0", path = "../.." }
+rs-launch-blueprint = { version = "0.2.0", path = "../.." }
 serde.workspace = true
 serde_json.workspace = true
 shlex = "2.0.1"
