@@ -318,6 +318,38 @@ fn git_in(dir: &Path, args: &[&str], stdin_bytes: Option<&[u8]>) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
+fn assert_python311_available() {
+    let check = Command::new("python3")
+        .args([
+            "-c",
+            "import sys; sys.stdout.write(f'{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}'); import tomllib",
+        ])
+        .output();
+    match check {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let version = String::from_utf8_lossy(&out.stdout);
+            let version_desc = if version.is_empty() {
+                "unknown version".to_owned()
+            } else {
+                format!("Python {version}")
+            };
+            panic!(
+                "press_verify_gate_handles_large_diffs_without_arg_max_overflow requires Python 3.11+ \
+                 (stdlib `tomllib`) on PATH to execute `.github/workflows/press-verify.yml`'s `gate` script; \
+                 found {version_desc} (stderr: {})",
+                String::from_utf8_lossy(&out.stderr).trim()
+            );
+        }
+        Err(err) => {
+            panic!(
+                "press_verify_gate_handles_large_diffs_without_arg_max_overflow requires `python3` (3.11+ with \
+                 stdlib `tomllib`) on PATH to execute `.github/workflows/press-verify.yml`'s `gate` script: {err}"
+            );
+        }
+    }
+}
+
 fn run_gate(script: &str, repo: &Path, event: &GateEvent<'_>) -> String {
     let out_dir = tempfile::tempdir().expect("create GITHUB_OUTPUT temp dir");
     let out_file = out_dir.path().join("github-output.txt");
@@ -353,11 +385,18 @@ fn run_gate(script: &str, repo: &Path, event: &GateEvent<'_>) -> String {
         .to_owned()
 }
 
-fn commit_synthetic_paths(repo: &Path, base_sha: &str, blob_sha: &str, paths: &[String]) -> String {
+fn commit_synthetic_paths<P: AsRef<[u8]>>(
+    repo: &Path,
+    base_sha: &str,
+    blob_sha: &str,
+    paths: &[P],
+) -> String {
     git_in(repo, &["read-tree", base_sha], None);
     let mut index_info = Vec::with_capacity(paths.len() * 240);
     for path in paths {
-        writeln!(index_info, "100644 blob {blob_sha}\t{path}").expect("format index-info line");
+        write!(index_info, "100644 blob {blob_sha}\t").expect("format index-info prefix");
+        index_info.extend_from_slice(path.as_ref());
+        index_info.push(b'\n');
     }
     git_in(repo, &["update-index", "--index-info"], Some(&index_info));
     let tree = git_in(repo, &["write-tree"], None);
@@ -379,6 +418,8 @@ fn commit_synthetic_paths(repo: &Path, base_sha: &str, blob_sha: &str, paths: &[
 
 #[test]
 fn press_verify_gate_handles_large_diffs_without_arg_max_overflow() {
+    assert_python311_available();
+
     let root = repo_root();
     let wf = read_text(&root, ".github/workflows/press-verify.yml");
     let gate_script = extract_gate_script(&wf);
@@ -542,5 +583,25 @@ fn press_verify_gate_handles_large_diffs_without_arg_max_overflow() {
     assert_eq!(
         large_mixed_run, "true",
         "large diff touching non-removed files must set run=true without ARG_MAX overflow"
+    );
+
+    // 4. Non-UTF-8 filename bytes in removed directories decode via surrogateescape
+    //    instead of raising UnicodeDecodeError.
+    let non_utf8_paths: &[&[u8]] = &[b"research/example-\xff.txt"];
+    commit_synthetic_paths(repo, &base_sha, &blob_sha, non_utf8_paths);
+    let non_utf8_run = run_gate(
+        &gate_script,
+        repo,
+        &GateEvent {
+            event_name: "pull_request",
+            base_sha: &base_sha,
+            head_ref: "docs/non-utf8-path",
+            head_repo: "example-org/example-app",
+            repository: "example-org/example-app",
+        },
+    );
+    assert_eq!(
+        non_utf8_run, "false",
+        "non-UTF-8 filename in removed directory must preserve bytes and set run=false"
     );
 }
