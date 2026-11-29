@@ -41,11 +41,26 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed="$(git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-renames --name-only "${BASE_SHA}...HEAD")"
-          python3 - "$changed" <<'PY' >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os, pathlib, re, subprocess, sys, tomllib
 
-          files = [f for f in sys.argv[1].splitlines() if f]
+          base = os.environ["BASE_SHA"]
+          changed = subprocess.check_output(
+              [
+                  "git",
+                  "-c",
+                  "core.quotePath=false",
+                  "diff",
+                  "--no-ext-diff",
+                  "--no-textconv",
+                  "--no-renames",
+                  "--name-only",
+                  f"{base}...HEAD",
+              ],
+              text=True,
+              errors="surrogateescape",
+          )
+          files = [f for f in changed.splitlines() if f]
           if not files:
               print("run=true")
               sys.exit(0)
@@ -73,7 +88,6 @@ jobs:
               and all(allowed.match(f) for f in files)
               and all(pathlib.Path(f).is_file() for f in files)
           ):
-              base = os.environ["BASE_SHA"]
               manifest_base = subprocess.check_output(
                   ["git", "show", f"{base}:.release-please-manifest.json"], text=True
               )
