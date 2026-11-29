@@ -87,7 +87,7 @@ unwrap_used = "warn"
 
 [package]
 name = "rs-launch-blueprint"
-version = "0.1.0"
+version = "0.2.0"
 authors.workspace = true
 autobins = false
 categories = ["development-tools", "api-bindings"]
@@ -142,7 +142,7 @@ keychain = [
 
 [dependencies]
 keyring-core = { version = "1.0.0", optional = true }
-rs-launch-blueprint-core = { version = "0.1.0", path = "crates/core", default-features = false }
+rs-launch-blueprint-core = { version = "0.2.0", path = "crates/core", default-features = false }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 tracing.workspace = true

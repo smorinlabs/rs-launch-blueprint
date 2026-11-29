@@ -2664,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "rs-launch-blueprint"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "apple-native-keyring-store",
  "httpmock",
@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "rs-launch-blueprint-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -2714,7 +2714,7 @@ dependencies = [
 
 [[package]]
 name = "rs-launch-blueprint-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "etcetera",
  "mockall",
@@ -2729,7 +2729,7 @@ dependencies = [
 
 [[package]]
 name = "rs-launch-blueprint-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "assert_cmd",
  "axum",

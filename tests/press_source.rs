@@ -605,3 +605,72 @@ fn press_verify_gate_handles_large_diffs_without_arg_max_overflow() {
         "non-UTF-8 filename in removed directory must preserve bytes and set run=false"
     );
 }
+
+#[test]
+fn reset_workspace_version_resets_package_and_path_deps_only() {
+    assert_python311_available();
+
+    let root = repo_root();
+    let script = root.join("scripts/reset_workspace_version.py");
+    assert!(
+        script.is_file(),
+        "expected scripts/reset_workspace_version.py to exist"
+    );
+
+    let tmp = tempfile::tempdir().expect("create scratch dir");
+    let manifest = tmp.path().join("Cargo.toml");
+    fs::write(
+        &manifest,
+        r#"[package]
+name = "example-app"
+version = "1.2.3"
+edition = "2024"
+
+[dependencies]
+example-core = { version = "1.2.3", path = "crates/core", default-features = false }
+example-util = { path = "crates/util", version = "1.2.3" }
+serde = { version = "1.0.210", features = ["derive"] }
+ureq = "3.4.2"
+
+[dev-dependencies]
+example-test = { version = "1.2.3", path = "crates/test" }
+tempfile = "3.20.0"
+"#,
+    )
+    .expect("write Cargo.toml fixture");
+
+    let output = Command::new("python3")
+        .arg(&script)
+        .arg(&manifest)
+        .output()
+        .expect("run reset_workspace_version.py");
+    assert!(
+        output.status.success(),
+        "reset_workspace_version.py failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let updated = fs::read_to_string(&manifest).expect("read updated Cargo.toml");
+    let doc: toml::Value = toml::from_str(&updated).expect("parse updated Cargo.toml");
+    assert_eq!(doc["package"]["version"].as_str(), Some("0.1.0"));
+    assert_eq!(
+        doc["dependencies"]["example-core"]["version"].as_str(),
+        Some("0.1.0")
+    );
+    assert_eq!(
+        doc["dependencies"]["example-util"]["version"].as_str(),
+        Some("0.1.0")
+    );
+    assert_eq!(
+        doc["dependencies"]["serde"]["version"].as_str(),
+        Some("1.0.210"),
+        "third-party dependency versions must stay untouched"
+    );
+    assert_eq!(doc["dependencies"]["ureq"].as_str(), Some("3.4.2"));
+    assert_eq!(
+        doc["dev-dependencies"]["example-test"]["version"].as_str(),
+        Some("0.1.0")
+    );
+    assert_eq!(doc["dev-dependencies"]["tempfile"].as_str(), Some("3.20.0"));
+}

@@ -31,6 +31,28 @@ extra_exclude_files = [
 [[clean]]
 paths = ["src", "crates", "tests"]
 
+# Reset template crate versions and intra-workspace path pins to 0.1.0 before
+# regenerating Cargo.lock so stamped repositories always start at 0.1.0.
+[[edit]]
+file = "Cargo.toml"
+command = ["python3", "scripts/reset_workspace_version.py", "Cargo.toml"]
+expect = 'version = "0.1.0"'
+
+[[edit]]
+file = "crates/core/Cargo.toml"
+command = ["python3", "scripts/reset_workspace_version.py", "crates/core/Cargo.toml"]
+expect = 'version = "0.1.0"'
+
+[[edit]]
+file = "crates/cli/Cargo.toml"
+command = ["python3", "scripts/reset_workspace_version.py", "crates/cli/Cargo.toml"]
+expect = 'version = "0.1.0"'
+
+[[edit]]
+file = "crates/web/Cargo.toml"
+command = ["python3", "scripts/reset_workspace_version.py", "crates/web/Cargo.toml"]
+expect = 'version = "0.1.0"'
+
 # Cargo.lock is excluded from text rewrites and regenerated offline under the new identity.
 [[regenerate]]
 file = "Cargo.lock"
