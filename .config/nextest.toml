@@ -16,30 +16,16 @@ store-failure-output = true
 
 # Feature-sensitive library, CLI, and web tests (excludes feature-invariant repo contracts).
 # Used across all feature/OS matrix legs and coverage so contracts run 1x instead of 7x.
+# Single anchored regex keeps template-only binaries (`bootstrap_acceptance`, `parity_audit`)
+# valid after Template Press removes them in stamped child repositories.
 [profile.ci-code]
 inherits = "ci"
-default-filter = '''
-  not (package(=rs-launch-blueprint) & (
-    binary(=bootstrap_acceptance) | binary(=community_contract) |
-    binary(=docs_contract)        | binary(=justfile_contract) |
-    binary(=parity_audit)         | binary(=press_source) |
-    binary(=release_contract)     | binary(=repo_hygiene) |
-    binary(=workflows_contract)   | binary(=workspace_edges)
-  ))
-'''
+default-filter = "not (package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/))"
 
 # Feature-invariant repo/workflow/docs/packaging contract tests — run 1x on ubuntu-latest.
 [profile.ci-contracts]
 inherits = "ci"
-default-filter = '''
-  package(=rs-launch-blueprint) & (
-    binary(=bootstrap_acceptance) | binary(=community_contract) |
-    binary(=docs_contract)        | binary(=justfile_contract) |
-    binary(=parity_audit)         | binary(=press_source) |
-    binary(=release_contract)     | binary(=repo_hygiene) |
-    binary(=workflows_contract)   | binary(=workspace_edges)
-  )
-'''
+default-filter = "package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/)"
 
 # A test in a `slow` module raises its own cap, like @pytest.mark.timeout(N).
 [[profile.default.overrides]]
