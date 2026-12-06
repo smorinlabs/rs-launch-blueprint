@@ -436,6 +436,7 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
+          rm -f target/nextest/ci-code/junit.xml
           cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features || rc=$?
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-minimal.xml"
           exit "$rc"
@@ -446,6 +447,7 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
+          rm -f target/nextest/ci-code/junit.xml
           cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli || rc=$?
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-non-web.xml"
           exit "$rc"
@@ -456,6 +458,7 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
+          rm -f target/nextest/ci-code/junit.xml
           cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-web || rc=$?
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-web-default.xml"
           exit "$rc"
@@ -466,6 +469,7 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
+          rm -f target/nextest/ci-code/junit.xml
           cargo nextest run --locked --profile ci-code --workspace --all-features || rc=$?
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-all.xml"
           exit "$rc"
@@ -476,6 +480,7 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
+          rm -f target/nextest/ci-contracts/junit.xml
           cargo nextest run --locked --profile ci-contracts -p rs-launch-blueprint || rc=$?
           [ ! -f target/nextest/ci-contracts/junit.xml ] || cp target/nextest/ci-contracts/junit.xml "$RUNNER_TEMP/junit-contracts.xml"
           exit "$rc"

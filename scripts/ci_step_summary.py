@@ -40,16 +40,21 @@ def _escape_prop(value: str) -> str:
 
 def _parse_junit(
     paths: list[Path],
-) -> tuple[int, int, int, list[tuple[str, str, str]]]:
-    """Return (total, failures_and_errors, skipped, failed_cases)."""
+) -> tuple[int, int, int, list[tuple[str, str, str]], list[tuple[str, str]]]:
+    """Return (total, failures_and_errors, skipped, failed_cases, parse_errors)."""
     total = 0
     failed = 0
     skipped = 0
     cases: list[tuple[str, str, str]] = []
+    parse_errors: list[tuple[str, str]] = []
     for junit_path in paths:
         if not junit_path.is_file():
             continue
-        root = ET.parse(junit_path).getroot()
+        try:
+            root = ET.parse(junit_path).getroot()
+        except (ET.ParseError, OSError) as exc:
+            parse_errors.append((junit_path.name, str(exc)))
+            continue
         for tc in root.iter("testcase"):
             total += 1
             if tc.find("skipped") is not None:
@@ -66,7 +71,7 @@ def _parse_junit(
                 message = issue.attrib.get("message", "").strip()
                 detail = (issue.text or "").strip()
                 cases.append((fqn, message, detail))
-    return total, failed, skipped, cases
+    return total, failed, skipped, cases, parse_errors
 
 
 def _render_job_summary(
@@ -128,14 +133,29 @@ def _render_job_summary(
                     failed_logs.append((name, repro, tail))
 
     existing_junits = [p for p in junit_paths if p.is_file()]
-    junit_total, junit_failed, junit_skipped, junit_cases = _parse_junit(
+    junit_total, junit_failed, junit_skipped, junit_cases, junit_errors = _parse_junit(
         existing_junits
     )
     if existing_junits:
-        passed = max(junit_total - junit_failed - junit_skipped, 0)
-        summary_str = f"{passed} passed, {junit_failed} failed, {junit_skipped} skipped"
-        status = "❌ fail" if junit_failed else "✅ pass"
-        rows.append((f"Test results ({summary_str})", status, "—", "`just test`"))
+        if junit_total or not junit_errors:
+            passed = max(junit_total - junit_failed - junit_skipped, 0)
+            summary_str = (
+                f"{passed} passed, {junit_failed} failed, {junit_skipped} skipped"
+            )
+            status = "❌ fail" if junit_failed else "✅ pass"
+            rows.append((f"Test results ({summary_str})", status, "—", "`just test`"))
+        for report_name, err_msg in junit_errors:
+            rows.append(
+                (
+                    f"JUnit report ({report_name})",
+                    "⚠️ report unavailable",
+                    "—",
+                    "`just test`",
+                )
+            )
+            failed_logs.append(
+                (f"JUnit report unavailable ({report_name})", "just test", err_msg)
+            )
         for idx, (fqn, message, detail) in enumerate(junit_cases):
             body = "\n".join(part for part in (message, detail) if part)
             failed_logs.append((fqn, "just test", body))
@@ -146,7 +166,15 @@ def _render_job_summary(
                 print(f"::error title={title}::{data}")
 
     n_fail = sum(1 for _, st, _, _ in rows if "❌" in st)
-    badge = f"❌ {n_fail} failed" if n_fail else "✅ all passed"
+    n_cancel = sum(1 for _, st, _, _ in rows if "🚫" in st)
+    if n_fail and n_cancel:
+        badge = f"❌ {n_fail} failed, {n_cancel} cancelled"
+    elif n_fail:
+        badge = f"❌ {n_fail} failed"
+    elif n_cancel:
+        badge = f"🚫 {n_cancel} cancelled"
+    else:
+        badge = "✅ all passed"
     lines = [
         f"### `{job_label}` — {badge}",
         "",
