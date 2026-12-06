@@ -56,5 +56,7 @@
 - [Architecture Decision Records](adr/README.md)
   - [ADR Template](adr/template.md)
   - [0001 — Library-First Workspace Topology](adr/0001-library-first-workspace-topology.md)
+  - [0002 — Property-Based Testing Scope and Hegel Evaluation](adr/0002-property-based-testing-scope-and-hegel-evaluation.md)
 - [Design Specifications](design/README.md)
 - [Research Notes](research/README.md)
+  - [0001 — Property-Based Testing & Hegel Evaluation](research/0001-property-based-testing-hegel-evaluation.md)

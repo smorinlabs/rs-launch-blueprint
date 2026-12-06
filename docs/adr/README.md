@@ -18,6 +18,7 @@ Start new records from [template.md](template.md) and register them in
 
 ## Index
 
-| ADR                                              | Title                                                 | Status   |
-| ------------------------------------------------ | ----------------------------------------------------- | -------- |
-| [0001](0001-library-first-workspace-topology.md) | Library-First Workspace Topology (`OVERRIDE (OV-18)`) | Accepted |
+| ADR                                                               | Title                                                 | Status   |
+| ----------------------------------------------------------------- | ----------------------------------------------------- | -------- |
+| [0001](0001-library-first-workspace-topology.md)                  | Library-First Workspace Topology (`OVERRIDE (OV-18)`) | Accepted |
+| [0002](0002-property-based-testing-scope-and-hegel-evaluation.md) | Property-Based Testing Scope and Hegel Evaluation     | Accepted |
