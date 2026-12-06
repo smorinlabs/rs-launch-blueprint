@@ -1,0 +1,30 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "gcc-style",
+      "pattern": [
+        {
+          "regexp": "^([^:\\s][^:]*):(\\d+):(\\d+):\\s+(error|warning):\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      ]
+    },
+    {
+      "owner": "gcc-style-note",
+      "severity": "notice",
+      "pattern": [
+        {
+          "regexp": "^([^:\\s][^:]*):(\\d+):(\\d+):\\s+note:\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        }
+      ]
+    }
+  ]
+}

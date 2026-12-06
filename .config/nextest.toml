@@ -9,6 +9,24 @@ retries = 0
 fail-fast = false
 failure-output = "immediate-final"
 
+[profile.ci.junit]
+path = "junit.xml"
+store-success-output = false
+store-failure-output = true
+
+# Feature-sensitive library, CLI, and web tests (excludes feature-invariant repo contracts).
+# Used across all feature/OS matrix legs and coverage so contracts run 1x instead of 7x.
+# Single anchored regex keeps template-only binaries (`bootstrap_acceptance`, `parity_audit`)
+# valid after Template Press removes them in stamped child repositories.
+[profile.ci-code]
+inherits = "ci"
+default-filter = "not (package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/))"
+
+# Feature-invariant repo/workflow/docs/packaging contract tests — run 1x on ubuntu-latest.
+[profile.ci-contracts]
+inherits = "ci"
+default-filter = "package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/)"
+
 # A test in a `slow` module raises its own cap, like @pytest.mark.timeout(N).
 [[profile.default.overrides]]
 filter = "test(/(^|::)slow::/)"

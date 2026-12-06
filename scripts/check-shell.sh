@@ -7,8 +7,12 @@ command -v shellcheck >/dev/null 2>&1 || {
     echo "ShellCheck missing: run bash scripts/install-shellcheck.sh and add ~/.local/bin to PATH" >&2
     exit 1
 }
+sc_args=()
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    sc_args=(-f gcc)
+fi
 if [ "$#" -gt 0 ]; then
-    exec shellcheck -- "$@"
+    exec shellcheck ${sc_args[@]+"${sc_args[@]}"} -- "$@"
 fi
 # Recorded research evidence predates this check and is validated by its
 # recorded run, so a listed script is skipped while its bytes still match.
@@ -30,5 +34,5 @@ while IFS= read -r -d '' file; do
     files+=("$file")
 done < <(git ls-files -z -- '*.sh' '*.bash')
 if [ "${#files[@]}" -gt 0 ]; then
-    shellcheck -- "${files[@]}"
+    shellcheck ${sc_args[@]+"${sc_args[@]}"} -- "${files[@]}"
 fi
