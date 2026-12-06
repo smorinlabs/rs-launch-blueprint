@@ -1,7 +1,8 @@
 # Follower-mode binary distribution via `cargo-dist` (`dist` 0.33.0) (R68, R08, R09, R20).
 #
-# On pull requests: runs `dist plan` on `ubuntu-latest` to validate `dist-workspace.toml`
-# and the Cargo workspace without building or publishing artifacts.
+# On manual `workflow_dispatch`: runs `dist plan` on `ubuntu-latest` to validate
+# `dist-workspace.toml` and the Cargo workspace without publishing (PR `dist plan`
+# validation runs in `.github/workflows/ci.yml` `install-smoke`).
 # On `v*` release tags (created by `release-please` alongside a draft GitHub Release):
 #   1. `plan` validates the tag and initializes the `dist` host plan.
 #   2. `build-local-artifacts` builds `rslbp` archives and SHA-256 checksums for all three
@@ -19,17 +20,16 @@
 name: Release
 
 on:
-  pull_request:
-    branches: [main]
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   plan:
@@ -62,11 +62,12 @@ jobs:
           install -m 755 "${tmpdir}/extract/dist" "${HOME}/.local/bin/dist"
           echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
       - name: Cache cargo-dist binary for downstream ubuntu-latest jobs
+        if: ${{ github.event_name == 'push' }}
         uses: actions/upload-artifact@v7
         with:
           name: cargo-dist-linux-x86_64
           path: ~/.local/bin/dist
-      - name: Run dist plan (PR) or dist host create (tag)
+      - name: Run dist plan (dispatch dry-run) or dist host create (tag)
         id: plan
         shell: bash
         env:
@@ -75,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [ "${EVENT_NAME}" = "pull_request" ]; then
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
             dist plan --output-format=json > plan-dist-manifest.json
             {
               echo "publishing=false"
@@ -90,6 +91,7 @@ jobs:
           fi
           jq '{announcement_tag, releases: [.releases[] | {app_name, app_version, artifacts}]}' plan-dist-manifest.json
       - name: Upload plan manifest
+        if: ${{ github.event_name == 'push' }}
         uses: actions/upload-artifact@v7
         with:
           name: artifacts-plan-dist-manifest

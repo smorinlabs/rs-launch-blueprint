@@ -3,11 +3,12 @@
 //! Validates:
 //! - R08: uniform top-level `permissions: {}`, `persist-credentials: false` / commented exception,
 //!   and `difftree-pr-comment.yml` exact-name exemption (`scripts/check-workflow-permissions.sh`)
-//! - R09: literal GitHub-hosted runner labels (`ubuntu-latest`, `macos-latest`, `${{ matrix.os }}`)
-//! - R11: fail-closed `plan` path-filter detector (including renames, packaging inputs, nested
-//!   Markdown, pipe-buffer stress, and py P12 release-please fast-path) and no trigger `paths:`
+//! - R09: literal GitHub-hosted runner labels (`ubuntu-latest`, `macos-latest`, `ubuntu-slim`, `${{ matrix.os }}`)
+//! - R11: fail-closed `plan` surface detector (including renames, packaging inputs, nested
+//!   Markdown, pipe-buffer stress, py P12 release-please fast-path, docs-only push/merge_group
+//!   fast-path, crate/surface scoping, and `ci:full`/`CI_PR_MODE`/`CI_PR_OS_MATRIX`) and no trigger `paths:`
 //! - R12: `ci-ok` coverage of every other job in `ci.yml`, `always()`, `permissions: {}`,
-//!   `workflow-lint` completeness guard, and T1–T9 allow-list verdict vectors
+//!   `hygiene` completeness guard, and T1–T9 allow-list verdict vectors
 //! - R20: `zizmor.yml` owner-prefix SHA pinning + `scripts/check-action-pin-comments.sh` controls
 //! - R13/R14/R16/R17/R19/R34/R38/R51/R71: security, contract, freshness, and Dependabot invariants
 //! - R18/R86/1b-A: credential-preflight gating with positive predicates and security guards on all
@@ -251,14 +252,19 @@ fn git_cmd(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
-fn run_plan_detector(
+struct PlanEnv<'a> {
+    event_name: &'a str,
+    base_sha: &'a str,
+    head_ref: &'a str,
+    head_repo: &'a str,
+    repository: &'a str,
+    extra: &'a [(&'a str, &'a str)],
+}
+
+fn run_plan_detector_env(
     detector_body: &str,
     repo_dir: &Path,
-    event_name: &str,
-    base_sha: &str,
-    head_ref: &str,
-    head_repo: &str,
-    repository: &str,
+    env: &PlanEnv<'_>,
 ) -> BTreeMap<String, String> {
     let out_dir = TempDir::new("r11-github-output");
     let out_file = out_dir.path().join("github-output.tmp");
@@ -268,18 +274,23 @@ fn run_plan_detector(
     cmd.args(["-c", &script])
         .current_dir(repo_dir)
         .env("GITHUB_OUTPUT", &out_file)
-        .env("EVENT_NAME", event_name)
-        .env("BASE_SHA", base_sha)
-        .env("HEAD_REF", head_ref)
-        .env("HEAD_REPO", head_repo)
-        .env("REPOSITORY", repository);
+        .env("EVENT_NAME", env.event_name)
+        .env("BASE_SHA", env.base_sha)
+        .env("HEAD_REF", env.head_ref)
+        .env("HEAD_REPO", env.head_repo)
+        .env("REPOSITORY", env.repository);
+    for (k, v) in env.extra {
+        cmd.env(k, v);
+    }
     for var in INHERITED_GIT_ENV_VARS {
         cmd.env_remove(var);
     }
     let out = cmd.output().expect("run plan detector bash body");
     assert!(
         out.status.success(),
-        "plan detector failed (event={event_name}, head_ref={head_ref}): stdout={} stderr={}",
+        "plan detector failed (event={}, head_ref={}): stdout={} stderr={}",
+        env.event_name,
+        env.head_ref,
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
@@ -293,15 +304,46 @@ fn run_plan_detector(
     map
 }
 
+fn run_plan_detector(
+    detector_body: &str,
+    repo_dir: &Path,
+    event_name: &str,
+    base_sha: &str,
+    head_ref: &str,
+    head_repo: &str,
+    repository: &str,
+) -> BTreeMap<String, String> {
+    run_plan_detector_env(
+        detector_body,
+        repo_dir,
+        &PlanEnv {
+            event_name,
+            base_sha,
+            head_ref,
+            head_repo,
+            repository,
+            extra: &[],
+        },
+    )
+}
+
 #[test]
 fn expected_p10_workflows_and_supporting_files_exist_and_shellcheck_retired() {
     let root = repo_root();
 
-    // P10-T01: standalone shellcheck.yml is retired once covered by hygiene in ci.yml.
-    assert!(
-        !root.join(".github/workflows/shellcheck.yml").exists(),
-        ".github/workflows/shellcheck.yml must be retired once covered by ci.yml hygiene"
-    );
+    // Consolidated standalone workflows are retired once covered inside ci.yml.
+    for retired in [
+        "shellcheck.yml",
+        "large-file-guard.yml",
+        "commitlint.yml",
+        "api-contract.yml",
+        "docker-web.yml",
+    ] {
+        assert!(
+            !root.join(".github/workflows").join(retired).exists(),
+            ".github/workflows/{retired} must be retired once consolidated into ci.yml"
+        );
+    }
 
     for wf in [
         "ci.yml",
@@ -309,10 +351,6 @@ fn expected_p10_workflows_and_supporting_files_exist_and_shellcheck_retired() {
         "dependency-review.yml",
         "codeql.yml",
         "secret-scan.yml",
-        "large-file-guard.yml",
-        "commitlint.yml",
-        "api-contract.yml",
-        "docker-web.yml",
         "canary.yml",
         "manual-pr-security-scan.yml",
         "claude-code-review.yml",
@@ -701,8 +739,11 @@ fn runner_labels_follow_r09_hosted_literals() {
             if let Some(rest) = trimmed.strip_prefix("runs-on:") {
                 let value = rest.split('#').next().unwrap_or("").trim();
                 assert!(
-                    matches!(value, "ubuntu-latest" | "macos-latest" | "${{ matrix.os }}"),
-                    "{name}:{} disallowed runs-on label `{value}` (R09 allows only ubuntu-latest, macos-latest, or `${{{{ matrix.os }}}}`)",
+                    matches!(
+                        value,
+                        "ubuntu-latest" | "macos-latest" | "ubuntu-slim" | "${{ matrix.os }}"
+                    ),
+                    "{name}:{} disallowed runs-on label `{value}` (R09 allows only ubuntu-latest, macos-latest, ubuntu-slim, or `${{{{ matrix.os }}}}`)",
                     idx + 1
                 );
             }
@@ -1042,6 +1083,115 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     );
     assert_eq!(rp_deleted_cargo["release"], "false");
     assert_eq!(rp_deleted_cargo["code"], "true");
+
+    // Case 10: Strictly docs-only PR sets contracts=false too, whereas .vscode/.github/ISSUE_TEMPLATE
+    // close the contract blind spot (contracts=true, code=false, ubuntu-latest only).
+    let pure_docs = test_pr_change("feat/pure-docs", "smorinlabs/rs-launch-blueprint", &|r| {
+        fs::write(r.join("docs/guide.md"), "# pure docs\n").unwrap();
+    });
+    assert_eq!(pure_docs["code"], "false");
+    assert_eq!(pure_docs["contracts"], "false");
+    assert_eq!(pure_docs["docs"], "true");
+
+    // Strictly docs-only push and merge_group also take the docs fast path when BASE_SHA is valid.
+    for ev in ["push", "merge_group"] {
+        let out = run_plan_detector(
+            &detector,
+            repo,
+            ev,
+            &base_sha,
+            "",
+            "smorinlabs/rs-launch-blueprint",
+            "smorinlabs/rs-launch-blueprint",
+        );
+        assert_eq!(out["code"], "false", "docs-only {ev} should skip compile");
+        assert_eq!(out["docs"], "true", "docs-only {ev} should mark docs=true");
+    }
+
+    let vscode_only = test_pr_change("feat/vscode", "smorinlabs/rs-launch-blueprint", &|r| {
+        fs::create_dir_all(r.join(".vscode")).unwrap();
+        fs::write(r.join(".vscode/settings.json"), "{\"a\": 1}\n").unwrap();
+    });
+    assert_eq!(vscode_only["code"], "false");
+    assert_eq!(vscode_only["contracts"], "true");
+    assert_eq!(vscode_only["check_matrix"], r#"{"os":["ubuntu-latest"]}"#);
+
+    // Case 11: CLI-only PR skips web/docker/semver and defaults to full cross-OS matrix,
+    // while opt-in CI_PR_OS_MATRIX=linux-only narrows check_matrix to ubuntu-latest.
+    let cli_only = test_pr_change("feat/cli", "smorinlabs/rs-launch-blueprint", &|r| {
+        fs::write(r.join("crates/cli/src/main.rs"), "fn main() {}\n").unwrap();
+    });
+    assert_eq!(cli_only["code"], "true");
+    assert_eq!(cli_only["cli"], "true");
+    assert_eq!(cli_only["core"], "false");
+    assert_eq!(cli_only["root"], "false");
+    assert_eq!(cli_only["web"], "false");
+    assert_eq!(cli_only["docker"], "false");
+    assert_eq!(
+        cli_only["check_matrix"],
+        r#"{"os":["ubuntu-latest","macos-latest"]}"#
+    );
+
+    let cli_linux_only = run_plan_detector_env(
+        &detector,
+        repo,
+        &PlanEnv {
+            event_name: "pull_request",
+            base_sha: &base_sha,
+            head_ref: "feat/cli",
+            head_repo: "smorinlabs/rs-launch-blueprint",
+            repository: "smorinlabs/rs-launch-blueprint",
+            extra: &[("CI_PR_OS_MATRIX", "linux-only")],
+        },
+    );
+    assert_eq!(
+        cli_linux_only["check_matrix"],
+        r#"{"os":["ubuntu-latest"]}"#
+    );
+
+    // Force-full overrides (`ci:full` label or `CI_PR_MODE=full`) always run full cross-OS matrix.
+    let force_label = run_plan_detector_env(
+        &detector,
+        repo,
+        &PlanEnv {
+            event_name: "pull_request",
+            base_sha: &base_sha,
+            head_ref: "feat/cli",
+            head_repo: "smorinlabs/rs-launch-blueprint",
+            repository: "smorinlabs/rs-launch-blueprint",
+            extra: &[
+                ("PR_LABELS", r#"["ci:full"]"#),
+                ("CI_PR_OS_MATRIX", "linux-only"),
+            ],
+        },
+    );
+    assert_eq!(force_label["ci_full"], "true");
+    assert_eq!(force_label["web"], "true");
+    assert_eq!(
+        force_label["check_matrix"],
+        r#"{"os":["ubuntu-latest","macos-latest"]}"#
+    );
+
+    // Case 12: Web-only PR sets web/docker/openapi without core/root/cli.
+    let web_only = test_pr_change("feat/web", "smorinlabs/rs-launch-blueprint", &|r| {
+        fs::write(r.join("crates/web/src/lib.rs"), "pub fn w() {}\n").unwrap();
+    });
+    assert_eq!(web_only["code"], "true");
+    assert_eq!(web_only["web"], "true");
+    assert_eq!(web_only["docker"], "true");
+    assert_eq!(web_only["openapi"], "true");
+    assert_eq!(web_only["core"], "false");
+    assert_eq!(web_only["root"], "false");
+    assert_eq!(web_only["cli"], "false");
+
+    // Case 13: Dockerfile-only PR sets docker=true + contracts=true without macOS.
+    let docker_only = test_pr_change("feat/docker", "smorinlabs/rs-launch-blueprint", &|r| {
+        fs::write(r.join("Dockerfile"), "FROM scratch\n").unwrap();
+    });
+    assert_eq!(docker_only["code"], "false");
+    assert_eq!(docker_only["docker"], "true");
+    assert_eq!(docker_only["contracts"], "true");
+    assert_eq!(docker_only["check_matrix"], r#"{"os":["ubuntu-latest"]}"#);
 }
 
 #[test]
@@ -1058,12 +1208,12 @@ fn ci_ok_folds_every_ci_job_and_uses_fail_closed_allow_list_r12() {
     for core_job in [
         "plan",
         "hygiene",
-        "workflow-lint",
         "check",
         "msrv-floor",
         "semver-checks",
         "install-smoke",
         "coverage",
+        "docker-web",
     ] {
         assert!(
             expected_needs.contains(core_job),
@@ -1077,10 +1227,10 @@ fn ci_ok_folds_every_ci_job_and_uses_fail_closed_allow_list_r12() {
         "ci-ok needs must fold in EVERY other ci.yml job including plan (R12)"
     );
 
-    // Check workflow-lint completeness guard exists.
+    // Check hygiene completeness guard exists.
     assert!(
         ci_yml.contains("yq -o=json '.jobs' .github/workflows/ci.yml"),
-        "workflow-lint must include the R12 ci-ok completeness guard"
+        "hygiene must include the R12 ci-ok completeness guard"
     );
 
     // Verify ci-ok job structure: always(), permissions: {}, timeout-minutes: 5, no checkout,
@@ -1379,12 +1529,12 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         );
     }
 
-    // R14: large-file-guard.yml calls scripts/check-large-files.sh with no duplicate 1048576.
-    let lfg = read_workflow(&root, "large-file-guard.yml");
-    assert!(lfg.contains("scripts/check-large-files.sh --range"));
+    // R14: ci.yml hygiene calls scripts/check-large-files.sh with no duplicate 1048576.
+    let ci_yml = read_workflow(&root, "ci.yml");
+    assert!(ci_yml.contains("scripts/check-large-files.sh --range"));
     assert!(
-        !lfg.contains("1048576"),
-        "large-file-guard.yml must not duplicate the 1048576 threshold (R14 single source of truth)"
+        !ci_yml.contains("1048576"),
+        "ci.yml must not duplicate the 1048576 threshold (R14 single source of truth)"
     );
 
     // R16: codeql.yml + .github/codeql/codeql-config.yml
@@ -1403,6 +1553,8 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
     }
     let codeql = read_workflow(&root, "codeql.yml");
     for required in [
+        "github.event.repository.visibility == 'public'",
+        "runs-on: ubuntu-slim",
         "github/codeql-action/init@v4.37.9",
         "github/codeql-action/analyze@v4.37.9",
         "languages: rust",
@@ -1440,8 +1592,7 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         "secret-scan.yml must scan full history without --since-commit (R17)"
     );
 
-    // R38: commitlint.yml
-    let commitlint = read_workflow(&root, "commitlint.yml");
+    // R38: commitlint consolidated into ci.yml hygiene
     for required in [
         "merge_group:",
         "crate-ci/committed@faeed42f2e10c244533a01525f13c4d8b6ce383f # v1.1.11",
@@ -1451,23 +1602,12 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         "HEAD~..HEAD^2",
     ] {
         assert!(
-            commitlint.contains(required),
-            "commitlint.yml missing R38 clause `{required}`"
+            ci_yml.contains(required),
+            "ci.yml missing R38 commitlint clause `{required}`"
         );
     }
 
-    // R71: api-contract.yml (no trigger-level paths:, pinned oasdiff v1.32.1 + sha256)
-    let api_contract = read_workflow(&root, "api-contract.yml");
-    let api_on = api_contract.split("\njobs:").next().unwrap();
-    let api_on_code: String = api_on
-        .lines()
-        .map(|l| l.split('#').next().unwrap_or(""))
-        .collect::<Vec<_>>()
-        .join("\n");
-    assert!(
-        !api_on_code.contains("paths:") && !api_on_code.contains("paths-ignore:"),
-        "api-contract.yml must not use trigger-level paths: filter (R11/R71)"
-    );
+    // R71: OpenAPI breaking-change gate consolidated into ci.yml hygiene (pinned oasdiff v1.32.1 + sha256)
     for required in [
         "1.32.1",
         "7c8939fc49b75ee11fec66a5b83b37a2fca6aee109fed85013b1ba2ac2a1ee7f",
@@ -1478,14 +1618,14 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         "--test openapi",
     ] {
         assert!(
-            api_contract.contains(required),
-            "api-contract.yml missing R71 clause `{required}`"
+            ci_yml.contains(required),
+            "ci.yml missing R71 clause `{required}`"
         );
     }
 
-    // R51: docker-web.yml (fail-closed plan, BuildKit, smoke checks, no registry push)
-    let docker_web = read_workflow(&root, "docker-web.yml");
+    // R51: docker-web job consolidated into ci.yml (BuildKit, smoke checks, no registry push)
     for required in [
+        "docker-web:",
         "DOCKER_BUILDKIT=1",
         "--platform linux/amd64",
         "nonroot:nonroot",
@@ -1495,14 +1635,13 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         ".dockerignore",
     ] {
         assert!(
-            docker_web.contains(required),
-            "docker-web.yml missing R51 clause `{required}`"
+            ci_yml.contains(required),
+            "ci.yml missing R51 docker-web clause `{required}`"
         );
     }
     assert!(
-        !docker_web.contains("docker/login-action")
-            && !docker_web.contains("docker/build-push-action"),
-        "docker-web.yml must not log in or push to a registry (R51; GHCR publish is P11)"
+        !ci_yml.contains("docker/login-action") && !ci_yml.contains("docker/build-push-action"),
+        "ci.yml must not log in or push to a registry (R51; GHCR publish is in publish-container.yml)"
     );
 
     // R34: canary.yml (3-leg matrix, Tuesday schedule, no PR trigger, no cache, no continue-on-error)

@@ -1,19 +1,18 @@
-# Build the mdBook documentation corpus on every PR/push and deploy to GitHub Pages
-# from the upstream default branch once GitHub Pages (Source: GitHub Actions) is enabled (R81).
+# Build and deploy the mdBook documentation corpus to GitHub Pages on `main`
+# pushes and manual dispatches once GitHub Pages (Source: GitHub Actions) is enabled (R81).
+# PR `mdbook build` validation runs in `.github/workflows/ci.yml` (`hygiene`).
 name: Docs
 
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: pages-${{ github.event.pull_request.number || 'main' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: pages-main
+  cancel-in-progress: false
 
 jobs:
   docs-build:

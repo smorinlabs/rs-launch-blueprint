@@ -65,12 +65,12 @@ just docs-api      # Workspace rustdoc across --all-features with -D warnings
 - **Prerequisites:** `just setup` installs pinned `mdbook 0.5.4` and
   `lychee 0.24.2`. To install `lychee` standalone for local `just docs-check`,
   run `just install-tool ubi:lycheeverse/lychee@lychee-v0.24.2`.
-- **CI enforcement:** `ci.yml` runs offline `lychee` on every PR in `hygiene`
-  and strict `cargo doc --document-private-items` in `check`. `docs.yml` builds
-  the mdBook site on every PR and deploys to GitHub Pages on `main` once Pages
-  is enabled. `canary.yml` runs the cached network-mode external link check
-  (`docs-external-links`) on its weekly schedule so external network flakes
-  never block pull requests.
+- **CI enforcement:** `ci.yml` runs `mdbook build` and offline `lychee` on every
+  PR in `hygiene` and strict `cargo doc --document-private-items` in `check`.
+  `docs.yml` builds and deploys the mdBook site to GitHub Pages on `push` to
+  `main` (or manual `workflow_dispatch`) once Pages is enabled. `canary.yml`
+  runs the cached network-mode external link check (`docs-external-links`) on
+  its weekly schedule so external network flakes never block pull requests.
 
 ## Future Upgrade Path (`F358`)
 

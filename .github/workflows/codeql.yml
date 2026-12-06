@@ -26,7 +26,8 @@ concurrency:
 jobs:
   repository-visibility:
     name: inspect repository visibility
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'schedule' || github.event.repository.visibility == 'public' }}
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read # Inspect repository visibility via GitHub REST API

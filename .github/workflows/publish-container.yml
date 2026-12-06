@@ -4,7 +4,7 @@
 # OVERRIDE of R51 (member 5, no registry publication) to publish the `linux/amd64` container
 # image to `ghcr.io/<owner>/<repo>` on stable GitHub Releases (`X.Y.Z` + `latest` + recorded
 # `sha256` digest), achieving full parity with `py-launch-blueprint` v4.2.0 (PR #529, #606)
-# while retaining `docker-web.yml` for PR and merge-queue build/smoke verification.
+# while retaining `ci.yml`'s `docker-web` job for PR and merge-queue build/smoke verification.
 #
 # Version publication is independent of crates.io and of other release versions.
 name: publish-container

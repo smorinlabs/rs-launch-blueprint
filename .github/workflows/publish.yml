@@ -175,7 +175,7 @@ jobs:
 
   credential-preflight:
     name: credential-preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     outputs:
