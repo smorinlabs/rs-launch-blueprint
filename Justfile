@@ -384,10 +384,12 @@ test-all:
 
 # One instrumented run, three reports, gate last so the reports exist when it fails (R35).
 # Every report line carries --workspace: without it, report measures the root package only.
+# NEXTEST_PROFILE=ci-code runs code tests in parallel via nextest (skipping feature-invariant
+# repo-contract subprocess tests that add 0 lines of src/ coverage).
 [group('test'), group('dev')]
 coverage:
     cargo llvm-cov clean --workspace
-    cargo llvm-cov --no-report --locked --workspace --all-features
+    NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --all-features
     cargo llvm-cov report --workspace --html
     cargo llvm-cov report --workspace --lcov --output-path target/llvm-cov/lcov.info
     cargo llvm-cov report --workspace --show-missing-lines {{coverage_fail_under}}

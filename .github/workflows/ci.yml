@@ -189,7 +189,9 @@ jobs:
           # ShellCheck 0.11.0 (pinned verifier script)
           bash scripts/install-shellcheck.sh
           echo "$install_dir" >> "$GITHUB_PATH"
+          echo "::add-matcher::.github/matchers/gcc.json"
       - name: Rust formatting check (R27)
+        id: rustfmt
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         shell: bash
         run: |
@@ -210,16 +212,14 @@ jobs:
             printf 'error: tracked .rs files that cargo fmt does not reach:\n%s\n' "$unreached" >&2
             exit 1
           fi
-      - name: Non-code formatting check (R29)
-        if: ${{ !cancelled() && steps.install-action-tools.outcome == 'success' }}
-        run: dprint check
       - name: Security rules self-test and scan (R31)
+        id: security
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           ast-grep test --skip-snapshot-tests
-          summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null) || { ast-grep scan --error; exit 1; }
+          summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null) || { ast-grep scan --format=github --error; exit 1; }
           files=$(printf '%s\n' "$summary" | sed -n 's/.*scannedFileCount=\([0-9]*\).*/\1/p')
           rules=$(printf '%s\n' "$summary" | sed -n 's/.*effectiveRuleCount=\([0-9]*\).*/\1/p')
           if [ "${files:-0}" -eq 0 ] || [ "${rules:-0}" -eq 0 ]; then
@@ -227,40 +227,25 @@ jobs:
             exit 1
           fi
           echo "security: ${files} files, ${rules} rules, 0 findings"
-      - name: Auxiliary hygiene checks (editorconfig, ryl, typos) (R40)
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.install-action-tools.outcome == 'success' }}
-        run: |
-          editorconfig-checker
-          ryl .
-          typos
-      - name: Shell scripts and research-tree validation
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        run: |
-          bash scripts/check-shell.sh
-          bash scripts/test-check-shell.sh
-          if [ -f scripts/test-chain-next.sh ]; then
-            bash scripts/test-chain-next.sh
-          fi
-          if [ -f scripts/check-research-tree.sh ]; then
-            bash scripts/check-research-tree.sh --require-owner-review
-          fi
-          if [ -f scripts/test-check-research-tree.sh ]; then
-            bash scripts/test-check-research-tree.sh
-          fi
-      - name: Workflow permissions policy check (R08)
-        if: ${{ !cancelled() }}
-        run: bash scripts/check-workflow-permissions.sh
-      - name: Action-pin comment grammar check (R20)
-        if: ${{ !cancelled() }}
-        run: bash scripts/check-action-pin-comments.sh
       - name: Zizmor static workflow security audit (R08, R20)
+        id: zizmor
         if: ${{ !cancelled() && steps.install-action-tools.outcome == 'success' }}
-        run: zizmor .github/
-      - name: Large-file guard (R14)
-        if: ${{ !cancelled() }}
+        run: zizmor --format github .github/
+      - name: Fast hygiene checks (parallel, zero-interleaving) (R08, R14, R20, R29, R40)
+        id: hygiene_parallel
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.install-action-tools.outcome == 'success' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: sh scripts/check-large-files.sh --range "${BASE_SHA}" HEAD
+        run: |
+          bash scripts/ci-run-parallel.sh "$RUNNER_TEMP/ci-results" -- \
+            "dprint|just check-files|dprint check" \
+            "editorconfig|just check-hygiene|editorconfig-checker" \
+            "ryl|just check-hygiene|ryl ." \
+            "typos|just check-hygiene|typos --format brief" \
+            "shellcheck-and-scripts|bash scripts/check-shell.sh|bash scripts/check-shell.sh && bash scripts/test-check-shell.sh && ([ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh) && ([ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review) && ([ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh)" \
+            "workflow-permissions|bash scripts/check-workflow-permissions.sh|bash scripts/check-workflow-permissions.sh" \
+            "action-pin-comments|bash scripts/check-action-pin-comments.sh|bash scripts/check-action-pin-comments.sh" \
+            "large-files|just check-large-files|sh scripts/check-large-files.sh --range \"\${BASE_SHA}\" HEAD"
       # Always-on SCA gate scaffold (R13 F049): RustSec check of Cargo.lock. No secret,
       # no service account. Advisories can appear at any time, so enabling this makes
       # unrelated PRs fail on new advisories; to report without gating, add
@@ -274,6 +259,7 @@ jobs:
       # - name: Audit dependencies (SCA)
       #   run: cargo audit
       - name: Docs link check, offline (R82)
+        id: lychee
         if: ${{ !cancelled() }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
@@ -284,6 +270,18 @@ jobs:
             --root-dir "$(pwd)"
             .
           fail: true
+      - name: Write job summary
+        if: ${{ !cancelled() }}
+        env:
+          JOB_LABEL: hygiene
+          STEPS_JSON: ${{ toJSON(steps) }}
+          RESULTS_DIR: ${{ runner.temp }}/ci-results
+          STEP_MAP: |
+            rustfmt|Rust formatting (rustfmt)|just format-check|
+            security|Security rules (ast-grep)|just security|tools install failed
+            zizmor|Workflow security audit (zizmor)|zizmor .github/|tools install failed
+            lychee|Docs link check (lychee)|just docs-links|
+        run: python3 scripts/ci_step_summary.py --job hygiene
 
   # Tier 1 — path-gated on `workflows`, no compilation. Hosts only checks whose
   # whole input is contained by the `workflows` detector key.
@@ -316,9 +314,12 @@ jobs:
         with:
           tool: zizmor@1.30.1
       - name: Lint workflows with actionlint (R09)
-        run: actionlint
+        run: |
+          # Single quotes keep Go template variables literal for actionlint.
+          # shellcheck disable=SC2016
+          actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}},title=actionlint ({{$err.Kind}})::{{$err.Message}}{{println}}{{end}}'
       - name: Audit workflows with zizmor (R20)
-        run: zizmor .github/workflows/
+        run: zizmor --format github .github/workflows/
       - name: Enforce ci-ok completeness over all ci.yml jobs (R12)
         shell: bash
         run: |
@@ -361,7 +362,9 @@ jobs:
           persist-credentials: false
       - name: Activate pinned Rust toolchain
         id: toolchain
-        run: rustc --version
+        run: |
+          rustc --version
+          echo "::add-matcher::.github/matchers/rust.json"
       # Rust-aware CI cache for $CARGO_HOME and target/ (R10).
       # env-vars ImageOS keys the cache to the runner image generation (Swatinem/rust-cache#341).
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
@@ -369,38 +372,24 @@ jobs:
           env-vars: "ImageOS"
           cache-on-failure: "true"
           prefix-key: "v1-rslbp"
+          shared-key: "check"
       - name: Install pinned test and dependency tools
         id: tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0
-      - name: Install lefthook 2.1.14 for repo-hygiene integration test
+      - name: Install lefthook 2.1.14 for repo-contract integration test (ubuntu-latest only)
         id: lefthook
+        if: ${{ matrix.os == 'ubuntu-latest' }}
         shell: bash
         run: |
           set -euo pipefail
-          os=$(uname -s)
-          arch=$(uname -m)
-          case "${os}.${arch}" in
-            Linux.x86_64)
-              asset="lefthook_2.1.14_Linux_x86_64.gz"
-              sha="2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d" ;;
-            Darwin.arm64)
-              asset="lefthook_2.1.14_MacOS_arm64.gz"
-              sha="398e6a23dfe2de3fc113e091dd4b592795cc8f1665acf5501856858b8056d686" ;;
-            Darwin.x86_64)
-              asset="lefthook_2.1.14_MacOS_x86_64.gz"
-              sha="9e304cad12b3785bf45ba6085fa6a91ed45f6ff6e7dabd50cb6834959caef06a" ;;
-            *) echo "unsupported runner: ${os}.${arch}" >&2; exit 1 ;;
-          esac
+          asset="lefthook_2.1.14_Linux_x86_64.gz"
+          sha="2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d"
           tmpdir=$(mktemp -d)
           trap 'rm -rf "$tmpdir"' EXIT
           curl -fsSL "https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${asset}" -o "$tmpdir/$asset"
-          if command -v sha256sum >/dev/null 2>&1; then
-            printf '%s  %s\n' "$sha" "$tmpdir/$asset" | sha256sum -c -
-          else
-            printf '%s  %s\n' "$sha" "$tmpdir/$asset" | shasum -a 256 -c -
-          fi
+          printf '%s  %s\n' "$sha" "$tmpdir/$asset" | sha256sum -c -
           gunzip -c "$tmpdir/$asset" > "$tmpdir/lefthook"
           mkdir -p "${HOME}/.local/bin"
           install -m 755 "$tmpdir/lefthook" "${HOME}/.local/bin/lefthook"
@@ -409,43 +398,89 @@ jobs:
         if: ${{ !cancelled() }}
         run: echo "ImageOS=${ImageOS:-unknown}"
       - name: Enforce workspace bans, advisories, licenses, and sources (R02)
+        id: deny
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
         run: cargo deny --workspace --all-features check
       - name: Detect unused direct dependencies (cargo-machete)
+        id: machete
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
         run: cargo machete --with-metadata --skip-target-dir --skip-patterns research --skip-patterns clients
       - name: Feature-powerset check on standalone library crates (cargo-hack)
+        id: hack
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
         run: cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
-      - name: Clippy, default features (R28)
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - name: Clippy, minimal standalone library crates (--no-default-features) (OV-18)
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: |
-          cargo clippy --locked -p rs-launch-blueprint-core --no-default-features -- -D warnings
-          cargo clippy --locked -p rs-launch-blueprint --no-default-features -- -D warnings
-      - name: Clippy, all features (http, config, mock, keychain, clipboard, metrics, otel)
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: Type-check strict across all features (R30)
+      - name: Clippy, default features (R28, R30)
+        id: clippy_default
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         env:
           CARGO_BUILD_WARNINGS: deny
-        run: cargo check --workspace --all-targets --all-features --locked --keep-going
+        run: cargo clippy --locked --workspace --all-targets --keep-going
+      - name: Clippy, minimal standalone library crates (--no-default-features) (OV-18, R30)
+        id: clippy_minimal
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: |
+          cargo clippy --locked -p rs-launch-blueprint-core --no-default-features --keep-going
+          cargo clippy --locked -p rs-launch-blueprint --no-default-features --keep-going
+      - name: Clippy, all features (http, config, mock, keychain, clipboard, metrics, otel) (R28, R30)
+        id: clippy_all
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: cargo clippy --locked --workspace --all-targets --all-features --keep-going
       - name: Test, minimal standalone library crates (--no-default-features) (OV-18)
+        id: test_minimal
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        run: cargo nextest run --locked --profile ci -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features || rc=$?
+          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-minimal.xml"
+          exit "$rc"
       - name: Test, library and CLI packages (zero web crates) (R11, R32, OV-18)
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
-        run: cargo nextest run --locked --profile ci -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli
+        id: test_non_web
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli || rc=$?
+          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-non-web.xml"
+          exit "$rc"
       - name: Test, web crate default features (without otel/metrics) (py P10)
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
-        run: cargo nextest run --locked --profile ci -p rs-launch-blueprint-web
+        id: test_web_default
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-web || rc=$?
+          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-web-default.xml"
+          exit "$rc"
       - name: Test, all features (http, config, mock, keychain, clipboard, metrics, otel) (R32, py P10)
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
-        run: cargo nextest run --locked --profile ci --workspace --all-features
+        id: test_all
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          cargo nextest run --locked --profile ci-code --workspace --all-features || rc=$?
+          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-all.xml"
+          exit "$rc"
+      - name: Test, repo-contract suites (1x on ubuntu-latest)
+        id: test_contracts
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          cargo nextest run --locked --profile ci-contracts -p rs-launch-blueprint || rc=$?
+          [ ! -f target/nextest/ci-contracts/junit.xml ] || cp target/nextest/ci-contracts/junit.xml "$RUNNER_TEMP/junit-contracts.xml"
+          exit "$rc"
       - name: Doc tests, minimal, default, and all features (R32, OV-18)
+        id: doctests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
           cargo test --doc --locked -p rs-launch-blueprint-core --no-default-features
@@ -453,10 +488,12 @@ jobs:
           cargo test --doc --locked --workspace
           cargo test --doc --locked --workspace --all-features
       - name: Build rslbp-serve binary
+        id: build_web
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve
-      - name: Rustdoc build (warnings denied) (R82)
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+      - name: Rustdoc build (warnings denied) (R82, ubuntu-latest only)
+        id: rustdoc
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.toolchain.outcome == 'success' }}
         env:
           RUSTDOCFLAGS: -D warnings
         run: |
@@ -464,6 +501,35 @@ jobs:
           cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
           cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
           cargo doc --locked --workspace --no-deps --all-features --document-private-items
+      - name: Write job summary
+        if: ${{ !cancelled() }}
+        env:
+          JOB_LABEL: check (${{ matrix.os }})
+          STEPS_JSON: ${{ toJSON(steps) }}
+          STEP_MAP: |
+            deny|cargo-deny|just check-deps-policy|ubuntu-latest only
+            machete|cargo-machete|just check-unused-deps|ubuntu-latest only
+            hack|cargo-hack feature powerset|just check-features|ubuntu-latest only
+            clippy_default|Clippy (default features)|just lint|
+            clippy_minimal|Clippy (--no-default-features)|just lint|
+            clippy_all|Clippy (--all-features)|just lint|
+            test_minimal|Tests (--no-default-features)|cargo nextest run --profile ci-code --no-default-features -p rs-launch-blueprint-core -p rs-launch-blueprint|
+            test_non_web|Tests (core + root + cli)|cargo nextest run --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli|
+            test_web_default|Tests (web default)|cargo nextest run --profile ci-code -p rs-launch-blueprint-web|
+            test_all|Tests (--all-features)|cargo nextest run --profile ci-code --workspace --all-features|
+            test_contracts|Repo-contract tests (1x)|cargo nextest run --profile ci-contracts -p rs-launch-blueprint|ubuntu-latest only
+            doctests|Doc tests|just test|
+            build_web|Build rslbp-serve|cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve|
+            rustdoc|Rustdoc build|just docs-api|ubuntu-latest only
+        run: >-
+          python3 scripts/ci_step_summary.py
+          --job "check (${{ matrix.os }})"
+          --junit "$RUNNER_TEMP/junit-minimal.xml"
+          --junit "$RUNNER_TEMP/junit-non-web.xml"
+          --junit "$RUNNER_TEMP/junit-web-default.xml"
+          --junit "$RUNNER_TEMP/junit-all.xml"
+          --junit "$RUNNER_TEMP/junit-contracts.xml"
+          --emit-junit-annotations
 
   # Tier 2 — declared `rust-version` MSRV floor job (R11, F033).
   msrv-floor:
@@ -608,6 +674,7 @@ jobs:
         with:
           env-vars: "ImageOS"
           prefix-key: "v1-rslbp"
+          cache-targets: "false"
       - name: Install just
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
@@ -630,6 +697,7 @@ jobs:
       contents: read
     env:
       CARGO_LLVM_COV_SETUP: "no"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
         with:
@@ -642,23 +710,11 @@ jobs:
         with:
           env-vars: "ImageOS"
           prefix-key: "v1-rslbp"
-      - name: Install cargo-llvm-cov and just
+          workspaces: ". -> target/llvm-cov-target"
+      - name: Install cargo-llvm-cov, cargo-nextest, and just
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-llvm-cov@0.9.1,just@1.58.0
-      - name: Install lefthook 2.1.14 for repo-hygiene integration test
-        shell: bash
-        run: |
-          set -euo pipefail
-          tmpdir=$(mktemp -d)
-          trap 'rm -rf "$tmpdir"' EXIT
-          curl -fsSL "https://github.com/evilmartians/lefthook/releases/download/v2.1.14/lefthook_2.1.14_Linux_x86_64.gz" \
-            -o "$tmpdir/lefthook.gz"
-          printf '2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d  %s\n' "$tmpdir/lefthook.gz" | sha256sum -c -
-          gunzip -c "$tmpdir/lefthook.gz" > "$tmpdir/lefthook"
-          mkdir -p "${HOME}/.local/bin"
-          install -m 755 "$tmpdir/lefthook" "${HOME}/.local/bin/lefthook"
-          echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
+          tool: cargo-llvm-cov@0.9.1,cargo-nextest@0.9.146,just@1.58.0
       - name: Run coverage suite and enforce in-repo floors
         run: just coverage
       - name: Upload coverage reports
@@ -691,9 +747,28 @@ jobs:
       - name: Fold every needed job result into one required check
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
+          PLAN_JSON: ${{ toJSON(needs.plan.outputs) }}
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS_JSON"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            plan_json="${PLAN_JSON:-}"
+            [ -n "$plan_json" ] || plan_json='{}'
+            {
+              echo "### CI Summary (\`ci-ok\`)"
+              echo ""
+              active="$(jq -r 'to_entries | map(select(.value == "true") | "`" + .key + "`") | join(", ")' <<< "$plan_json")"
+              if [ -n "$active" ]; then
+                echo "**Active surfaces:** ${active}"
+              else
+                echo "**Active surfaces:** none (docs-only fast path)"
+              fi
+              echo ""
+              echo "| Job | Result |"
+              echo "| :--- | :--- |"
+              jq -r 'to_entries[] | "| `\(.key)` | \(if .value.result == "success" then "✅ success" elif .value.result == "skipped" then "⏭️ skipped" else "❌ " + .value.result end) |"' <<< "$NEEDS_JSON"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           if ! jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS_JSON" > /dev/null; then
             echo "::error::ci-ok: a needed job ended failure or cancelled (or needs is empty)"
             exit 1
