@@ -26,7 +26,7 @@ Configure a repository ruleset targeting `main`:
   - `ci-ok`
   - `press-verify`
 - Disable squash merges so merge commits and Conventional Commits history remain
-  intact for Release Please and `commitlint`:
+  intact for Release Please and `ci.yml` commit linting:
 
 ```bash
 gh api --method PATCH "repos/{owner}/{repo}" \
@@ -34,6 +34,16 @@ gh api --method PATCH "repos/{owner}/{repo}" \
   -F allow_squash_merge=false \
   -F allow_rebase_merge=false
 ```
+
+Optional CI repository variables under **Settings -> Secrets and variables ->
+Actions -> Variables**:
+
+- `CI_PR_OS_MATRIX=linux-only` — run code PRs on `ubuntu-latest` only (cost
+  control for private repositories); `merge_group`, `push` to `main`, the
+  `ci:full` PR label, and `CI_PR_MODE=full` still run the full `[ubuntu-latest,
+  macos-latest]` matrix. Default is full cross-OS on every code PR.
+- `CI_PR_MODE=full` — disable selective surface skipping on all PRs and always
+  run the full cross-OS suite.
 
 ## 3. Code Scanning (CodeQL) default setup
 

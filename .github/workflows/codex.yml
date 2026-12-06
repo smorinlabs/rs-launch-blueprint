@@ -27,7 +27,7 @@ jobs:
       github.event.sender.type != 'Bot' &&
       (github.event_name == 'pull_request_review_comment' ||
        (github.event_name == 'issue_comment' && github.event.issue.pull_request != null))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions: {}
     timeout-minutes: 5
     outputs:

@@ -3,12 +3,12 @@
 This repository automates semantic versioning, crates.io packaging guards, pre-built CLI binary
 distribution, and GHCR container publication across four coordinated workflows:
 
-| Workflow                                  | Trigger                               | Responsibility                                                                                                                                                                                                                                                                                 |
-| ----------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/release-please.yml`    | Push to `main` (or manual dispatch)   | Maintains the Release PR; on merge, pushes tag `vX.Y.Z` and creates a **draft** GitHub Release (`R23`, `R24`, `R25`, `R68`).                                                                                                                                                                   |
-| `.github/workflows/publish.yml`           | Tag `v*` (or manual dispatch on `v*`) | Verifies tag ancestry & version lockstep, runs all 3 publishable packed `.crate` guards (`R26`), runs `cargo-semver-checks` on both library crates (`R04`, `OV-18`), dry-runs workspace publish, and publishes the 3 publishable crates to crates.io in the protected `crates-io` environment. |
-| `.github/workflows/release.yml`           | PRs (`dist plan`) and tag `v*`        | Runs `cargo-dist` (`dist` `0.33.0`) in follower mode (`create-release = false`): builds `rslbp` archives + shell installer + SHA-256 checksums for all 3 targets, uploads assets to the draft GitHub Release, and undrafts it (`R68`).                                                         |
-| `.github/workflows/publish-container.yml` | Published stable GitHub Release       | Builds, smoke-tests, and publishes `linux/amd64` `rslbp-serve` to `ghcr.io/smorinlabs/rs-launch-blueprint`, verifies anonymous pull + immutable `@sha256:` digest, and reconciles `:latest` (owner review-gate `1a-A` OVERRIDE of `R51`).                                                      |
+| Workflow                                  | Trigger                                          | Responsibility                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/release-please.yml`    | Push to `main` (or manual dispatch)              | Maintains the Release PR; on merge, pushes tag `vX.Y.Z` and creates a **draft** GitHub Release (`R23`, `R24`, `R25`, `R68`).                                                                                                                                                                   |
+| `.github/workflows/publish.yml`           | Tag `v*` (or manual dispatch on `v*`)            | Verifies tag ancestry & version lockstep, runs all 3 publishable packed `.crate` guards (`R26`), runs `cargo-semver-checks` on both library crates (`R04`, `OV-18`), dry-runs workspace publish, and publishes the 3 publishable crates to crates.io in the protected `crates-io` environment. |
+| `.github/workflows/release.yml`           | Tag `v*` (or manual `workflow_dispatch` dry-run) | Runs `cargo-dist` (`dist` `0.33.0`) in follower mode (`create-release = false`): builds `rslbp` archives + shell installer + SHA-256 checksums for all 3 targets, uploads assets to the draft GitHub Release, and undrafts it (`R68`; PR `dist plan` runs in `ci.yml:install-smoke`).          |
+| `.github/workflows/publish-container.yml` | Published stable GitHub Release                  | Builds, smoke-tests, and publishes `linux/amd64` `rslbp-serve` to `ghcr.io/smorinlabs/rs-launch-blueprint`, verifies anonymous pull + immutable `@sha256:` digest, and reconciles `:latest` (owner review-gate `1a-A` OVERRIDE of `R51`).                                                      |
 
 ---
 
@@ -131,7 +131,7 @@ CLI binary (`rslbp` in `rs-launch-blueprint-cli`):
 
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` so our R08/R09/R20/zizmor-hardened
 `.github/workflows/release.yml` is preserved. Verify changes locally with `dist plan` (using
-`cargo-dist` `0.33.0`); pull requests also run `dist plan` automatically in `release.yml`.
+`cargo-dist` `0.33.0`); pull requests also run `dist plan` automatically in `ci.yml` (`install-smoke`).
 
 ---
 
@@ -156,7 +156,7 @@ CLI binary (`rslbp` in `rs-launch-blueprint-cli`):
 
 Draft releases, prereleases, and standalone tag pushes do not publish containers. Pull requests and
 merge queues continue to verify local container builds and runtime smoke checks via
-`.github/workflows/docker-web.yml` without registry credentials.
+`.github/workflows/ci.yml` (`docker-web`) without registry credentials.
 
 ### First Public GHCR Publication
 
@@ -202,9 +202,9 @@ drop either or both front-end crates cleanly:
 
 1. **Drop the web service (`crates/web`):** remove `crates/web/` and `"crates/web"` from
    `[workspace] members` in root `Cargo.toml`, delete `Dockerfile`, `.dockerignore`, `openapi/`,
-   `openapi-to-rust.toml`, `EXAMPLEWEB.md`, `.github/workflows/api-contract.yml`,
-   `.github/workflows/docker-web.yml`, `.github/workflows/publish-container.yml`, and
-   `scripts/publish_container.py`, and remove the web recipes from `Justfile`.
+   `openapi-to-rust.toml`, `EXAMPLEWEB.md`, `.github/workflows/publish-container.yml`, and
+   `scripts/publish_container.py`, remove the `docker-web` job and `oasdiff`/web steps from
+   `.github/workflows/ci.yml`, and remove the web recipes from `Justfile`.
 2. **Drop the CLI (`crates/cli`):** remove `crates/cli/`, `"crates/cli"` from `[workspace] members`
    and `default-members`, delete `EXAMPLECLI.md`, `dist-workspace.toml`,
    `.github/workflows/release.yml`, and `ci/expected-packed-*/<repo>-cli.*`, and update

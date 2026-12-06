@@ -386,13 +386,26 @@ test-all:
 # Every report line carries --workspace: without it, report measures the root package only.
 # NEXTEST_PROFILE=ci-code runs code tests in parallel via nextest (skipping feature-invariant
 # repo-contract subprocess tests that add 0 lines of src/ coverage).
+# Pass `just coverage non-web` to measure core/root/cli without compiling the web crate.
 [group('test'), group('dev')]
-coverage:
+coverage scope="all":
+    #!/usr/bin/env bash
+    set -euo pipefail
     cargo llvm-cov clean --workspace
-    NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --all-features
-    cargo llvm-cov report --workspace --html
-    cargo llvm-cov report --workspace --lcov --output-path target/llvm-cov/lcov.info
-    cargo llvm-cov report --workspace --show-missing-lines {{coverage_fail_under}}
+    if [ "{{scope}}" = "non-web" ]; then
+        NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --exclude rs-launch-blueprint-web --all-features
+        cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --html
+        cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --lcov --output-path target/llvm-cov/lcov.info
+        cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --show-missing-lines {{coverage_fail_under}}
+    elif [ "{{scope}}" = "all" ]; then
+        NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --all-features
+        cargo llvm-cov report --workspace --html
+        cargo llvm-cov report --workspace --lcov --output-path target/llvm-cov/lcov.info
+        cargo llvm-cov report --workspace --show-missing-lines {{coverage_fail_under}}
+    else
+        echo "error: unknown coverage scope '{{scope}}' (expected 'all' or 'non-web')" >&2
+        exit 2
+    fi
 
 # Pack standalone library .crate archives, extract outside the repo, and verify downstream consumption (OV-18)
 [group('build'), group('releases'), group('test')]

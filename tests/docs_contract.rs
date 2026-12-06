@@ -325,9 +325,11 @@ fn lychee_config_gitignore_and_workflows_satisfy_r81_and_r82() {
         );
     }
 
-    // .github/workflows/ci.yml wires R82 offline lychee in hygiene and --document-private-items in check.
+    // .github/workflows/ci.yml wires R81 PR mdbook build + R82 offline lychee in hygiene and --document-private-items in check.
     let ci_wf = read_text(&root, ".github/workflows/ci.yml");
     for required in [
+        "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7",
+        "mdbook build",
         "lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0",
         "lycheeVersion: v0.24.2",
         "--offline",
@@ -337,7 +339,7 @@ fn lychee_config_gitignore_and_workflows_satisfy_r81_and_r82() {
     ] {
         assert!(
             ci_wf.contains(required),
-            ".github/workflows/ci.yml missing required R82 clause `{required}`"
+            ".github/workflows/ci.yml missing required R81/R82 clause `{required}`"
         );
     }
 

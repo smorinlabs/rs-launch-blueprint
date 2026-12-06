@@ -27,7 +27,7 @@ Useful day-to-day commands:
 ## Commit message conventions
 
 Commits are validated locally by `lefthook` (`committed`) and in CI by
-`commitlint.yml`. Follow [Conventional Commits](https://www.conventionalcommits.org/):
+`ci.yml` (`hygiene`). Follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 - Format: `<type>(<optional scope>): <description>`
 - Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`,

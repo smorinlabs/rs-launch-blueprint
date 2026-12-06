@@ -1,13 +1,15 @@
-# Plan-gated compile-tier CI (R11, R12, R08, R09, R10, R14, R20, R32, R35, R50, py P10/P12).
+# Plan-gated, surface-aware compile-tier CI (R11, R12, R08, R09, R10, R14, R20, R32, R35, R38, R50, R51, R68, R71, R81, R82).
 #
 # Jobs are partitioned by whether they compile Rust, never by which check they run:
-# - Tier 0: `plan` (fail-closed path detector + release-please fast-path)
-# - Tier 1: `hygiene` (always-run, no `needs:`) and `workflow-lint` (gated on `workflows`)
-# - Tier 2: `check` (OS matrix), `msrv-floor`, `install-smoke`, `coverage`
-# - Aggregate: `ci-ok` (the single required status check for branch protection / rulesets)
+# - Tier 0: `plan` (`ubuntu-slim`, fail-closed surface detector + release-please & docs-only fast paths)
+# - Tier 1: `hygiene` (always-run, no `needs:`; hosts rustfmt, security, zizmor, actionlint, R09/R12 guards,
+#            dprint, editorconfig, ryl, typos, ShellCheck, R08/R20/R14 guards, committed, mdbook, oasdiff, lychee)
+# - Tier 2: `check` (surface-scoped OS matrix), `msrv-floor`, `semver-checks`, `install-smoke` (+ PR `dist plan`),
+#            `coverage` (full or non-web), `docker-web` (R51 BuildKit + runtime smoke)
+# - Aggregate: `ci-ok` (`ubuntu-slim`, the single required status check for branch protection / rulesets)
 #
 # Contributor rule (R12): every new job added to `ci.yml` MUST join `ci-ok`'s `needs:`;
-# the completeness guard in `workflow-lint` enforces this automatically.
+# the completeness guard in `hygiene` enforces this automatically.
 name: CI
 
 on:
@@ -15,6 +17,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # `labeled` is intentionally omitted to avoid extra runs on unrelated labels;
+    # re-running a workflow replays its original event payload, so push a new commit
+    # to pick up a `ci:full` label added after the PR was opened.
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
 permissions: {}
@@ -24,46 +30,125 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Tier 0 — always runs. No toolchain, no cache action, no target/ directory.
+  # Tier 0 — always runs on `ubuntu-slim`. No toolchain, no cache action, no target/ directory.
   plan:
     name: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      core: ${{ steps.detect.outputs.core }}
+      root: ${{ steps.detect.outputs.root }}
+      cli: ${{ steps.detect.outputs.cli }}
       web: ${{ steps.detect.outputs.web }}
+      contracts: ${{ steps.detect.outputs.contracts }}
+      docker: ${{ steps.detect.outputs.docker }}
+      packaging: ${{ steps.detect.outputs.packaging }}
+      openapi: ${{ steps.detect.outputs.openapi }}
       workflows: ${{ steps.detect.outputs.workflows }}
       docs: ${{ steps.detect.outputs.docs }}
       release: ${{ steps.detect.outputs.release }}
+      ci_full: ${{ steps.detect.outputs.ci_full }}
+      check_matrix: ${{ steps.detect.outputs.check_matrix }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Detect changed paths
+      - name: Detect changed surfaces (fail-closed)
         id: detect
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPOSITORY: ${{ github.repository }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          CI_PR_MODE: ${{ vars.CI_PR_MODE }}
+          CI_PR_OS_MATRIX: ${{ vars.CI_PR_OS_MATRIX }}
         run: |
           set -euo pipefail
           # R11-DETECTOR-BEGIN
           out() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
+          emit_all_true() {
+            out code true; out core true; out root true; out cli true; out web true
+            out contracts true; out docker true; out packaging true; out openapi true
+            out workflows true; out docs true; out release false; out ci_full true
+            out check_matrix '{"os":["ubuntu-latest","macos-latest"]}'
+          }
+          emit_docs_only() {
+            out code false; out core false; out root false; out cli false; out web false
+            out contracts false; out docker false; out packaging false; out openapi false
+            out workflows false; out docs true; out release false; out ci_full false
+            out check_matrix '{"os":["ubuntu-latest"]}'
+          }
+
+          pr_labels="${PR_LABELS:-[]}"
+          ci_pr_mode="${CI_PR_MODE:-}"
+          ci_pr_os_matrix="${CI_PR_OS_MATRIX:-}"
+          base_sha="${BASE_SHA:-}"
+
+          # Non-PR events (`push`, `merge_group`) fail closed to ALL surfaces unless we can
+          # affirmatively prove the range touches strictly non-packaging docs (`docs/**` or
+          # non-packaged top-level `*.md`).
           if [ "${EVENT_NAME}" != "pull_request" ]; then
-            out code true; out web true; out workflows true; out docs true; out release false
-            echo "INFO: ${EVENT_NAME} event - nothing is skip-gated"
+            if [ -n "$base_sha" ] \
+              && [ "$base_sha" != "0000000000000000000000000000000000000000" ] \
+              && git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+              changed="$(git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-renames --name-only "${base_sha}...HEAD")"
+              if [ -n "$changed" ]; then
+                strict_docs=true
+                while IFS= read -r f; do
+                  [ -n "$f" ] || continue
+                  case "$f" in
+                    README.md|CHANGELOG.md|LICENSE|LICENSE-MIT|LICENSE-APACHE)
+                      strict_docs=false
+                      break
+                      ;;
+                    docs/*) ;;
+                    */*)
+                      strict_docs=false
+                      break
+                      ;;
+                    *.md) ;;
+                    *)
+                      strict_docs=false
+                      break
+                      ;;
+                  esac
+                done <<<"$changed"
+                if [ "$strict_docs" = true ]; then
+                  emit_docs_only
+                  echo "INFO: ${EVENT_NAME} strictly docs-only fast path"
+                  exit 0
+                fi
+              fi
+            fi
+            emit_all_true
+            echo "INFO: ${EVENT_NAME} event - full cross-OS matrix active"
             exit 0
           fi
+
+          # Force-full escape hatches: `ci:full` PR label or `vars.CI_PR_MODE=full`.
+          if [ "$ci_pr_mode" = "full" ] || jq -e 'index("ci:full") != null' <<<"$pr_labels" >/dev/null 2>&1; then
+            emit_all_true
+            echo "INFO: force-full override active (CI_PR_MODE=${ci_pr_mode})"
+            exit 0
+          fi
+
           # --no-renames lists a rename as a deletion of its source plus an
           # addition, so moving a packaged file into a skipped directory still
           # names the packaged path. Disable core.quotePath so non-ASCII paths
-          # match unquoted regexes.
-          changed="$(git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-renames --name-only "${BASE_SHA}...HEAD")"
+          # match unquoted patterns.
+          changed="$(git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-renames --name-only "${base_sha}...HEAD")"
+          if [ -z "$changed" ]; then
+            emit_all_true
+            echo "INFO: empty diff on pull_request - failing closed to full suite"
+            exit 0
+          fi
 
           # Release-please fast path (py P12): same-repo release-please branch AND a
           # diff touching only the manifest, CHANGELOG.md, Cargo.toml version lines,
@@ -80,12 +165,12 @@ jobs:
               return 1
             fi
             ver='s/.*"\.": *"([^"]+)".*/\1/p'
-            old="$(git show "${BASE_SHA}:.release-please-manifest.json" 2>/dev/null \
+            old="$(git show "${base_sha}:.release-please-manifest.json" 2>/dev/null \
               | sed -nE "$ver")" || return 1
             new="$(sed -nE "$ver" .release-please-manifest.json 2>/dev/null)" || return 1
             [ -n "$old" ] && [ -n "$new" ] && [ "$old" != "$new" ] || return 1
             strip='s/"\.": *"[^"]+"/".": ""/'
-            base_manifest="$(git show "${BASE_SHA}:.release-please-manifest.json" \
+            base_manifest="$(git show "${base_sha}:.release-please-manifest.json" \
               | sed -E "$strip")" || return 1
             head_manifest="$(sed -E "$strip" .release-please-manifest.json)" || return 1
             [ "$head_manifest" = "$base_manifest" ] || return 1
@@ -95,7 +180,7 @@ jobs:
               [ -f "$f" ] || return 1
               case "$f" in
                 Cargo.toml|crates/*/Cargo.toml|Cargo.lock)
-                  patch="$(git diff -U0 "${BASE_SHA}...HEAD" -- "$f")" || return 1
+                  patch="$(git diff -U0 "${base_sha}...HEAD" -- "$f")" || return 1
                   hunks="$(grep -E '^[+-]' <<<"$patch" | grep -vE '^(\+\+\+|---) ' || true)"
                   [ -n "$hunks" ] || continue
                   if grep -qvE "^(-version = \"${old}\"|\\+version = \"${new}\"|-(rs-launch-blueprint(-core|-cli|-web)?) = \\{ version = \"${old}\", path = \"(crates/(core|cli|web)|\\.\\./(core|cli|web)|\\.\\./\\.\\.)\"(, default-features = false)?(, optional = true)? \\}|\\+(rs-launch-blueprint(-core|-cli|-web)?) = \\{ version = \"${new}\", path = \"(crates/(core|cli|web)|\\.\\./(core|cli|web)|\\.\\./\\.\\.)\"(, default-features = false)?(, optional = true)? \\})\$" <<<"$hunks"; then
@@ -107,33 +192,128 @@ jobs:
             return 0
           }
           if release_only; then
-            out code false; out web false; out workflows false; out docs true; out release true
+            out code false; out core false; out root false; out cli false; out web false
+            out contracts false; out docker false; out packaging true; out openapi false
+            out workflows false; out docs true; out release true; out ci_full false
+            out check_matrix '{"os":["ubuntu-latest"]}'
             echo "INFO: release-please version bump - running hygiene and install-smoke only"
             exit 0
           fi
 
-          # Every output starts true and turns false only on affirmative proof
-          # (grep exit 1), reading the full path list from a here-string so an
-          # early-exiting grep -q cannot SIGPIPE an upstream stage under pipefail.
-          code=true; web=true; workflows=true; docs=true
-          skip='^docs/|^\.vscode/|^\.github/ISSUE_TEMPLATE/|^[^/]+\.md$'
-          # R49 [package] include allow-list inputs are never skippable.
-          packaging='^README\.md$|^CHANGELOG\.md$|^LICENSE$|^LICENSE-MIT$|^LICENSE-APACHE$'
-          pkg=0; grep -qE "$packaging" <<<"$changed" || pkg=$?
-          rest=0; grep -qvE "${skip}|^\$" <<<"$changed" || rest=$?
-          if [ "$pkg" -eq 1 ] && [ "$rest" -eq 1 ]; then code=false; fi
-          webdir=0; grep -qE '^crates/web/' <<<"$changed" || webdir=$?
-          if [ "$code" = false ] && [ "$webdir" -eq 1 ]; then web=false; fi
-          wf=0; grep -qE '^\.github/workflows/|^\.github/actions/|^\.github/actionlint\.ya?ml$' <<<"$changed" || wf=$?
-          if [ "$wf" -eq 1 ]; then workflows=false; fi
-          dc=0; grep -qE '^docs/|\.md$' <<<"$changed" || dc=$?
-          if [ "$dc" -eq 1 ]; then docs=false; fi
-          out code "$code"; out web "$web"; out workflows "$workflows"; out docs "$docs"; out release false
-          echo "INFO: code=$code web=$web workflows=$workflows docs=$docs release=false"
+          # Per-path fail-closed surface classification: every unknown path enables all surfaces.
+          code=false; core=false; root=false; cli=false; web=false
+          contracts=false; docker=false; packaging=false; openapi=false
+          workflows=false; docs=false; ci_full=false
+
+          set_all_code() {
+            code=true; core=true; root=true; cli=true; web=true
+            contracts=true; docker=true; packaging=true; openapi=true
+          }
+
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              docs/*)
+                docs=true
+                ;;
+              README.md|CHANGELOG.md)
+                set_all_code
+                docs=true
+                ;;
+              LICENSE|LICENSE-MIT|LICENSE-APACHE)
+                set_all_code
+                ;;
+              ci/expected-packed-*)
+                packaging=true
+                contracts=true
+                ;;
+              dist-workspace.toml)
+                packaging=true
+                contracts=true
+                ;;
+              Dockerfile|.dockerignore)
+                docker=true
+                contracts=true
+                ;;
+              openapi/*)
+                code=true; web=true; openapi=true
+                ;;
+              crates/core/*)
+                code=true; core=true; root=true; cli=true; web=true; docker=true; packaging=true
+                case "$f" in *.md) docs=true ;; esac
+                ;;
+              src/*)
+                code=true; root=true; cli=true; web=true; docker=true; packaging=true
+                case "$f" in *.md) docs=true ;; esac
+                ;;
+              crates/cli/*)
+                code=true; cli=true
+                case "$f" in *.md) docs=true ;; esac
+                ;;
+              crates/web/*)
+                code=true; web=true; docker=true; openapi=true
+                case "$f" in *.md) docs=true ;; esac
+                ;;
+              tests/cli/*)
+                code=true; cli=true
+                ;;
+              tests/bootstrap_acceptance.rs|tests/community_contract.rs|tests/docs_contract.rs|tests/justfile_contract.rs|tests/parity_audit.rs|tests/press_source.rs|tests/release_contract.rs|tests/repo_hygiene.rs|tests/workflows_contract.rs|tests/workspace_edges.rs)
+                contracts=true
+                ;;
+              tests/*)
+                code=true; root=true; cli=true; web=true
+                ;;
+              .github/workflows/ci.yml|.config/nextest.toml)
+                set_all_code
+                workflows=true
+                ci_full=true
+                ;;
+              .github/workflows/*|.github/actions/*|.github/actionlint.yaml|.github/actionlint.yml)
+                workflows=true
+                contracts=true
+                ;;
+              .vscode/*|.github/ISSUE_TEMPLATE/*|.github/CODEOWNERS|.github/CODE_OF_CONDUCT.md|.github/CONTRIBUTING.md|.github/SECURITY.md|.github/FUNDING.yml|.github/pull_request_template.md|.github/dependabot.yml|.github/codeql/*|zizmor.yml|book.toml|lychee.toml|.lycheeignore)
+                contracts=true
+                case "$f" in *.md) docs=true ;; esac
+                ;;
+              */*)
+                # Unknown nested path: fail closed across all code & contract surfaces.
+                set_all_code
+                case "$f" in *.md) docs=true ;; esac
+                ;;
+              *.md)
+                # Non-packaged top-level markdown (e.g. NOTES.md, CLAUDE.md, EXAMPLE*.md).
+                docs=true
+                ;;
+              *)
+                # Unknown root file (Cargo.toml, Cargo.lock, Justfile, rust-toolchain.toml, etc.): fail closed.
+                set_all_code
+                ;;
+            esac
+          done <<<"$changed"
+
+          if [ "$ci_full" = true ]; then
+            check_matrix='{"os":["ubuntu-latest","macos-latest"]}'
+          elif [ "$core" = true ] || [ "$root" = true ] || [ "$cli" = true ] || [ "$web" = true ]; then
+            if [ "$ci_pr_os_matrix" = "linux-only" ]; then
+              check_matrix='{"os":["ubuntu-latest"]}'
+            else
+              check_matrix='{"os":["ubuntu-latest","macos-latest"]}'
+            fi
+          else
+            check_matrix='{"os":["ubuntu-latest"]}'
+          fi
+
+          out code "$code"; out core "$core"; out root "$root"; out cli "$cli"; out web "$web"
+          out contracts "$contracts"; out docker "$docker"; out packaging "$packaging"; out openapi "$openapi"
+          out workflows "$workflows"; out docs "$docs"; out release false; out ci_full "$ci_full"
+          out check_matrix "$check_matrix"
+          echo "INFO: code=$code core=$core root=$root cli=$cli web=$web contracts=$contracts docker=$docker packaging=$packaging openapi=$openapi workflows=$workflows docs=$docs release=false ci_full=$ci_full check_matrix=$check_matrix"
           # R11-DETECTOR-END
 
-  # Tier 1 — always runs (no `needs:` edge, no rust-cache). Hosts every
-  # non-compiling check whose input no single detector key contains.
+  # Tier 1 — always runs at t=0 (no `needs:` edge, no rust-cache). Hosts every
+  # non-compiling check: formatting, security, workflow lint, commitlint, large files,
+  # mdbook build, oasdiff breaking check, and offline lychee link check.
   hygiene:
     name: hygiene
     runs-on: ubuntu-latest
@@ -142,7 +322,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # R14: large-file guard walks every commit in the range.
+          # R14/R38/R71: large-file guard, commitlint, and oasdiff read local BASE_SHA history.
           fetch-depth: 0
           persist-credentials: false
       - name: Activate pinned Rust toolchain
@@ -153,7 +333,7 @@ jobs:
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: dprint@0.57.4,typos@1.50.3,zizmor@1.30.1
-      - name: Install checksum-verified hygiene binaries (ast-grep, ryl, editorconfig-checker, shellcheck)
+      - name: Install checksum-verified hygiene binaries (ast-grep, ryl, editorconfig-checker, actionlint, mdbook, shellcheck)
         id: tools
         shell: bash
         run: |
@@ -185,6 +365,22 @@ jobs:
           mkdir -p "$tmpdir/ec"
           tar -xzf "$tmpdir/ec.tar.gz" -C "$tmpdir/ec"
           install -m 755 "$tmpdir/ec/editorconfig-checker" "$install_dir/editorconfig-checker"
+
+          # actionlint 1.7.12 (R09)
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" \
+            -o "$tmpdir/actionlint.tar.gz"
+          printf '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  %s\n' "$tmpdir/actionlint.tar.gz" | sha256sum -c -
+          mkdir -p "$tmpdir/actionlint"
+          tar -xzf "$tmpdir/actionlint.tar.gz" -C "$tmpdir/actionlint"
+          install -m 755 "$tmpdir/actionlint/actionlint" "$install_dir/actionlint"
+
+          # mdBook 0.5.4 (R81)
+          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz" \
+            -o "$tmpdir/mdbook.tar.gz"
+          printf '3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  %s\n' "$tmpdir/mdbook.tar.gz" | sha256sum -c -
+          mkdir -p "$tmpdir/mdbook"
+          tar -xzf "$tmpdir/mdbook.tar.gz" -C "$tmpdir/mdbook"
+          install -m 755 "$tmpdir/mdbook/mdbook" "$install_dir/mdbook"
 
           # ShellCheck 0.11.0 (pinned verifier script)
           bash scripts/install-shellcheck.sh
@@ -231,7 +427,27 @@ jobs:
         id: zizmor
         if: ${{ !cancelled() && steps.install-action-tools.outcome == 'success' }}
         run: zizmor --format github .github/
-      - name: Fast hygiene checks (parallel, zero-interleaving) (R08, R14, R20, R29, R40)
+      - name: Workflow lint, R09 runner labels, and R12 ci-ok completeness
+        id: workflow_lint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Single quotes keep Go template variables literal for actionlint.
+          # shellcheck disable=SC2016
+          actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}},title=actionlint ({{$err.Kind}})::{{$err.Message}}{{println}}{{end}}'
+          yq -o=json '.jobs' .github/workflows/ci.yml | jq -e '
+            (keys - ["ci-ok"]) as $jobs
+            | (.["ci-ok"].needs | if type == "string" then [.] else . end) as $needs
+            | if ($jobs - $needs) == [] and ($needs - $jobs) == [] then true
+              else ("missing from ci-ok needs: \($jobs - $needs); unknown in needs: \($needs - $jobs)\n" | halt_error(1)) end' > /dev/null
+          bad=$(grep -rnE '^[[:space:]]*runs-on:' .github/workflows/ \
+            | grep -vE 'runs-on:[[:space:]]*(ubuntu-latest|macos-latest|ubuntu-slim|\$\{\{[[:space:]]*matrix\.os[[:space:]]*\}\})[[:space:]]*(#.*)?$' || true)
+          if [ -n "$bad" ]; then
+            printf 'FAIL [R09 runner labels]:\n%s\n' "$bad" >&2
+            exit 1
+          fi
+      - name: Fast hygiene checks (parallel, zero-interleaving) (R08, R14, R20, R29, R40, R81)
         id: hygiene_parallel
         if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.install-action-tools.outcome == 'success' }}
         env:
@@ -245,7 +461,58 @@ jobs:
             "shellcheck-and-scripts|bash scripts/check-shell.sh|bash scripts/check-shell.sh && bash scripts/test-check-shell.sh && ([ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh) && ([ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review) && ([ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh)" \
             "workflow-permissions|bash scripts/check-workflow-permissions.sh|bash scripts/check-workflow-permissions.sh" \
             "action-pin-comments|bash scripts/check-action-pin-comments.sh|bash scripts/check-action-pin-comments.sh" \
+            "mdbook|just docs-build|mdbook build --dest-dir \"\${RUNNER_TEMP}/docs-book\"" \
             "large-files|just check-large-files|sh scripts/check-large-files.sh --range \"\${BASE_SHA}\" HEAD"
+      - name: Commit lint (humans) (R38)
+        id: commitlint_human
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+        uses: crate-ci/committed@faeed42f2e10c244533a01525f13c4d8b6ce383f # v1.1.11
+        with:
+          args: -vv --no-merge-commit
+          commits: HEAD~..HEAD^2
+      - name: Commit lint (dependabot; widths relaxed, grammar and types enforced) (R38)
+        id: commitlint_bot
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
+        uses: crate-ci/committed@faeed42f2e10c244533a01525f13c4d8b6ce383f # v1.1.11
+        with:
+          args: -vv --no-merge-commit --config committed.bot.toml
+          commits: HEAD~..HEAD^2
+      - name: OpenAPI breaking-change check (oasdiff 1.32.1) (R71)
+        id: oasdiff
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -f openapi/openapi.json ]; then
+            echo "No openapi/openapi.json present; skipping oasdiff."
+            exit 0
+          fi
+          if [ -z "${BASE_SHA}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "::error::Missing or unreachable BASE_SHA for oasdiff breaking check."
+            exit 1
+          fi
+          if git diff --quiet "${BASE_SHA}...HEAD" -- openapi/openapi.json openapi/oasdiff-levels.txt openapi/breaking-accepted.txt; then
+            echo "OpenAPI contract inputs unchanged vs ${BASE_SHA}; skipping oasdiff download."
+            exit 0
+          fi
+          if ! git cat-file -e "${BASE_SHA}:openapi/openapi.json" 2>/dev/null; then
+            echo "Base commit ${BASE_SHA} has no openapi/openapi.json; this branch introduces the contract."
+            exit 0
+          fi
+          tmpdir=$(mktemp -d)
+          trap 'rm -rf "$tmpdir"' EXIT
+          curl -fsSL "https://github.com/oasdiff/oasdiff/releases/download/v1.32.1/oasdiff_1.32.1_linux_amd64.tar.gz" \
+            -o "${tmpdir}/oasdiff.tar.gz"
+          printf '7c8939fc49b75ee11fec66a5b83b37a2fca6aee109fed85013b1ba2ac2a1ee7f  %s\n' "${tmpdir}/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "${tmpdir}/oasdiff.tar.gz" -C "${tmpdir}" oasdiff
+          git show "${BASE_SHA}:openapi/openapi.json" > "${tmpdir}/openapi.base.json"
+          "${tmpdir}/oasdiff" breaking "${tmpdir}/openapi.base.json" openapi/openapi.json \
+            --allow-external-refs=false \
+            --fail-on ERR \
+            --severity-levels openapi/oasdiff-levels.txt \
+            --err-ignore openapi/breaking-accepted.txt
       # Always-on SCA gate scaffold (R13 F049): RustSec check of Cargo.lock. No secret,
       # no service account. Advisories can appear at any time, so enabling this makes
       # unrelated PRs fail on new advisories; to report without gating, add
@@ -280,71 +547,18 @@ jobs:
             rustfmt|Rust formatting (rustfmt)|just format-check|
             security|Security rules (ast-grep)|just security|tools install failed
             zizmor|Workflow security audit (zizmor)|zizmor .github/|tools install failed
-            lychee|Docs link check (lychee)|just docs-links|
+            workflow_lint|Workflow lint + R09/R12 guards|just check-workflows|tools install failed
+            commitlint_human|Commit lint (humans)|committed -vv --no-merge-commit HEAD~..HEAD|non-PR or dependabot PR
+            commitlint_bot|Commit lint (dependabot)|committed -vv --no-merge-commit --config committed.bot.toml HEAD~..HEAD|non-dependabot PR
+            oasdiff|OpenAPI breaking check (oasdiff)|just api-breaking|push event
+            lychee|Docs link check (lychee)|just docs-check|
         run: python3 scripts/ci_step_summary.py --job hygiene
-
-  # Tier 1 — path-gated on `workflows`, no compilation. Hosts only checks whose
-  # whole input is contained by the `workflows` detector key.
-  workflow-lint:
-    name: workflow-lint
-    needs: plan
-    if: ${{ needs.plan.outputs.workflows == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Install actionlint 1.7.12 (checksum-verified)
-        shell: bash
-        run: |
-          set -euo pipefail
-          tmpdir=$(mktemp -d)
-          trap 'rm -rf "$tmpdir"' EXIT
-          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" \
-            -o "$tmpdir/actionlint.tar.gz"
-          printf '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  %s\n' "$tmpdir/actionlint.tar.gz" | sha256sum -c -
-          tar -xzf "$tmpdir/actionlint.tar.gz" -C "$tmpdir"
-          mkdir -p "${HOME}/.local/bin"
-          install -m 755 "$tmpdir/actionlint" "${HOME}/.local/bin/actionlint"
-          echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
-      - name: Install zizmor 1.30.1
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: zizmor@1.30.1
-      - name: Lint workflows with actionlint (R09)
-        run: |
-          # Single quotes keep Go template variables literal for actionlint.
-          # shellcheck disable=SC2016
-          actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}},title=actionlint ({{$err.Kind}})::{{$err.Message}}{{println}}{{end}}'
-      - name: Audit workflows with zizmor (R20)
-        run: zizmor --format github .github/workflows/
-      - name: Enforce ci-ok completeness over all ci.yml jobs (R12)
-        shell: bash
-        run: |
-          set -euo pipefail
-          yq -o=json '.jobs' .github/workflows/ci.yml | jq -e '
-            (keys - ["ci-ok"]) as $jobs
-            | (.["ci-ok"].needs | if type == "string" then [.] else . end) as $needs
-            | if ($jobs - $needs) == [] and ($needs - $jobs) == [] then true
-              else ("missing from ci-ok needs: \($jobs - $needs); unknown in needs: \($needs - $jobs)\n" | halt_error(1)) end' > /dev/null
-      - name: Enforce literal GitHub-hosted runner labels (R09)
-        shell: bash
-        run: |
-          set -euo pipefail
-          bad=$(grep -rnE '^[[:space:]]*runs-on:' .github/workflows/ \
-            | grep -vE 'runs-on:[[:space:]]*(ubuntu-latest|macos-latest|\$\{\{[[:space:]]*matrix\.os[[:space:]]*\}\})[[:space:]]*(#.*)?$' || true)
-          if [ -n "$bad" ]; then
-            printf 'FAIL [R09 runner labels]:\n%s\n' "$bad" >&2
-            exit 1
-          fi
 
   # Tier 2 — single compiling job per OS matrix runner sharing one target/ cache.
   check:
     name: check (${{ matrix.os }})
     needs: plan
-    if: ${{ needs.plan.outputs.code == 'true' }}
+    if: ${{ needs.plan.outputs.code == 'true' || needs.plan.outputs.contracts == 'true' || needs.plan.outputs.docker == 'true' }}
     # Escape hatch (R09): substitute larger GitHub-hosted SKU literals here if ever funded.
     runs-on: ${{ matrix.os }}
     env:
@@ -354,8 +568,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+      matrix: ${{ fromJson(needs.plan.outputs.check_matrix) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -373,6 +586,7 @@ jobs:
           cache-on-failure: "true"
           prefix-key: "v1-rslbp"
           shared-key: "check"
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Install pinned test and dependency tools
         id: tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
@@ -380,7 +594,7 @@ jobs:
           tool: cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0
       - name: Install lefthook 2.1.14 for repo-contract integration test (ubuntu-latest only)
         id: lefthook
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: ${{ matrix.os == 'ubuntu-latest' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -399,25 +613,38 @@ jobs:
         run: echo "ImageOS=${ImageOS:-unknown}"
       - name: Enforce workspace bans, advisories, licenses, and sources (R02)
         id: deny
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
         run: cargo deny --workspace --all-features check
       - name: Detect unused direct dependencies (cargo-machete)
         id: machete
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
         run: cargo machete --with-metadata --skip-target-dir --skip-patterns research --skip-patterns clients
       - name: Feature-powerset check on standalone library crates (cargo-hack)
         id: hack
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
         run: cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
       - name: Clippy, default features (R28, R30)
         id: clippy_default
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        shell: bash
         env:
           CARGO_BUILD_WARNINGS: deny
-        run: cargo clippy --locked --workspace --all-targets --keep-going
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
+          SURF_CLI: ${{ needs.plan.outputs.cli }}
+          SURF_WEB: ${{ needs.plan.outputs.web }}
+        run: |
+          set -euo pipefail
+          if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ] || [ "${SURF_CLI}" = "true" ]; }; then
+            cargo clippy --locked --workspace --all-targets --keep-going
+          elif [ "${SURF_WEB}" = "true" ]; then
+            cargo clippy --locked -p rs-launch-blueprint-web --all-targets --keep-going
+          else
+            cargo clippy --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --keep-going
+          fi
       - name: Clippy, minimal standalone library crates (--no-default-features) (OV-18, R30)
         id: clippy_minimal
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.toolchain.outcome == 'success' }}
         env:
           CARGO_BUILD_WARNINGS: deny
         run: |
@@ -425,13 +652,26 @@ jobs:
           cargo clippy --locked -p rs-launch-blueprint --no-default-features --keep-going
       - name: Clippy, all features (http, config, mock, keychain, clipboard, metrics, otel) (R28, R30)
         id: clippy_all
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        shell: bash
         env:
           CARGO_BUILD_WARNINGS: deny
-        run: cargo clippy --locked --workspace --all-targets --all-features --keep-going
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
+          SURF_CLI: ${{ needs.plan.outputs.cli }}
+          SURF_WEB: ${{ needs.plan.outputs.web }}
+        run: |
+          set -euo pipefail
+          if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ] || [ "${SURF_CLI}" = "true" ]; }; then
+            cargo clippy --locked --workspace --all-targets --all-features --keep-going
+          elif [ "${SURF_WEB}" = "true" ]; then
+            cargo clippy --locked -p rs-launch-blueprint-web --all-targets --all-features --keep-going
+          else
+            cargo clippy --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --all-features --keep-going
+          fi
       - name: Test, minimal standalone library crates (--no-default-features) (OV-18)
         id: test_minimal
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -442,40 +682,73 @@ jobs:
           exit "$rc"
       - name: Test, library and CLI packages (zero web crates) (R11, R32, OV-18)
         id: test_non_web
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true') && steps.tools.outcome == 'success' }}
         shell: bash
+        env:
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
         run: |
           set -euo pipefail
           rc=0
           rm -f target/nextest/ci-code/junit.xml
-          cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli || rc=$?
+          # Always keep the warmed 3-package Cargo feature unification tier; narrow via nextest filter on CLI-only PRs.
+          if [ "${SURF_CORE}" != "true" ] && [ "${SURF_ROOT}" != "true" ]; then
+            cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli -E 'package(=rs-launch-blueprint-cli)' || rc=$?
+          else
+            cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli || rc=$?
+          fi
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-non-web.xml"
           exit "$rc"
-      - name: Test, web crate default features (without otel/metrics) (py P10)
+      - name: Test, web crate default features and OpenAPI snapshot drift (without otel/metrics) (R71, py P10)
         id: test_web_default
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.plan.outputs.web == 'true' && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           rc=0
           rm -f target/nextest/ci-code/junit.xml
+          # Covers all default-feature web tests including `--test openapi` snapshot drift verification.
           cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-web || rc=$?
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-web-default.xml"
           exit "$rc"
       - name: Test, all features (http, config, mock, keychain, clipboard, metrics, otel) (R32, py P10)
         id: test_all
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
+        shell: bash
+        env:
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
+          SURF_CLI: ${{ needs.plan.outputs.cli }}
+          SURF_WEB: ${{ needs.plan.outputs.web }}
+        run: |
+          set -euo pipefail
+          rc=0
+          rm -f target/nextest/ci-code/junit.xml
+          if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ] || [ "${SURF_CLI}" = "true" ]; }; then
+            cargo nextest run --locked --profile ci-code --workspace --all-features || rc=$?
+          elif [ "${SURF_WEB}" = "true" ]; then
+            cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-web --all-features || rc=$?
+          elif [ "${SURF_CORE}" != "true" ] && [ "${SURF_ROOT}" != "true" ]; then
+            cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli --all-features -E 'package(=rs-launch-blueprint-cli)' || rc=$?
+          else
+            cargo nextest run --locked --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli --all-features || rc=$?
+          fi
+          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-all.xml"
+          exit "$rc"
+      - name: Test, Dockerfile and .dockerignore contract (docker-only PRs) (R51)
+        id: test_docker_contract
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.docker == 'true' && needs.plan.outputs.web != 'true' && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           rc=0
           rm -f target/nextest/ci-code/junit.xml
-          cargo nextest run --locked --profile ci-code --workspace --all-features || rc=$?
-          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-all.xml"
+          cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-web --test otel_contract || rc=$?
+          [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-docker-contract.xml"
           exit "$rc"
       - name: Test, repo-contract suites (1x on ubuntu-latest)
         id: test_contracts
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -486,53 +759,83 @@ jobs:
           exit "$rc"
       - name: Doc tests, minimal, default, and all features (R32, OV-18)
         id: doctests
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        shell: bash
+        env:
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
+          SURF_CLI: ${{ needs.plan.outputs.cli }}
+          SURF_WEB: ${{ needs.plan.outputs.web }}
         run: |
-          cargo test --doc --locked -p rs-launch-blueprint-core --no-default-features
-          cargo test --doc --locked -p rs-launch-blueprint --no-default-features
-          cargo test --doc --locked --workspace
-          cargo test --doc --locked --workspace --all-features
+          set -euo pipefail
+          if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
+            cargo test --doc --locked -p rs-launch-blueprint-core --no-default-features
+            cargo test --doc --locked -p rs-launch-blueprint --no-default-features
+          fi
+          if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ] || [ "${SURF_CLI}" = "true" ]; }; then
+            cargo test --doc --locked --workspace
+            cargo test --doc --locked --workspace --all-features
+          elif [ "${SURF_WEB}" = "true" ]; then
+            cargo test --doc --locked -p rs-launch-blueprint-web
+            cargo test --doc --locked -p rs-launch-blueprint-web --all-features
+          else
+            cargo test --doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli
+            cargo test --doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-features
+          fi
       - name: Build rslbp-serve binary
         id: build_web
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.plan.outputs.web == 'true' && steps.toolchain.outcome == 'success' }}
         run: cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve
       - name: Rustdoc build (warnings denied) (R82, ubuntu-latest only)
         id: rustdoc
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        shell: bash
         env:
           RUSTDOCFLAGS: -D warnings
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
+          SURF_WEB: ${{ needs.plan.outputs.web }}
         run: |
-          cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
-          cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
-          cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
-          cargo doc --locked --workspace --no-deps --all-features --document-private-items
+          set -euo pipefail
+          if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
+            cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+            cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
+            cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
+          fi
+          if [ "${SURF_WEB}" = "true" ]; then
+            cargo doc --locked --workspace --no-deps --all-features --document-private-items
+          else
+            cargo doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --no-deps --all-features --document-private-items
+          fi
       - name: Write job summary
         if: ${{ !cancelled() }}
         env:
           JOB_LABEL: check (${{ matrix.os }})
           STEPS_JSON: ${{ toJSON(steps) }}
           STEP_MAP: |
-            deny|cargo-deny|just check-deps-policy|ubuntu-latest only
-            machete|cargo-machete|just check-unused-deps|ubuntu-latest only
-            hack|cargo-hack feature powerset|just check-features|ubuntu-latest only
-            clippy_default|Clippy (default features)|just lint|
-            clippy_minimal|Clippy (--no-default-features)|just lint|
-            clippy_all|Clippy (--all-features)|just lint|
-            test_minimal|Tests (--no-default-features)|cargo nextest run --profile ci-code --no-default-features -p rs-launch-blueprint-core -p rs-launch-blueprint|
-            test_non_web|Tests (core + root + cli)|cargo nextest run --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli|
-            test_web_default|Tests (web default)|cargo nextest run --profile ci-code -p rs-launch-blueprint-web|
-            test_all|Tests (--all-features)|cargo nextest run --profile ci-code --workspace --all-features|
+            deny|cargo-deny|just deny|ubuntu-latest + code only
+            machete|cargo-machete|just check-unused-deps|ubuntu-latest + code only
+            hack|cargo-hack feature powerset|just check-features|core/root surface only
+            clippy_default|Clippy (default features)|just lint|no Rust code change
+            clippy_minimal|Clippy (--no-default-features)|just lint|core/root surface only
+            clippy_all|Clippy (--all-features)|just lint|no Rust code change
+            test_minimal|Tests (--no-default-features)|cargo nextest run --profile ci-code --no-default-features -p rs-launch-blueprint-core -p rs-launch-blueprint|core/root surface only
+            test_non_web|Tests (core + root + cli)|cargo nextest run --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli|no non-web code change
+            test_web_default|Tests (web default + OpenAPI)|cargo nextest run --profile ci-code -p rs-launch-blueprint-web|web surface unchanged
+            test_all|Tests (--all-features)|cargo nextest run --profile ci-code --workspace --all-features|no Rust code change
+            test_docker_contract|Dockerfile contract tests|cargo nextest run --profile ci-code -p rs-launch-blueprint-web --test otel_contract|covered by web or unchanged
             test_contracts|Repo-contract tests (1x)|cargo nextest run --profile ci-contracts -p rs-launch-blueprint|ubuntu-latest only
-            doctests|Doc tests|just test|
-            build_web|Build rslbp-serve|cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve|
-            rustdoc|Rustdoc build|just docs-api|ubuntu-latest only
+            doctests|Doc tests|just test|no Rust code change
+            build_web|Build rslbp-serve|cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve|web surface unchanged
+            rustdoc|Rustdoc build|just docs-api|ubuntu-latest + code only
         run: >-
           python3 scripts/ci_step_summary.py
-          --job "check (${{ matrix.os }})"
+          --job "$JOB_LABEL"
           --junit "$RUNNER_TEMP/junit-minimal.xml"
           --junit "$RUNNER_TEMP/junit-non-web.xml"
           --junit "$RUNNER_TEMP/junit-web-default.xml"
           --junit "$RUNNER_TEMP/junit-all.xml"
+          --junit "$RUNNER_TEMP/junit-docker-contract.xml"
           --junit "$RUNNER_TEMP/junit-contracts.xml"
           --emit-junit-annotations
 
@@ -540,7 +843,7 @@ jobs:
   msrv-floor:
     name: msrv-floor
     needs: plan
-    if: ${{ needs.plan.outputs.code == 'true' }}
+    if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -562,19 +865,32 @@ jobs:
         with:
           env-vars: "ImageOS"
           prefix-key: "v1-rslbp"
-      - name: Verify declared MSRV floor across workspace targets
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
+      - name: Verify declared MSRV floor across affected targets
+        shell: bash
         env:
           RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
+          SURF_CORE: ${{ needs.plan.outputs.core }}
+          SURF_ROOT: ${{ needs.plan.outputs.root }}
+          SURF_WEB: ${{ needs.plan.outputs.web }}
         run: |
-          cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
-          cargo check --locked --workspace --all-targets
-          cargo check --locked --workspace --all-targets --all-features
+          set -euo pipefail
+          if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
+            cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+          fi
+          if [ "${SURF_WEB}" = "true" ]; then
+            cargo check --locked --workspace --all-targets
+            cargo check --locked --workspace --all-targets --all-features
+          else
+            cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets
+            cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --all-features
+          fi
 
-  # Tier 2 — PR-time SemVer API check across both published library crates (R04, OV-18).
+  # Tier 2 — PR-time SemVer API check across published library crates (R04, OV-18).
   semver-checks:
     name: semver-checks
     needs: plan
-    if: ${{ needs.plan.outputs.code == 'true' }}
+    if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -611,8 +927,9 @@ jobs:
         with:
           env-vars: "ImageOS"
           prefix-key: "v1-rslbp"
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Check rs-launch-blueprint-core public API (default features) (R04)
-        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        if: ${{ steps.semver-baseline.outputs.rev != '' && needs.plan.outputs.core == 'true' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
         with:
           package: rs-launch-blueprint-core
@@ -620,7 +937,7 @@ jobs:
           feature-group: default-features
           rust-toolchain: stable
       - name: Check rs-launch-blueprint-core public API (minimal no-default-features) (R04)
-        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        if: ${{ steps.semver-baseline.outputs.rev != '' && needs.plan.outputs.core == 'true' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
         with:
           package: rs-launch-blueprint-core
@@ -628,7 +945,7 @@ jobs:
           feature-group: only-explicit-features
           rust-toolchain: stable
       - name: Check rs-launch-blueprint-core public API (all features) (R04)
-        if: ${{ steps.semver-baseline.outputs.rev != '' }}
+        if: ${{ steps.semver-baseline.outputs.rev != '' && needs.plan.outputs.core == 'true' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
         with:
           package: rs-launch-blueprint-core
@@ -660,12 +977,12 @@ jobs:
           feature-group: all-features
           rust-toolchain: stable
 
-  # Tier 2 — pack -> extract -> library consumer + CLI install smoke checks (R50, OV-18).
+  # Tier 2 — pack -> extract -> library consumer + CLI/web install smoke checks + PR `dist plan` (R50, R68, OV-18).
   # Also runs on the release-please fast-path because the bumped version is a packaging input.
   install-smoke:
     name: install-smoke
     needs: plan
-    if: ${{ needs.plan.outputs.code == 'true' || needs.plan.outputs.release == 'true' }}
+    if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -685,18 +1002,40 @@ jobs:
         with:
           tool: just@1.58.0
       - name: Library consumer smoke (default and --no-default-features) (OV-18)
+        if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
         run: just lib-check
       - name: Install smoke, CLI crate (rslbp)
+        if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
         run: just install-check
       - name: Install smoke, web binary (rslbp-serve)
-        if: ${{ needs.plan.outputs.web == 'true' || needs.plan.outputs.release == 'true' }}
+        if: ${{ needs.plan.outputs.web == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
         run: just install-check web
+      - name: Validate cargo-dist 0.33.0 release plan (dist plan) (R68)
+        if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f dist-workspace.toml ]; then
+            echo "No dist-workspace.toml present; skipping dist plan."
+            exit 0
+          fi
+          tmpdir=$(mktemp -d)
+          trap 'rm -rf "$tmpdir"' EXIT
+          asset="cargo-dist-x86_64-unknown-linux-gnu.tar.xz"
+          sha="4b3f0a5f0ebbdb798f6db649d01b32ba1518376b6f7a0502b7d92b75cc2c8293"
+          curl -fsSL "https://github.com/axodotdev/cargo-dist/releases/download/v0.33.0/${asset}" \
+            -o "${tmpdir}/${asset}"
+          printf '%s  %s\n' "${sha}" "${tmpdir}/${asset}" | sha256sum -c -
+          mkdir -p "${tmpdir}/extract"
+          tar -xJf "${tmpdir}/${asset}" -C "${tmpdir}/extract" --strip-components=1
+          "${tmpdir}/extract/dist" plan --output-format=json > "${tmpdir}/plan-dist-manifest.json"
+          jq '{announcement_tag, releases: [.releases[] | {app_name, app_version, artifacts}]}' "${tmpdir}/plan-dist-manifest.json"
 
   # Tier 2 — LLVM source-based coverage gate and artifact upload (R35).
   coverage:
     name: coverage
     needs: plan
-    if: ${{ needs.plan.outputs.code == 'true' }}
+    if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -716,12 +1055,23 @@ jobs:
           env-vars: "ImageOS"
           prefix-key: "v1-rslbp"
           workspaces: ". -> target/llvm-cov-target"
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Install cargo-llvm-cov, cargo-nextest, and just
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-llvm-cov@0.9.1,cargo-nextest@0.9.146,just@1.58.0
       - name: Run coverage suite and enforce in-repo floors
-        run: just coverage
+        shell: bash
+        env:
+          SURF_WEB: ${{ needs.plan.outputs.web }}
+          CI_FULL: ${{ needs.plan.outputs.ci_full }}
+        run: |
+          set -euo pipefail
+          if [ "${SURF_WEB}" = "true" ] || [ "${CI_FULL}" = "true" ]; then
+            just coverage
+          else
+            just coverage non-web
+          fi
       - name: Upload coverage reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -730,22 +1080,92 @@ jobs:
           path: target/llvm-cov/
           if-no-files-found: warn
 
-  # Always-on aggregate required status check (R12).
+  # Tier 2 — Container image build and runtime smoke verification for rslbp-serve (R51 member 5).
+  # Local BuildKit build only — no registry login or push (GHCR publish lives in publish-container.yml).
+  docker-web:
+    name: docker-web (build and smoke)
+    needs: plan
+    if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.web == 'true' || needs.plan.outputs.docker == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # Check out workspace for local BuildKit container build
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build production rslbp-serve image with BuildKit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Verified inputs: Dockerfile and .dockerignore (R51).
+          test -f Dockerfile
+          test -f .dockerignore
+          DOCKER_BUILDKIT=1 docker build --platform linux/amd64 -t rslbp-serve:ci .
+      - name: Verify non-root user, healthcheck, /healthz, and SIGTERM exit 143
+        shell: bash
+        run: |
+          set -euo pipefail
+          user=$(docker inspect --format '{{.Config.User}}' rslbp-serve:ci)
+          if [ "${user}" != "nonroot:nonroot" ]; then
+            echo "error: expected image User=nonroot:nonroot, got '${user}'" >&2
+            exit 1
+          fi
+
+          cid=$(docker run -d \
+            --health-interval=2s \
+            --health-start-period=1s \
+            -p 127.0.0.1:18080:8000 \
+            rslbp-serve:ci)
+          trap 'docker rm -f "${cid}" >/dev/null 2>&1 || true' EXIT
+
+          healthy=0
+          for _ in $(seq 1 30); do
+            state=$(docker inspect --format '{{.State.Health.Status}}' "${cid}" 2>/dev/null || echo "starting")
+            if [ "${state}" = "healthy" ]; then
+              healthy=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "${healthy}" -ne 1 ]; then
+            docker logs "${cid}" || true
+            echo "error: container never reached healthy state" >&2
+            exit 1
+          fi
+
+          http_code=$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/healthz)
+          if [ "${http_code}" != "200" ]; then
+            echo "error: expected HTTP 200 from /healthz, got ${http_code}" >&2
+            exit 1
+          fi
+
+          docker stop -t 10 "${cid}" >/dev/null
+          exit_code=$(docker inspect --format '{{.State.ExitCode}}' "${cid}")
+          oom=$(docker inspect --format '{{.State.OOMKilled}}' "${cid}")
+          if [ "${exit_code}" != "143" ] || [ "${oom}" != "false" ]; then
+            docker logs "${cid}" || true
+            echo "error: expected ExitCode=143 and OOMKilled=false after docker stop, got ExitCode=${exit_code} OOMKilled=${oom}" >&2
+            exit 1
+          fi
+          echo "docker-web smoke passed: user=${user} health=healthy /healthz=${http_code} exit=${exit_code}"
+
+  # Always-on aggregate required status check (R12) on `ubuntu-slim`.
   # Configure branch protection / repository ruleset to require ONLY `ci-ok`
-  # (expected source: GitHub Actions app, integration_id 15368).
+  # (plus standalone `press-verify`; expected source: GitHub Actions app, integration_id 15368).
   ci-ok:
     name: ci-ok
     needs:
       - plan
       - hygiene
-      - workflow-lint
       - check
       - msrv-floor
       - semver-checks
       - install-smoke
       - coverage
+      - docker-web
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:

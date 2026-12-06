@@ -177,7 +177,7 @@ HTTP API contract:
 1. **Snapshot drift guard (`R71`):** after changing any route or schema, run
    `just export-openapi` and commit `openapi/openapi.json`. `just check-openapi`
    fails immediately on drift.
-2. **Breaking-change detection (`R71`):** `.github/workflows/api-contract.yml`
+2. **Breaking-change detection (`R71`):** `.github/workflows/ci.yml` (`hygiene`)
    and `just api-breaking` run pinned `oasdiff v1.32.1` against the base branch
    with `openapi/oasdiff-levels.txt` and `openapi/breaking-accepted.txt`.
 3. **Contract fuzzing (`R83`):** `just test-contract` runs the `proptest`-driven

@@ -43,8 +43,10 @@ cargo nextest run --locked --workspace --features web -E 'test(idempotency)'
   `tests/release_contract.rs`, `tests/community_contract.rs`, `tests/press_source.rs`,
   and `tests/docs_contract.rs` keep configuration, hooks, workflows, and docs in
   lockstep.
-- **Timeouts & CI profile:** `.config/nextest.toml` sets a 60-second per-test
-  timeout and retries/junit settings for CI (`--profile ci`).
+- **Timeouts & CI profiles:** `.config/nextest.toml` sets a 60-second per-test
+  timeout and defines `ci` (JUnit XML output), `ci-code` (feature-sensitive
+  library, CLI, and web tests), and `ci-contracts` (feature-invariant
+  repo/workflow/docs/packaging contract suites run 1x on `ubuntu-latest`).
 
 ## Coverage (`cargo-llvm-cov`, `R35`)
 
@@ -52,13 +54,16 @@ Coverage thresholds live in exactly one place — `coverage_fail_under` in
 `Justfile` (`95%` lines, `95%` functions, `90%` regions):
 
 ```bash
-just coverage
+just coverage          # Full workspace coverage (--workspace --all-features)
+just coverage non-web  # Non-web crates (core, root, cli) without compiling crates/web
 ```
 
-`just coverage` cleans stale profraw files, runs one instrumented pass across
-`--workspace --all-features`, generates HTML (`target/llvm-cov/html/index.html`)
+`just coverage` cleans stale profraw files, runs one instrumented nextest pass
+under `NEXTEST_PROFILE=ci-code`, generates HTML (`target/llvm-cov/html/index.html`)
 and LCOV (`target/llvm-cov/lcov.info`) reports, and enforces the floors last so
-reports are always written even when a threshold fails.
+reports are always written even when a threshold fails. In CI, PRs that do not
+touch `crates/web` or `openapi/` run `just coverage non-web`, while web PRs,
+`merge_group`, and `main` run full `just coverage`.
 
 ## Weekly Freshness Canary (`R34`)
 
