@@ -76,11 +76,17 @@ cleanly and report success:
   on both cache hit and cache miss** to prevent GitHub Actions cache poisoning.
 - **ARM64 Linux runner option (`ubuntu-24.04-arm`, `R09`):** `R09`'s literal runner
   allowlist includes `ubuntu-24.04-arm` alongside `ubuntu-latest`, `macos-latest`,
-  and `ubuntu-slim`. Child repositories can switch Linux Rust compile/test jobs to
-  `ubuntu-24.04-arm` for lower private-repo runner cost and 4-vCPU ARM64
-  throughput because `.github/actions/setup-ci-tools`, `mold`, and
-  `taiki-e/install-action` are arch-aware (keep `docker-web` and `cargo-dist`
-  release targets aligned with their target architecture).
+  and `ubuntu-slim`. Dedicated single-OS Linux jobs (`msrv-floor`,
+  `install-smoke`, `bootstrap-acceptance`) can switch to `ubuntu-24.04-arm` for
+  lower private-repo runner cost and 4-vCPU ARM64 throughput because
+  `.github/actions/setup-ci-tools`, `mold`, and `taiki-e/install-action` are
+  arch-aware. For the matrix `check` job, switching only the runner label in
+  `plan`'s `check_matrix` would skip steps gated on
+  `matrix.os == 'ubuntu-latest'` (Clippy, nextest test groups, `rslbp-serve`
+  build, and rustdoc) — either keep `check` on `ubuntu-latest` or update those
+  step conditions to match an explicit primary-Linux matrix flag (and keep
+  `docker-web` and `cargo-dist` release targets aligned with their target
+  architecture).
 - **Docs-only fast path (`R11`):** `plan` classifies `docs/*`, `projects/*`, and
   `research/*` as docs-only (keeping packaged `README.md` and `CHANGELOG.md`
   fail-closed), skipping Tier-2 Rust, macOS, and Docker jobs on planning,

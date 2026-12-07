@@ -364,6 +364,104 @@ class SyncGeneratedSpec(unittest.TestCase):
                     )
             self.assertTrue(precious.is_file())
 
+    def test_sync_excludes_ignore_build_artifacts_and_preserve_them_on_regeneration(self) -> None:
+        import sync_generated
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = root / "openapi.json"
+            spec.write_text('{"v": 1}\n', encoding="utf-8")
+            out_dir = root / "clients" / "rust"
+            gen_calls = 0
+
+            def gen(_repo_root: Path) -> None:
+                nonlocal gen_calls
+                gen_calls += 1
+                (out_dir / "src").mkdir(parents=True, exist_ok=True)
+                (out_dir / "Cargo.toml").write_text(
+                    '[package]\nname = "c"\nversion = "0.0.0"\n',
+                    encoding="utf-8",
+                )
+                (out_dir / "src" / "lib.rs").write_text(
+                    f"// v={spec.read_text(encoding='utf-8').strip()}\n",
+                    encoding="utf-8",
+                )
+
+            # 1. Cold sync succeeds with excludes configured.
+            r1 = sync_generated.sync_generated(
+                root,
+                inputs=["openapi.json"],
+                output_dir="clients/rust",
+                stamp_file="target/.client.sha256",
+                run_generator=gen,
+                required_files=["Cargo.toml"],
+                excludes=["target", "Cargo.lock"],
+            )
+            self.assertTrue(r1.generated)
+            self.assertEqual(gen_calls, 1)
+
+            # 2. Local client builds create Cargo.lock and target/; sync and --check stay up to date.
+            (out_dir / "Cargo.lock").write_text("# lockfile\n", encoding="utf-8")
+            (out_dir / "target" / "debug").mkdir(parents=True)
+            build_artifact = out_dir / "target" / "debug" / "libclient.rlib"
+            build_artifact.write_bytes(b"cached-build")
+
+            r_check = sync_generated.sync_generated(
+                root,
+                inputs=["openapi.json"],
+                output_dir="clients/rust",
+                stamp_file="target/.client.sha256",
+                required_files=["Cargo.toml"],
+                excludes=["target", "Cargo.lock"],
+                check=True,
+            )
+            self.assertFalse(r_check.generated)
+
+            r2 = sync_generated.sync_generated(
+                root,
+                inputs=["openapi.json"],
+                output_dir="clients/rust",
+                stamp_file="target/.client.sha256",
+                run_generator=gen,
+                required_files=["Cargo.toml"],
+                excludes=["target", "Cargo.lock"],
+            )
+            self.assertFalse(r2.generated)
+            self.assertEqual(gen_calls, 1)
+            self.assertTrue(build_artifact.is_file())
+            self.assertTrue((out_dir / "Cargo.lock").is_file())
+
+            # 3. Input change regenerates, removes stale generated files, and preserves excluded paths.
+            stale_generated = out_dir / "src" / "obsolete.rs"
+            stale_generated.write_text("// stale\n", encoding="utf-8")
+            spec.write_text('{"v": 2}\n', encoding="utf-8")
+
+            r3 = sync_generated.sync_generated(
+                root,
+                inputs=["openapi.json"],
+                output_dir="clients/rust",
+                stamp_file="target/.client.sha256",
+                run_generator=gen,
+                required_files=["Cargo.toml"],
+                excludes=["target", "Cargo.lock"],
+            )
+            self.assertTrue(r3.generated)
+            self.assertEqual(gen_calls, 2)
+            self.assertFalse(stale_generated.exists())
+            self.assertEqual(build_artifact.read_bytes(), b"cached-build")
+            self.assertEqual((out_dir / "Cargo.lock").read_text(encoding="utf-8"), "# lockfile\n")
+
+            # 4. Invalid or conflicting excludes are rejected.
+            for bad_ex in ("", ".", "../escape", "/abs/path"):
+                with self.assertRaises(ValueError, msg=f"expected ValueError for exclude {bad_ex!r}"):
+                    sync_generated.compute_output_hash(out_dir, excludes=[bad_ex])
+            with self.assertRaisesRegex(ValueError, "cannot be excluded"):
+                sync_generated.compute_output_hash(
+                    out_dir,
+                    required_files=["Cargo.toml"],
+                    excludes=["Cargo.toml"],
+                )
+
     def test_cli_check_force_gen_cmd_argv_version_cmd_and_sync_env_var(self) -> None:
         import sync_generated
 
@@ -383,7 +481,8 @@ class SyncGeneratedSpec(unittest.TestCase):
                 "m.write_text(str(int(m.read_text()) + 1) if m.exists() else '1')"
             )
             gen_cmd = f"{shlex.quote(py)} -c {shlex.quote(gen_snippet)}"
-            ver_cmd = f"{shlex.quote(py)} -c {shlex.quote('import sys; sys.stderr.write(\"tool 0.17.0\\n\")')}"
+            ver_snippet = 'import sys; sys.stderr.write("tool 0.17.0\\n")'
+            ver_cmd = f"{shlex.quote(py)} -c {shlex.quote(ver_snippet)}"
 
             base_args = [
                 "--repo-root",
@@ -846,7 +945,12 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
         r"|proptest_config\([^)]*\b(?:fork\s*:\s*true|timeout\s*:\s*(?!0(?:\b|_0*\b))[A-Za-z0-9_]+)\b",
         re.DOTALL,
     )
-    PROPTEST_CONFIG_START_RE = re.compile(r"\b(?:proptest::test_runner::)?Config\s*\{")
+    PROPTEST_EXPLICIT_CONFIG_START_RE = re.compile(
+        r"\b(?:proptest::test_runner::Config|(?:proptest::prelude::)?ProptestConfig)\s*\{"
+    )
+    PROPTEST_BARE_CONFIG_START_RE = re.compile(r"\bConfig\s*\{")
+    PROPTEST_TEST_RUNNER_REF_RE = re.compile(r"\bproptest::test_runner\b")
+    PROPTEST_CONFIG_TYPE_REF_RE = re.compile(r"\b(?:proptest::test_runner\b|ProptestConfig\b)")
     PROPTEST_CONFIG_BODY_VIOLATION_RE = re.compile(
         r"\b(?:fork\s*:\s*true|timeout\s*:\s*(?!0(?:\b|_0*\b))[^\s,}\n]+)"
     )
@@ -1046,12 +1150,18 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
         match = cls.PROPTEST_FORK_ENABLE_RE.search(code)
         if match is not None:
             return match.group(0)
-        for cfg_match in cls.PROPTEST_CONFIG_START_RE.finditer(code):
+        for cfg_match in cls.PROPTEST_EXPLICIT_CONFIG_START_RE.finditer(code):
             body = cls._extract_brace_body(code, cfg_match.end() - 1)
             body_hit = cls.PROPTEST_CONFIG_BODY_VIOLATION_RE.search(body)
             if body_hit is not None:
                 return f"Config {{ ... {body_hit.group(0)} ... }}"
-        if "proptest" in code:
+        if cls.PROPTEST_TEST_RUNNER_REF_RE.search(code):
+            for cfg_match in cls.PROPTEST_BARE_CONFIG_START_RE.finditer(code):
+                body = cls._extract_brace_body(code, cfg_match.end() - 1)
+                body_hit = cls.PROPTEST_CONFIG_BODY_VIOLATION_RE.search(body)
+                if body_hit is not None:
+                    return f"Config {{ ... {body_hit.group(0)} ... }}"
+        if cls.PROPTEST_CONFIG_TYPE_REF_RE.search(code):
             mut_match = cls.PROPTEST_FIELD_MUTATION_RE.search(code)
             if mut_match is not None:
                 return mut_match.group(0)
@@ -1351,16 +1461,20 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
 
         # Rust source scanner positive & negative cases.
         for bad_src in (
-            "Config { fork: true, ..Config::default() }",
-            "Config { timeout: 1000, ..Config::default() }",
-            "Config { timeout: 1_000, ..Config::default() }",
-            "Config { timeout: TIMEOUT_MS, ..Config::default() }",
-            'let u = "http://x"; let c = Config { fork: true, ..Config::default() };',
-            "Config { failure_persistence: Some(Box::new(X {})), fork: true, .. }",
+            "use proptest::test_runner::Config;\nConfig { fork: true, ..Config::default() }",
+            "use proptest::test_runner::Config;\nConfig { timeout: 1000, ..Config::default() }",
+            "use proptest::test_runner::Config;\nConfig { timeout: 1_000, ..Config::default() }",
+            "use proptest::test_runner::Config;\nConfig { timeout: TIMEOUT_MS, ..Config::default() }",
+            'use proptest::test_runner::Config;\nlet u = "http://x"; let c = Config { fork: true, ..Config::default() };',
+            "use proptest::test_runner::Config;\nConfig { failure_persistence: Some(Box::new(X {})), fork: true, .. }",
+            "proptest::test_runner::Config { timeout: 500, ..Default::default() }",
+            "ProptestConfig { fork: true, ..ProptestConfig::default() }",
+            "proptest::prelude::ProptestConfig { timeout: 250, ..Default::default() }",
             "#[proptest(cases = 16, fork = true)]",
             "#[proptest(cases = 16, timeout = 500)]",
             "use proptest::test_runner::Config;\nlet mut c = Config::default(); c.fork = true;",
             "use proptest::test_runner::Config;\nlet mut c = Config::default(); c.timeout = 100;",
+            "use proptest::prelude::*;\nlet mut c = ProptestConfig::default(); c.timeout = 100;",
             'std::env::var("PROPTEST_FORK")',
             'std::env::var("PROPTEST_TIMEOUT")',
         ):
@@ -1371,9 +1485,12 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
 
         for ok_src in (
             "// Never set PROPTEST_FORK or fork = true",
-            "/* Config { fork: true, timeout: 1000 } */",
-            "Config { fork: false, timeout: 0, ..Config::default() }",
+            "/* proptest::test_runner::Config { fork: true, timeout: 1000 } */",
+            "use proptest::test_runner::Config;\nConfig { fork: false, timeout: 0, ..Config::default() }",
+            "ProptestConfig { fork: false, timeout: 0, ..ProptestConfig::default() }",
             "SessionTarget { fork: true }",
+            "struct Config { timeout: Duration }\nlet c = Config { timeout: Duration::from_secs(5) };",
+            "use proptest::prelude::*;\nlet c = Config { timeout: Duration::from_secs(5) };",
         ):
             self.assertIsNone(
                 self._find_proptest_fork_violation(ok_src),
@@ -1590,7 +1707,13 @@ class CompositeActionAndWorkflowGuardSpec(unittest.TestCase):
         ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
         # 1. Surface detector (`plan.detect`) and aggregate gate (`ci-ok`) must be unconditional.
-        plan_steps = self._yaml_steps(self._yaml_section(ci_text, "  plan:"))
+        plan_section = self._yaml_section(ci_text, "  plan:")
+        self.assertNotRegex(
+            plan_section,
+            r"(?m)^    if:",
+            "plan job must not carry a job-level if; skipping plan bypasses downstream gating",
+        )
+        plan_steps = self._yaml_steps(plan_section)
         detect_steps = [s for s in plan_steps if re.search(r"(?m)^\s+id:\s*detect\s*$", s)]
         self.assertEqual(len(detect_steps), 1, "expected id: detect step in plan job")
         self.assertNotRegex(detect_steps[0], self.UNCONDITIONAL_STEP_GUARD_RE)
@@ -1600,9 +1723,15 @@ class CompositeActionAndWorkflowGuardSpec(unittest.TestCase):
         for step in ci_ok_steps:
             self.assertNotRegex(step, self.UNCONDITIONAL_STEP_GUARD_RE)
 
-        # 2. Hygiene prerequisites must be unconditional; mandatory security/hygiene gates must
-        #    never gain `continue-on-error:` or skip-conditions beyond !cancelled()/prereq checks.
-        hygiene_steps = self._yaml_steps(self._yaml_section(ci_text, "  hygiene:"))
+        # 2. Hygiene job and prerequisites must be unconditional; mandatory security/hygiene gates
+        #    must never gain `continue-on-error:` or skip-conditions beyond !cancelled()/prereq checks.
+        hygiene_section = self._yaml_section(ci_text, "  hygiene:")
+        self.assertNotRegex(
+            hygiene_section,
+            r"(?m)^    if:",
+            "hygiene job must not carry a job-level if; a skipped job passes ci-ok",
+        )
+        hygiene_steps = self._yaml_steps(hygiene_section)
         for prereq_id in ("toolchain", "install-action-tools"):
             found = [s for s in hygiene_steps if re.search(rf"(?m)^\s+id:\s*{prereq_id}\s*$", s)]
             self.assertEqual(len(found), 1, f"expected unconditional id: {prereq_id} in hygiene")

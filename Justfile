@@ -939,6 +939,7 @@ api-breaking base="origin/main":
         --err-ignore openapi/breaking-accepted.txt
 
 # Internal: invoke openapi-to-rust and write standalone clients/rust/Cargo.toml
+[group('web'), group('build')]
 _generate-client-raw:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -974,10 +975,13 @@ generate-client *args:
         python3 scripts/sync_generated.py
         --inputs openapi/openapi.json
         --inputs openapi-to-rust.toml
+        --inputs Justfile
         --output-dir clients/rust
         --stamp target/.openapi-client.sha256
         --version-cmd "openapi-to-rust --version"
         --required-file Cargo.toml
+        --exclude target
+        --exclude Cargo.lock
         --sync-env-var RSLBP_CLIENT_SYNCED
         --gen-cmd "just _generate-client-raw"
     )

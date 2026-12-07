@@ -117,6 +117,57 @@ def _validate_required_file(relpath: str) -> Path:
     return rel
 
 
+def _validate_exclude(relpath: str) -> str:
+    if not relpath or not relpath.strip():
+        raise ValueError("exclude path must not be empty")
+    rel = Path(relpath)
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts or rel.as_posix() == ".":
+        raise ValueError(f"exclude path must be a relative path inside output_dir: {relpath!r}")
+    return rel.as_posix()
+
+
+def _is_excluded(rel_posix: str, excluded_set: frozenset[str]) -> bool:
+    if not excluded_set:
+        return False
+    if rel_posix in excluded_set:
+        return True
+    return any(rel_posix.startswith(f"{prefix}/") for prefix in excluded_set)
+
+
+def _clean_output_dir(output_dir: Path, excluded_set: frozenset[str]) -> None:
+    """Remove generated files in ``output_dir`` while preserving ``excluded_set`` paths."""
+    if output_dir.is_symlink():
+        output_dir.unlink()
+        return
+    if not output_dir.exists():
+        return
+    if not output_dir.is_dir():
+        raise ValueError(f"output_dir exists and is not a directory: {output_dir}")
+    if not excluded_set:
+        shutil.rmtree(output_dir)
+        return
+
+    preserve_ancestors: set[str] = set()
+    for ex in excluded_set:
+        parts = Path(ex).parts
+        for idx in range(1, len(parts)):
+            preserve_ancestors.add(Path(*parts[:idx]).as_posix())
+
+    def _prune(cur: Path, rel_prefix: str) -> None:
+        for entry in list(cur.iterdir()):
+            rel = entry.name if not rel_prefix else f"{rel_prefix}/{entry.name}"
+            if rel in excluded_set:
+                continue
+            if rel in preserve_ancestors and entry.is_dir() and not entry.is_symlink():
+                _prune(entry, rel)
+            elif entry.is_symlink() or not entry.is_dir():
+                entry.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(entry)
+
+    _prune(output_dir, "")
+
+
 def compute_inputs_hash(
     repo_root: Path,
     inputs: Sequence[Path | str],
@@ -174,13 +225,22 @@ def compute_output_hash(
     output_dir: Path,
     *,
     required_files: Sequence[str] = (),
+    excludes: Sequence[str] = (),
 ) -> str | None:
-    """Compute a deterministic SHA-256 over all files under ``output_dir``.
+    """Compute a deterministic SHA-256 over generated files under ``output_dir``.
+
+    Paths listed in ``excludes`` (relative to ``output_dir``, e.g. ``target`` or
+    ``Cargo.lock``) are ignored so local build artifacts do not trigger spurious
+    regeneration or drift failures.
 
     Returns ``None`` if ``output_dir`` is missing, empty, missing any required file,
-    or contains any symlink (including ``output_dir`` itself).
+    or contains any non-excluded symlink (including ``output_dir`` itself).
     """
     validated_required = [_validate_required_file(req) for req in required_files]
+    excluded_set = frozenset(_validate_exclude(ex) for ex in excludes)
+    for req_rel in validated_required:
+        if _is_excluded(req_rel.as_posix(), excluded_set):
+            raise ValueError(f"required_file {req_rel.as_posix()!r} cannot be excluded")
 
     if output_dir.is_symlink() or not output_dir.is_dir():
         return None
@@ -199,10 +259,23 @@ def compute_output_hash(
         dirnames.sort()
         filenames.sort()
         base = Path(dirpath)
+        rel_dir = base.relative_to(output_dir)
+        rel_prefix = "" if rel_dir == Path(".") else rel_dir.as_posix()
+
+        kept_dirs: list[str] = []
         for dname in dirnames:
+            d_rel = dname if not rel_prefix else f"{rel_prefix}/{dname}"
+            if _is_excluded(d_rel, excluded_set):
+                continue
             if (base / dname).is_symlink():
                 return None
+            kept_dirs.append(dname)
+        dirnames[:] = kept_dirs
+
         for fname in filenames:
+            f_rel = fname if not rel_prefix else f"{rel_prefix}/{fname}"
+            if _is_excluded(f_rel, excluded_set):
+                continue
             entry = base / fname
             if entry.is_symlink():
                 return None
@@ -319,6 +392,7 @@ def sync_generated(
     version_cmd: str | None = None,
     tool_version: str | None = None,
     required_files: Sequence[str] = (),
+    excludes: Sequence[str] = (),
     sync_env_var: str | None = None,
     force: bool = False,
     check: bool = False,
@@ -333,6 +407,7 @@ def sync_generated(
     resolved_root = repo_root.resolve()
     validated_output = _validate_output_dir(resolved_root, Path(output_dir))
     validated_stamp = _validate_stamp_file(resolved_root, Path(stamp_file))
+    excluded_set = frozenset(_validate_exclude(ex) for ex in excludes)
 
     resolved_version = tool_version
     if resolved_version is None and version_cmd is not None:
@@ -348,6 +423,7 @@ def sync_generated(
         current_output_hash = compute_output_hash(
             validated_output,
             required_files=required_files,
+            excludes=excludes,
         )
         if current_output_hash is not None and current_output_hash == previous[1]:
             if not check:
@@ -366,18 +442,14 @@ def sync_generated(
 
     generator = run_generator or _make_subprocess_generator(gen_cmd, gen_argv)
 
-    if validated_output.is_symlink():
-        validated_output.unlink()
-    elif validated_output.is_dir():
-        shutil.rmtree(validated_output)
-    elif validated_output.exists():
-        raise ValueError(f"output_dir exists and is not a directory: {validated_output}")
+    _clean_output_dir(validated_output, excluded_set)
 
     generator(resolved_root)
 
     new_output_hash = compute_output_hash(
         validated_output,
         required_files=required_files,
+        excludes=excludes,
     )
     if new_output_hash is None:
         raise RuntimeError(
@@ -443,6 +515,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Relative path required inside --output-dir (repeatable).",
     )
     parser.add_argument(
+        "--exclude",
+        dest="excludes",
+        action="append",
+        default=[],
+        help=(
+            "Relative path inside --output-dir to ignore during hashing and preserve "
+            "across regeneration (repeatable, e.g. target, Cargo.lock)."
+        ),
+    )
+    parser.add_argument(
         "--sync-env-var",
         default=None,
         help="Skip sync immediately when this environment variable equals '1'.",
@@ -490,6 +572,7 @@ def main(argv: list[str] | None = None) -> int:
             gen_argv=gen_argv or None,
             version_cmd=args.version_cmd,
             required_files=args.required_files,
+            excludes=args.excludes,
             sync_env_var=args.sync_env_var,
             force=args.force,
             check=args.check,
