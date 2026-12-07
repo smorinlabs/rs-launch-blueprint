@@ -458,7 +458,10 @@ jobs:
             "editorconfig|just check-hygiene|editorconfig-checker" \
             "ryl|just check-hygiene|ryl ." \
             "typos|just check-hygiene|typos --format brief" \
-            "shellcheck-and-scripts|bash scripts/check-shell.sh|bash scripts/check-shell.sh && bash scripts/test-check-shell.sh && ([ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh) && ([ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review) && ([ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh)" \
+            "shellcheck|bash scripts/check-shell.sh|bash scripts/check-shell.sh && bash scripts/test-check-shell.sh" \
+            "chain-next-tests|bash scripts/test-chain-next.sh|[ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh" \
+            "research-tree|bash scripts/check-research-tree.sh|[ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review" \
+            "research-tree-tests|bash scripts/test-check-research-tree.sh|[ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh" \
             "workflow-permissions|bash scripts/check-workflow-permissions.sh|bash scripts/check-workflow-permissions.sh" \
             "action-pin-comments|bash scripts/check-action-pin-comments.sh|bash scripts/check-action-pin-comments.sh" \
             "mdbook|just docs-build|mdbook build --dest-dir \"\${RUNNER_TEMP}/docs-book\"" \
@@ -585,13 +588,13 @@ jobs:
           env-vars: "ImageOS"
           cache-on-failure: "true"
           prefix-key: "v1-rslbp"
-          shared-key: "check"
+          shared-key: ${{ matrix.os == 'macos-latest' && 'check-macos-v2' || 'check' }}
           save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Install pinned test and dependency tools
         id: tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0
+          tool: ${{ matrix.os == 'ubuntu-latest' && 'cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0' || 'cargo-nextest@0.9.146' }}
       - name: Install lefthook 2.1.14 for repo-contract integration test (ubuntu-latest only)
         id: lefthook
         if: ${{ matrix.os == 'ubuntu-latest' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') }}
@@ -623,9 +626,9 @@ jobs:
         id: hack
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
         run: cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
-      - name: Clippy, default features (R28, R30)
+      - name: Clippy, default features (R28, R30, ubuntu-latest only)
         id: clippy_default
-        if: ${{ !cancelled() && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
         shell: bash
         env:
           CARGO_BUILD_WARNINGS: deny
@@ -642,9 +645,9 @@ jobs:
           else
             cargo clippy --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --keep-going
           fi
-      - name: Clippy, minimal standalone library crates (--no-default-features) (OV-18, R30)
+      - name: Clippy, minimal standalone library crates (--no-default-features) (OV-18, R30, ubuntu-latest only)
         id: clippy_minimal
-        if: ${{ !cancelled() && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.toolchain.outcome == 'success' }}
         env:
           CARGO_BUILD_WARNINGS: deny
         run: |
@@ -669,9 +672,9 @@ jobs:
           else
             cargo clippy --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --all-features --keep-going
           fi
-      - name: Test, minimal standalone library crates (--no-default-features) (OV-18)
+      - name: Test, minimal standalone library crates (--no-default-features) (OV-18, ubuntu-latest only)
         id: test_minimal
-        if: ${{ !cancelled() && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -680,9 +683,9 @@ jobs:
           cargo nextest run --locked --profile ci-code -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features || rc=$?
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-minimal.xml"
           exit "$rc"
-      - name: Test, library and CLI packages (zero web crates) (R11, R32, OV-18)
+      - name: Test, library and CLI packages (zero web crates) (R11, R32, OV-18, ubuntu-latest only)
         id: test_non_web
-        if: ${{ !cancelled() && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true') && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true') && steps.tools.outcome == 'success' }}
         shell: bash
         env:
           SURF_CORE: ${{ needs.plan.outputs.core }}
@@ -699,9 +702,9 @@ jobs:
           fi
           [ ! -f target/nextest/ci-code/junit.xml ] || cp target/nextest/ci-code/junit.xml "$RUNNER_TEMP/junit-non-web.xml"
           exit "$rc"
-      - name: Test, web crate default features and OpenAPI snapshot drift (without otel/metrics) (R71, py P10)
+      - name: Test, web crate default features and OpenAPI snapshot drift (without otel/metrics) (R71, py P10, ubuntu-latest only)
         id: test_web_default
-        if: ${{ !cancelled() && needs.plan.outputs.web == 'true' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.web == 'true' && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -762,29 +765,38 @@ jobs:
         if: ${{ !cancelled() && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
         shell: bash
         env:
+          RUNNER_MATRIX_OS: ${{ matrix.os }}
           SURF_CORE: ${{ needs.plan.outputs.core }}
           SURF_ROOT: ${{ needs.plan.outputs.root }}
           SURF_CLI: ${{ needs.plan.outputs.cli }}
           SURF_WEB: ${{ needs.plan.outputs.web }}
         run: |
           set -euo pipefail
-          if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
-            cargo test --doc --locked -p rs-launch-blueprint-core --no-default-features
-            cargo test --doc --locked -p rs-launch-blueprint --no-default-features
+          # Feature-matrix doctest permutations (--no-default-features and default) run on ubuntu-latest;
+          # macos-latest executes the --all-features doctest pass covering every macOS #[cfg] branch.
+          if [ "${RUNNER_MATRIX_OS}" = "ubuntu-latest" ]; then
+            if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
+              cargo test --doc --locked -p rs-launch-blueprint-core --no-default-features
+              cargo test --doc --locked -p rs-launch-blueprint --no-default-features
+            fi
+            if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ] || [ "${SURF_CLI}" = "true" ]; }; then
+              cargo test --doc --locked --workspace
+            elif [ "${SURF_WEB}" = "true" ]; then
+              cargo test --doc --locked -p rs-launch-blueprint-web
+            else
+              cargo test --doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli
+            fi
           fi
           if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ] || [ "${SURF_CLI}" = "true" ]; }; then
-            cargo test --doc --locked --workspace
             cargo test --doc --locked --workspace --all-features
           elif [ "${SURF_WEB}" = "true" ]; then
-            cargo test --doc --locked -p rs-launch-blueprint-web
             cargo test --doc --locked -p rs-launch-blueprint-web --all-features
           else
-            cargo test --doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli
             cargo test --doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-features
           fi
-      - name: Build rslbp-serve binary
+      - name: Build rslbp-serve binary (ubuntu-latest only)
         id: build_web
-        if: ${{ !cancelled() && needs.plan.outputs.web == 'true' && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.web == 'true' && steps.toolchain.outcome == 'success' }}
         run: cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve
       - name: Rustdoc build (warnings denied) (R82, ubuntu-latest only)
         id: rustdoc
@@ -816,17 +828,17 @@ jobs:
             deny|cargo-deny|just deny|ubuntu-latest + code only
             machete|cargo-machete|just check-unused-deps|ubuntu-latest + code only
             hack|cargo-hack feature powerset|just check-features|core/root surface only
-            clippy_default|Clippy (default features)|just lint|no Rust code change
-            clippy_minimal|Clippy (--no-default-features)|just lint|core/root surface only
+            clippy_default|Clippy (default features)|just lint|ubuntu-latest + code only
+            clippy_minimal|Clippy (--no-default-features)|just lint|ubuntu-latest + core/root only
             clippy_all|Clippy (--all-features)|just lint|no Rust code change
-            test_minimal|Tests (--no-default-features)|cargo nextest run --profile ci-code --no-default-features -p rs-launch-blueprint-core -p rs-launch-blueprint|core/root surface only
-            test_non_web|Tests (core + root + cli)|cargo nextest run --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli|no non-web code change
-            test_web_default|Tests (web default + OpenAPI)|cargo nextest run --profile ci-code -p rs-launch-blueprint-web|web surface unchanged
+            test_minimal|Tests (--no-default-features)|cargo nextest run --profile ci-code --no-default-features -p rs-launch-blueprint-core -p rs-launch-blueprint|ubuntu-latest + core/root only
+            test_non_web|Tests (core + root + cli)|cargo nextest run --profile ci-code -p rs-launch-blueprint -p rs-launch-blueprint-core -p rs-launch-blueprint-cli|ubuntu-latest + non-web code only
+            test_web_default|Tests (web default + OpenAPI)|cargo nextest run --profile ci-code -p rs-launch-blueprint-web|ubuntu-latest + web only
             test_all|Tests (--all-features)|cargo nextest run --profile ci-code --workspace --all-features|no Rust code change
             test_docker_contract|Dockerfile contract tests|cargo nextest run --profile ci-code -p rs-launch-blueprint-web --test otel_contract|covered by web or unchanged
             test_contracts|Repo-contract tests (1x)|cargo nextest run --profile ci-contracts -p rs-launch-blueprint|ubuntu-latest only
             doctests|Doc tests|just test|no Rust code change
-            build_web|Build rslbp-serve|cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve|web surface unchanged
+            build_web|Build rslbp-serve|cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve|ubuntu-latest + web only
             rustdoc|Rustdoc build|just docs-api|ubuntu-latest + code only
         run: >-
           python3 scripts/ci_step_summary.py

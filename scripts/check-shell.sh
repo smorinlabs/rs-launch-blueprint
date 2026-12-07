@@ -18,21 +18,48 @@ fi
 # recorded run, so a listed script is skipped while its bytes still match.
 # A changed or new evidence script is checked in full.
 baseline=scripts/shellcheck-evidence-baseline.txt
-sha256() {
-    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
-    else shasum -a 256 "$1" | cut -d' ' -f1; fi
-}
 files=()
+research_files=()
 while IFS= read -r -d '' file; do
     [ -f "$file" ] || continue
     case "$file" in
         research/runs/*)
-            if [ -f "$baseline" ] && grep -Fxq "$(sha256 "$file")  $file" "$baseline"; then
+            if [ -s "$baseline" ]; then
+                research_files+=("$file")
                 continue
             fi ;;
     esac
     files+=("$file")
 done < <(git ls-files -z -- '*.sh' '*.bash')
+
+# Batch-hash frozen research evidence scripts once instead of forking per file.
+if [ "${#research_files[@]}" -gt 0 ]; then
+    if command -v sha256sum >/dev/null 2>&1; then
+        hash_cmd=(sha256sum --)
+    else
+        hash_cmd=(shasum -a 256 --)
+    fi
+    while IFS= read -r file; do
+        [ -n "$file" ] && files+=("$file")
+    done < <(
+        printf '%s\0' "${research_files[@]}" \
+            | xargs -0 "${hash_cmd[@]}" \
+            | awk '
+                NR == FNR { base[$0] = 1; next }
+                !($0 in base) {
+                    idx = index($0, "  ")
+                    if (idx > 0) print substr($0, idx + 2)
+                }
+            ' "$baseline" -
+    )
+fi
+
 if [ "${#files[@]}" -gt 0 ]; then
-    shellcheck ${sc_args[@]+"${sc_args[@]}"} -- "${files[@]}"
+    jobs="${SHELLCHECK_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+    if [ "${#files[@]}" -le 8 ] || [ "$jobs" -le 1 ]; then
+        shellcheck ${sc_args[@]+"${sc_args[@]}"} -- "${files[@]}"
+    else
+        printf '%s\0' "${files[@]}" \
+            | xargs -0 -P "$jobs" -n 8 shellcheck ${sc_args[@]+"${sc_args[@]}"} --
+    fi
 fi

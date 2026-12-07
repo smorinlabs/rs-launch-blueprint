@@ -9,7 +9,6 @@ keep_names = [
     "smorinlabs/difftree-action",
     "smorinlabs/smorinlabs-skills",
     "smorinlabs/py-launch-blueprint",
-    "smorinlabs/ts-launch-blueprint",
     "smorinlabs/contributors-please-action",
 ]
 # The CLI binary name and repo name appear glued inside Cargo env vars
