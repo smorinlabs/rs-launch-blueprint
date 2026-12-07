@@ -1,0 +1,354 @@
+name: Setup pinned CI tools
+description: Install cached, arch-aware, SHA-256-verified CI tool binaries into ~/.local/bin.
+
+inputs:
+  tools:
+    description: Space- or comma-separated tool names to install (actionlint, ast-grep, editorconfig-checker, lefthook, lychee, mdbook, ryl, shellcheck).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve pinned tool artifacts and cache key
+      id: resolve
+      shell: bash
+      env:
+        TOOLS_INPUT: ${{ inputs.tools }}
+        RUNNER_OS_VAL: ${{ runner.os }}
+        RUNNER_ARCH_VAL: ${{ runner.arch }}
+      run: |
+        set -euo pipefail
+        manifest="${RUNNER_TEMP}/setup-ci-tools-manifest.tsv"
+        : > "$manifest"
+
+        tool_count=0
+        while IFS= read -r tool; do
+          [ -n "$tool" ] || continue
+          tool_count=$((tool_count + 1))
+          case "${tool}:${RUNNER_OS_VAL}:${RUNNER_ARCH_VAL}" in
+            actionlint:Linux:X64)
+              archive="actionlint_1.7.12_linux_amd64.tar.gz"
+              url="https://github.com/rhysd/actionlint/releases/download/v1.7.12/${archive}"
+              format="tar.gz"
+              bin="actionlint"
+              sha256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+              ;;
+            actionlint:Linux:ARM64)
+              archive="actionlint_1.7.12_linux_arm64.tar.gz"
+              url="https://github.com/rhysd/actionlint/releases/download/v1.7.12/${archive}"
+              format="tar.gz"
+              bin="actionlint"
+              sha256="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
+              ;;
+            actionlint:macOS:ARM64)
+              archive="actionlint_1.7.12_darwin_arm64.tar.gz"
+              url="https://github.com/rhysd/actionlint/releases/download/v1.7.12/${archive}"
+              format="tar.gz"
+              bin="actionlint"
+              sha256="aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f"
+              ;;
+            actionlint:macOS:X64)
+              archive="actionlint_1.7.12_darwin_amd64.tar.gz"
+              url="https://github.com/rhysd/actionlint/releases/download/v1.7.12/${archive}"
+              format="tar.gz"
+              bin="actionlint"
+              sha256="5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644"
+              ;;
+
+            ast-grep:Linux:X64)
+              archive="app-x86_64-unknown-linux-gnu.zip"
+              url="https://github.com/ast-grep/ast-grep/releases/download/0.45.3/${archive}"
+              format="zip"
+              bin="ast-grep"
+              sha256="f8ac830881339d1edee6b2652f54798c0f4da5a827f2db38a08ee31117783ce8"
+              ;;
+            ast-grep:Linux:ARM64)
+              archive="app-aarch64-unknown-linux-gnu.zip"
+              url="https://github.com/ast-grep/ast-grep/releases/download/0.45.3/${archive}"
+              format="zip"
+              bin="ast-grep"
+              sha256="b39cfbc58da4b869a88b8a4bc57bd5deb0d24541e704cf7c257da7b53ec81c8f"
+              ;;
+            ast-grep:macOS:ARM64)
+              archive="app-aarch64-apple-darwin.zip"
+              url="https://github.com/ast-grep/ast-grep/releases/download/0.45.3/${archive}"
+              format="zip"
+              bin="ast-grep"
+              sha256="6d2279dea5bea2ad79c66ea93f5fe54ba926e398a8a26de76c56db68fe59eac6"
+              ;;
+            ast-grep:macOS:X64)
+              archive="app-x86_64-apple-darwin.zip"
+              url="https://github.com/ast-grep/ast-grep/releases/download/0.45.3/${archive}"
+              format="zip"
+              bin="ast-grep"
+              sha256="b2ffd26f42810340326a9e8a084bdc3647a8795c1a3f21fc06bd7bef3c7c5b2c"
+              ;;
+
+            editorconfig-checker:Linux:X64)
+              archive="editorconfig-checker-linux-amd64.tar.gz"
+              url="https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v4.0.2/${archive}"
+              format="tar.gz"
+              bin="editorconfig-checker"
+              sha256="44efaef3ed14c6ab52eb87481d78e5e5c204796dccf26e2f4598a61ba17f8003"
+              ;;
+            editorconfig-checker:Linux:ARM64)
+              archive="editorconfig-checker-linux-arm64.tar.gz"
+              url="https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v4.0.2/${archive}"
+              format="tar.gz"
+              bin="editorconfig-checker"
+              sha256="abad76da8c9950fdc2a314bcd66969172aa823e9c595fa7e3a389a91e34d025e"
+              ;;
+            editorconfig-checker:macOS:ARM64 | editorconfig-checker:macOS:X64)
+              archive="editorconfig-checker-darwin-all.tar.gz"
+              url="https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v4.0.2/${archive}"
+              format="tar.gz"
+              bin="editorconfig-checker"
+              sha256="ff59f57717d95fc62b8e372c8051dbbb766f7d660942409a85d027b0feb2422c"
+              ;;
+
+            lefthook:Linux:X64)
+              archive="lefthook_2.1.14_Linux_x86_64.gz"
+              url="https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${archive}"
+              format="gz"
+              bin="lefthook"
+              sha256="2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d"
+              ;;
+            lefthook:Linux:ARM64)
+              archive="lefthook_2.1.14_Linux_arm64.gz"
+              url="https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${archive}"
+              format="gz"
+              bin="lefthook"
+              sha256="47736ec15b894e29a3d3a8e7b550dd2ae47416dcc588371794783735608edf50"
+              ;;
+            lefthook:macOS:ARM64)
+              archive="lefthook_2.1.14_MacOS_arm64.gz"
+              url="https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${archive}"
+              format="gz"
+              bin="lefthook"
+              sha256="398e6a23dfe2de3fc113e091dd4b592795cc8f1665acf5501856858b8056d686"
+              ;;
+            lefthook:macOS:X64)
+              archive="lefthook_2.1.14_MacOS_x86_64.gz"
+              url="https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${archive}"
+              format="gz"
+              bin="lefthook"
+              sha256="9e304cad12b3785bf45ba6085fa6a91ed45f6ff6e7dabd50cb6834959caef06a"
+              ;;
+
+            lychee:Linux:X64)
+              archive="lychee-x86_64-unknown-linux-gnu.tar.gz"
+              url="https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${archive}"
+              format="tar.gz"
+              bin="lychee"
+              sha256="1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a"
+              ;;
+            lychee:Linux:ARM64)
+              archive="lychee-aarch64-unknown-linux-gnu.tar.gz"
+              url="https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${archive}"
+              format="tar.gz"
+              bin="lychee"
+              sha256="91a7bd65685da41b90ccb9bc867a3d649a7818042dae04ff405e55a25bddee4c"
+              ;;
+            lychee:macOS:ARM64)
+              archive="lychee-aarch64-apple-darwin.tar.gz"
+              url="https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${archive}"
+              format="tar.gz"
+              bin="lychee"
+              sha256="c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db84ac333631c4977"
+              ;;
+            lychee:macOS:X64)
+              archive="lychee-x86_64-apple-darwin.tar.gz"
+              url="https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${archive}"
+              format="tar.gz"
+              bin="lychee"
+              sha256="887503a9cff667d322b8d0892b40bf49976eb9507af8483220a3706cdad55978"
+              ;;
+
+            mdbook:Linux:X64)
+              archive="mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz"
+              url="https://github.com/rust-lang/mdBook/releases/download/v0.5.4/${archive}"
+              format="tar.gz"
+              bin="mdbook"
+              sha256="3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7"
+              ;;
+            mdbook:Linux:ARM64)
+              archive="mdbook-v0.5.4-aarch64-unknown-linux-musl.tar.gz"
+              url="https://github.com/rust-lang/mdBook/releases/download/v0.5.4/${archive}"
+              format="tar.gz"
+              bin="mdbook"
+              sha256="753e5c5c363ee8a56972344dcf91466f005a51db84a7aeffe427ae3ef83d6d44"
+              ;;
+            mdbook:macOS:ARM64)
+              archive="mdbook-v0.5.4-aarch64-apple-darwin.tar.gz"
+              url="https://github.com/rust-lang/mdBook/releases/download/v0.5.4/${archive}"
+              format="tar.gz"
+              bin="mdbook"
+              sha256="03e8a6d8b13a2971e0b3280affd03b388373c1485e26f73407c3a76b0b1838df"
+              ;;
+            mdbook:macOS:X64)
+              archive="mdbook-v0.5.4-x86_64-apple-darwin.tar.gz"
+              url="https://github.com/rust-lang/mdBook/releases/download/v0.5.4/${archive}"
+              format="tar.gz"
+              bin="mdbook"
+              sha256="a47d7bf0d5d670cff9ee6cce95537cbeb62dc10704d9e7131ffbd13e2b59a5de"
+              ;;
+
+            ryl:Linux:X64)
+              archive="ryl-x86_64-unknown-linux-gnu.tar.gz"
+              url="https://github.com/owenlamont/ryl/releases/download/v0.22.0/${archive}"
+              format="tar.gz"
+              bin="ryl"
+              sha256="e51be237168ff44c8e28caca87db35c15ac5c943bba5edba0e72465b51add524"
+              ;;
+            ryl:Linux:ARM64)
+              archive="ryl-aarch64-unknown-linux-gnu.tar.gz"
+              url="https://github.com/owenlamont/ryl/releases/download/v0.22.0/${archive}"
+              format="tar.gz"
+              bin="ryl"
+              sha256="1045ea5807ae274c0812f63f73469018b58f822c8987e22b71f9995be971a6dd"
+              ;;
+            ryl:macOS:ARM64)
+              archive="ryl-aarch64-apple-darwin.tar.gz"
+              url="https://github.com/owenlamont/ryl/releases/download/v0.22.0/${archive}"
+              format="tar.gz"
+              bin="ryl"
+              sha256="512051556cc92b3bfcb21c434072dcb3de7088af4982439ff0cce7888819f501"
+              ;;
+
+            shellcheck:Linux:X64)
+              archive="shellcheck-v0.11.0.linux.x86_64.tar.gz"
+              url="https://github.com/koalaman/shellcheck/releases/download/v0.11.0/${archive}"
+              format="tar.gz"
+              bin="shellcheck"
+              sha256="b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6"
+              ;;
+            shellcheck:Linux:ARM64)
+              archive="shellcheck-v0.11.0.linux.aarch64.tar.gz"
+              url="https://github.com/koalaman/shellcheck/releases/download/v0.11.0/${archive}"
+              format="tar.gz"
+              bin="shellcheck"
+              sha256="68a8133197a50beb8803f8d42f9908d1af1c5540d4bb05fdfca8c1fa47decefc"
+              ;;
+            shellcheck:macOS:ARM64)
+              archive="shellcheck-v0.11.0.darwin.aarch64.tar.gz"
+              url="https://github.com/koalaman/shellcheck/releases/download/v0.11.0/${archive}"
+              format="tar.gz"
+              bin="shellcheck"
+              sha256="339b930feb1ea764467013cc1f72d09cd6b869ebf1013296ba9055ab2ffbd26f"
+              ;;
+            shellcheck:macOS:X64)
+              archive="shellcheck-v0.11.0.darwin.x86_64.tar.gz"
+              url="https://github.com/koalaman/shellcheck/releases/download/v0.11.0/${archive}"
+              format="tar.gz"
+              bin="shellcheck"
+              sha256="c2c15e08df0e8fbc374c335b230a7ee958c313fa5714817a59aa59f1aa594f51"
+              ;;
+
+            *)
+              echo "error: unsupported tool/platform combination: ${tool} on ${RUNNER_OS_VAL}/${RUNNER_ARCH_VAL}" >&2
+              exit 1
+              ;;
+          esac
+          printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$tool" "$archive" "$url" "$format" "$bin" "$sha256" >> "$manifest"
+        done < <(printf '%s\n' "${TOOLS_INPUT}" | tr ', \t' '\n' | awk 'NF' | LC_ALL=C sort -u)
+
+        if [ "$tool_count" -eq 0 ]; then
+          echo "error: setup-ci-tools requires at least one tool name" >&2
+          exit 1
+        fi
+
+        if command -v sha256sum >/dev/null 2>&1; then
+          pins_hash="$(sha256sum "$manifest" | awk '{print $1}')"
+        else
+          pins_hash="$(shasum -a 256 "$manifest" | awk '{print $1}')"
+        fi
+        echo "pins_hash=${pins_hash}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache verified CI tool archives
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ci-tools/${{ steps.resolve.outputs.pins_hash }}
+        key: ci-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve.outputs.pins_hash }}
+
+    - name: Download missing CI tool archives
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PINS_HASH: ${{ steps.resolve.outputs.pins_hash }}
+      run: |
+        set -euo pipefail
+        manifest="${RUNNER_TEMP}/setup-ci-tools-manifest.tsv"
+        cache_dir="${HOME}/.cache/ci-tools/${PINS_HASH}"
+        mkdir -p "$cache_dir"
+
+        verify_sha256() {
+          local expected="$1"
+          local file="$2"
+          if command -v sha256sum >/dev/null 2>&1; then
+            printf '%s  %s\n' "$expected" "$file" | sha256sum -c -
+          else
+            printf '%s  %s\n' "$expected" "$file" | shasum -a 256 -c -
+          fi
+        }
+
+        while IFS=$'\t' read -r _ archive url _ _ sha256; do
+          dest="${cache_dir}/${archive}"
+          tmp="${dest}.tmp"
+          curl -fsSL --retry 3 --retry-delay 2 "$url" -o "$tmp"
+          verify_sha256 "$sha256" "$tmp"
+          mv "$tmp" "$dest"
+        done < "$manifest"
+
+    - name: Verify SHA-256 and install CI tools
+      shell: bash
+      env:
+        PINS_HASH: ${{ steps.resolve.outputs.pins_hash }}
+      run: |
+        set -euo pipefail
+        manifest="${RUNNER_TEMP}/setup-ci-tools-manifest.tsv"
+        cache_dir="${HOME}/.cache/ci-tools/${PINS_HASH}"
+        install_dir="${HOME}/.local/bin"
+        mkdir -p "$install_dir"
+        tmpdir="$(mktemp -d)"
+        trap 'rm -rf "$tmpdir"' EXIT
+
+        verify_sha256() {
+          local expected="$1"
+          local file="$2"
+          if command -v sha256sum >/dev/null 2>&1; then
+            printf '%s  %s\n' "$expected" "$file" | sha256sum -c -
+          else
+            printf '%s  %s\n' "$expected" "$file" | shasum -a 256 -c -
+          fi
+        }
+
+        while IFS=$'\t' read -r tool archive _ format bin sha256; do
+          archive_path="${cache_dir}/${archive}"
+          verify_sha256 "$sha256" "$archive_path"
+          extract_dir="${tmpdir}/${tool}"
+          mkdir -p "$extract_dir"
+          case "$format" in
+            zip)
+              unzip -q "$archive_path" -d "$extract_dir"
+              ;;
+            tar.gz)
+              tar -xzf "$archive_path" -C "$extract_dir"
+              ;;
+            gz)
+              gunzip -c "$archive_path" > "${extract_dir}/${bin}"
+              ;;
+            *)
+              echo "error: unsupported archive format '${format}' for ${tool}" >&2
+              exit 1
+              ;;
+          esac
+          found="$(find "$extract_dir" -type f -name "$bin" | head -n 1)"
+          if [ -z "$found" ]; then
+            echo "error: binary '${bin}' not found inside ${archive}" >&2
+            exit 1
+          fi
+          install -m 755 "$found" "${install_dir}/${bin}"
+        done < "$manifest"
+
+        echo "$install_dir" >> "$GITHUB_PATH"

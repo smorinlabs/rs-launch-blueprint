@@ -15,6 +15,10 @@ concurrency:
   group: canary
   cancel-in-progress: true
 
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
   canary:
     name: canary (${{ matrix.name }})
@@ -60,37 +64,11 @@ jobs:
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-hack@0.6.46,cargo-minimal-versions@0.1.39
-      - name: Install lefthook 2.1.14 for repo-hygiene integration test
+      - name: Install cached lefthook for repo-hygiene integration test
         if: matrix.lane != 'minimal-versions'
-        shell: bash
-        run: |
-          set -euo pipefail
-          os=$(uname -s)
-          arch=$(uname -m)
-          case "${os}.${arch}" in
-            Linux.x86_64)
-              asset="lefthook_2.1.14_Linux_x86_64.gz"
-              sha="2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d" ;;
-            Darwin.arm64)
-              asset="lefthook_2.1.14_MacOS_arm64.gz"
-              sha="398e6a23dfe2de3fc113e091dd4b592795cc8f1665acf5501856858b8056d686" ;;
-            Darwin.x86_64)
-              asset="lefthook_2.1.14_MacOS_x86_64.gz"
-              sha="9e304cad12b3785bf45ba6085fa6a91ed45f6ff6e7dabd50cb6834959caef06a" ;;
-            *) echo "unsupported runner: ${os}.${arch}" >&2; exit 1 ;;
-          esac
-          tmpdir=$(mktemp -d)
-          trap 'rm -rf "$tmpdir"' EXIT
-          curl -fsSL "https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${asset}" -o "${tmpdir}/${asset}"
-          if command -v sha256sum >/dev/null 2>&1; then
-            printf '%s  %s\n' "$sha" "${tmpdir}/${asset}" | sha256sum -c -
-          else
-            printf '%s  %s\n' "$sha" "${tmpdir}/${asset}" | shasum -a 256 -c -
-          fi
-          gunzip -c "${tmpdir}/${asset}" > "${tmpdir}/lefthook"
-          mkdir -p "${HOME}/.local/bin"
-          install -m 755 "${tmpdir}/lefthook" "${HOME}/.local/bin/lefthook"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+        uses: ./.github/actions/setup-ci-tools
+        with:
+          tools: lefthook
       - name: Re-resolve dependency graph to latest compatible versions
         if: matrix.lane == 'latest-deps'
         env:
