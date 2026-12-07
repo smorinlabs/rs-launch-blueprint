@@ -6,6 +6,7 @@
 //! saturation or lock poisoning.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::num::NonZeroU32;
 use std::str::FromStr;
@@ -127,6 +128,18 @@ impl RateLimitPolicy {
             self.rate.get(),
             self.period.as_secs()
         )
+    }
+}
+
+impl fmt::Display for RateLimitPolicy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let unit = match self.period.as_secs() {
+            60 => "minute",
+            3_600 => "hour",
+            86_400 => "day",
+            _ => "second",
+        };
+        write!(f, "{}/{unit}", self.rate.get())
     }
 }
 

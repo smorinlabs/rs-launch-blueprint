@@ -13,6 +13,6 @@ leads to a binding choice, record the outcome in `docs/design/` or `docs/adr/`.
 
 ## Index
 
-| Note                                                              | Title | Date |
-| ----------------------------------------------------------------- | ----- | ---- |
-| _(none yet — stamped projects start their own research log here)_ |       |      |
+| Note                                                    | Title                                            | Date       |
+| ------------------------------------------------------- | ------------------------------------------------ | ---------- |
+| [0001](0001-property-based-testing-hegel-evaluation.md) | Property-Based Testing & Hegel Engine Evaluation | 2026-12-06 |
