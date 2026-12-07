@@ -946,11 +946,14 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
         re.DOTALL,
     )
     PROPTEST_EXPLICIT_CONFIG_START_RE = re.compile(
-        r"\b(?:proptest::test_runner::Config|(?:proptest::prelude::)?ProptestConfig)\s*\{"
+        r"\b(?:(?:proptest::)?test_runner::Config|(?:proptest::prelude::)?ProptestConfig)\s*\{"
     )
     PROPTEST_BARE_CONFIG_START_RE = re.compile(r"\bConfig\s*\{")
-    PROPTEST_TEST_RUNNER_REF_RE = re.compile(r"\bproptest::test_runner\b")
-    PROPTEST_CONFIG_TYPE_REF_RE = re.compile(r"\b(?:proptest::test_runner\b|ProptestConfig\b)")
+    PROPTEST_TEST_RUNNER_REF_RE = re.compile(
+        r"\bproptest::(?:test_runner\b|\{[^;]*\btest_runner\b)",
+        re.DOTALL,
+    )
+    PROPTEST_CONFIG_NAME_REF_RE = re.compile(r"\bProptestConfig\b")
     PROPTEST_CONFIG_BODY_VIOLATION_RE = re.compile(
         r"\b(?:fork\s*:\s*true|timeout\s*:\s*(?!0(?:\b|_0*\b))[^\s,}\n]+)"
     )
@@ -1155,13 +1158,14 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
             body_hit = cls.PROPTEST_CONFIG_BODY_VIOLATION_RE.search(body)
             if body_hit is not None:
                 return f"Config {{ ... {body_hit.group(0)} ... }}"
-        if cls.PROPTEST_TEST_RUNNER_REF_RE.search(code):
+        has_test_runner = bool(cls.PROPTEST_TEST_RUNNER_REF_RE.search(code))
+        if has_test_runner:
             for cfg_match in cls.PROPTEST_BARE_CONFIG_START_RE.finditer(code):
                 body = cls._extract_brace_body(code, cfg_match.end() - 1)
                 body_hit = cls.PROPTEST_CONFIG_BODY_VIOLATION_RE.search(body)
                 if body_hit is not None:
                     return f"Config {{ ... {body_hit.group(0)} ... }}"
-        if cls.PROPTEST_CONFIG_TYPE_REF_RE.search(code):
+        if has_test_runner or cls.PROPTEST_CONFIG_NAME_REF_RE.search(code):
             mut_match = cls.PROPTEST_FIELD_MUTATION_RE.search(code)
             if mut_match is not None:
                 return mut_match.group(0)
@@ -1468,6 +1472,9 @@ class PbtDependencyHygieneSpec(unittest.TestCase):
             'use proptest::test_runner::Config;\nlet u = "http://x"; let c = Config { fork: true, ..Config::default() };',
             "use proptest::test_runner::Config;\nConfig { failure_persistence: Some(Box::new(X {})), fork: true, .. }",
             "proptest::test_runner::Config { timeout: 500, ..Default::default() }",
+            "use proptest::{prelude::*, test_runner::Config};\nConfig { fork: true, ..Config::default() }",
+            "use proptest::{prelude::*, test_runner::Config};\nlet mut c = Config::default(); c.timeout = 100;",
+            "use proptest::test_runner;\ntest_runner::Config { timeout: 500, ..Default::default() }",
             "ProptestConfig { fork: true, ..ProptestConfig::default() }",
             "proptest::prelude::ProptestConfig { timeout: 250, ..Default::default() }",
             "#[proptest(cases = 16, fork = true)]",
