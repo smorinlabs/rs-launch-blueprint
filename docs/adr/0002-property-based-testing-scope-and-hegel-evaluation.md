@@ -27,8 +27,18 @@ Empirical registry, release, and operational evidence for this decision is recor
 
 ## Decision
 
-1. **Keep `proptest` (`"1.11.0"` in `Cargo.toml`, resolved to `1.12.0` in `Cargo.lock`) as the
-   workspace PBT engine; defer `hegeltest` until `1.0.0`.**
+1. **Keep `proptest` (`proptest = { version = "1.12.0", default-features = false, features = ["std", "bit-set", "handle-panics"] }` in `[workspace.dependencies]`) as the workspace PBT engine; defer `hegeltest` until `1.0.0`.**
+   - Disabling `proptest` default features detaches `proptest` from the unneeded `rusty-fork`,
+     `wait-timeout`, `quick-error`, and `fnv` transitive crates (dropping `rusty-fork` and
+     `quick-error` from `Cargo.lock`, while leaving `wait-timeout` only where unrelated dev tools
+     such as `assert_cmd` depend on it directly) and eliminates `fork()` undefined-behavior risk
+     under multi-threaded Tokio (`crates/web`). Enabling `"std"` preserves `regex-syntax` so
+     regex strategies continue working unchanged.
+   - This boundary — strictly `[dev-dependencies]` placement, `default-features = false`, banned
+     `fork`/`timeout` features and runtime flags (`PROPTEST_FORK`, `PROPTEST_TIMEOUT`), and
+     absence of disallowed PBT crates (`hegeltest`, `bolero`, `arbtest`, `quickcheck`,
+     `proptest-derive`) — is enforced automatically at Tier 1 by `PbtDependencyHygieneSpec` in
+     `scripts/test_ci_scripts.py`.
    - `proptest` remains the single workspace PBT dependency (`[workspace.dependencies]`), keeping
      committed, git-reviewable `proptest-regressions/` replay, clean `opt-level = 0` execution
      under `cargo llvm-cov` (`R35`), and direct compatibility with the `R83` `BoxedStrategy`
@@ -106,7 +116,12 @@ Empirical registry, release, and operational evidence for this decision is recor
 ## Consequences
 
 - **Positive:**
-  - Zero new workspace dependencies (`Cargo.lock`, `deny.toml`, and MSRV `1.98` remain unchanged).
+  - Zero new workspace dependencies; disabling `proptest` default features
+    (`default-features = false`, `features = ["std", "bit-set", "handle-panics"]`) detaches
+    `proptest` from `rusty-fork`, `wait-timeout`, `quick-error`, and `fnv`, removes `fork()`
+    undefined-behavior risk alongside multi-threaded Tokio, and preserves `deny.toml` compliance
+    and MSRV `1.98` — enforced automatically at Tier 1 by `PbtDependencyHygieneSpec` in
+    `scripts/test_ci_scripts.py`.
   - High-risk stateful and boundary modules (`secrets.rs`, `paths.rs`, `discovery.rs`,
     `pagination.rs`, `idempotency_store.rs`, `rate_limit.rs`) gain fast, deterministic generative
     verification in `just check` and `cargo test --workspace`.
@@ -115,9 +130,17 @@ Empirical registry, release, and operational evidence for this decision is recor
   - Contributors and stamped forks have clear, documented criteria for when to write property tests
     versus example tests.
 - **Trade-offs / Risks:**
-  - Complex stateful properties in `proptest` are written with explicit operation enums and
-    reference models rather than a `#[state_machine]` macro DSL until `hegeltest` matures.
-  - `proptest` remains declared at `"1.11.0"` (locked to `1.12.0`) and stays current through
+  - Complex stateful properties in the base template are written with explicit operation enums and
+    reference models to avoid adding extra proc-macro dev-dependencies by default. Child
+    repositories that want `rustfmt`-clean attribute PBTs or a stateful reference-model macro DSL
+    do **not** need to wait for `hegeltest 1.0.0`: they can opt into mature, stable
+    `test-strategy` (`#[test_strategy::proptest]`, `#[derive(Arbitrary)]`) and
+    `proptest-state-machine` (`ReferenceStateMachine` / `StateMachineTest`). When using
+    `proptest-state-machine`, pass a non-zero transition count range (for example `1..30`) to
+    avoid upstream Issue `#671`, and note that Cargo feature unification through
+    `proptest-state-machine` re-enables `proptest`'s default features in `Cargo.lock` (keep
+    runtime `fork`/`timeout` disabled; `PbtDependencyHygieneSpec` accounts for this case).
+  - `proptest` is pinned at `"1.12.0"` with `default-features = false` and stays current through
     Dependabot and the weekly canary.
 - **Re-Evaluation Triggers (Revisit `hegeltest` when all hold):**
   1. Hegel releases stable **`1.0.0`** with a SemVer stability commitment.
@@ -126,3 +149,7 @@ Empirical registry, release, and operational evidence for this decision is recor
      without requiring `[profile.dev] opt-level = 1` overrides.
   4. A clean migration path exists for the `R83` dynamic OpenAPI 3.1 schema mapper in
      `crates/web/tests/common/mod.rs`.
+  5. Support for `@precondition`-style filtering without high (`81–89%`) test-case rejection rates
+     (verified in `0.54.3`; upstream Hegel Issue `#132`).
+  6. Human-readable, git-reviewable regression seed files instead of opaque base64 blobs
+     (verified in `0.54.3`; upstream Hegel Issue `#131`).
