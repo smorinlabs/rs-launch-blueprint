@@ -9,6 +9,7 @@ gates (`R32`–`R35`, `R48`, `R83`).
 
 ```bash
 just test                 # Default fast suite: nextest (--features web + --all-features) + doctests
+just test-stress          # Repeat workspace suite 3x via nextest --stress-count to surface flakes
 just test-slow            # Ignored slow tests (`slow::` filter)
 just test-live            # Ignored live tests (`live::`, e.g. Template Press acceptance)
 just test-contract        # R83 OpenAPI 3.1 proptest contract fuzzing (`contract_fuzz`)
@@ -32,8 +33,10 @@ cargo nextest run --locked --workspace --features web -E 'test(idempotency)'
   `CARGO_BIN_EXE_rslbp` binary via `assert_cmd` and `predicates`, verifying
   real argv parsing, exit codes, stdout/stderr separation, and `insta` golden
   snapshots.
-- **Property-based testing (`tests/properties.rs`):** exercises invariants across
-  generated inputs with `proptest 1.11.0`.
+- **Property-based testing (`tests/properties.rs`, `crates/web/tests/web_properties.rs`):**
+  exercises invariants across generated inputs with `proptest 1.12.0`
+  (`default-features = false`, `features = ["std", "bit-set", "handle-panics"]`;
+  see [ADR 0002](../adr/0002-property-based-testing-scope-and-hegel-evaluation.md)).
 - **HTTP transport boundary tests (`tests/http_adapter_boundary.rs`):** test
   `UreqProjectsAdapter` against a local `httpmock 0.8.3` server.
 - **Optional trait mocking (`--features mock`):** enables `mockall 0.15.0`
@@ -47,6 +50,134 @@ cargo nextest run --locked --workspace --features web -E 'test(idempotency)'
   timeout and defines `ci` (JUnit XML output), `ci-code` (feature-sensitive
   library, CLI, and web tests), and `ci-contracts` (feature-invariant
   repo/workflow/docs/packaging contract suites run 1x on `ubuntu-latest`).
+
+## Property-Based Testing Hygiene & Opt-In Stateful PBT
+
+Property-based testing follows the scope and engine contract recorded in
+[ADR 0002](../adr/0002-property-based-testing-scope-and-hegel-evaluation.md):
+
+- **Minimal `proptest` features (no `fork`/`timeout`):** `[workspace.dependencies]`
+  declares `proptest = { version = "1.12.0", default-features = false, features = ["std", "bit-set", "handle-panics"] }`.
+  Disabling default features detaches `proptest` from `rusty-fork`, `wait-timeout`,
+  `quick-error`, and `fnv` and eliminates `fork()` undefined-behavior risk alongside
+  multi-threaded Tokio (`crates/web`), while `"std"` retains `regex-syntax` for
+  regex strategies.
+- **Automated Tier-1 enforcement (`PbtDependencyHygieneSpec`):**
+  `scripts/test_ci_scripts.py` verifies on every CI run (in `<1 s`, before compilation)
+  that PBT crates live strictly in `[dev-dependencies]`, disallowed PBT engines
+  (`hegeltest`, `bolero`, `arbtest`, `quickcheck`, `proptest-derive`) stay absent
+  from manifests and `Cargo.lock`, `proptest` keeps `default-features = false`, and
+  `fork`/`timeout` settings (`fork: true`, non-zero `timeout`, `#[proptest(fork = true)]`,
+  `PROPTEST_FORK`, `PROPTEST_TIMEOUT`) never appear in Rust sources, workflows,
+  `Justfile`, or `.cargo/config.toml`.
+- **Inline `#[cfg(test)]` preference in larger workspaces:** In the 4-crate
+  template, public-API properties live in `tests/properties.rs` and
+  `crates/web/tests/web_properties.rs`. As a stamped child workspace grows to 10+
+  crates, prefer inline `#[cfg(test)]` property tests (or a consolidated
+  `tests/integration/main.rs` binary) so adding PBTs does not multiply
+  integration-test link cost.
+- **Committed regression seeds (`proptest-regressions/*.txt`):** Commit generated
+  `proptest-regressions/*.txt` files whenever `proptest` shrinks a failure (never
+  gitignore them) so CI replays every historical counterexample deterministically
+  before drawing fresh cases.
+- **Opt-in `test-strategy` and `proptest-state-machine`:** Child repositories that
+  want `rustfmt`-clean attribute PBTs (`#[test_strategy::proptest]`,
+  `#[derive(Arbitrary)]`) or stateful reference-model checking
+  (`ReferenceStateMachine` / `StateMachineTest` with `transitions()`,
+  `preconditions()`, `check_invariants()`, and `teardown()`) can opt into stable
+  `test-strategy` and `proptest-state-machine` in `[dev-dependencies]` without
+  waiting for `hegeltest 1.0.0`. Always pass a non-zero transition range (such as
+  `1..30`) to avoid upstream Issue `#671` on empty transition lists, and note that
+  Cargo feature unification via `proptest-state-machine` re-enables `proptest`'s
+  default crates in `Cargo.lock` (keep runtime `fork`/`timeout` disabled).
+
+## Process-Environment Isolation & the `cargo-nextest --list` Trap
+
+Under `R06` (`unsafe_code = "forbid"`), prefer dependency injection (`MapEnv`,
+`WebSettings::from_vars`) so configuration and environment logic stays pure and
+parallelizable.
+
+When a child crate must test real process-environment mutation
+(`std::env::set_var` / `std::env::remove_var`, both `unsafe` in Rust 2024 because
+concurrent environment reads race with mutation):
+
+1. **Dedicated single-threaded `harness = false` integration binary:** Declare
+   `[[test]] name = "env_scrub" harness = false` in that crate's `Cargo.toml` so
+   `fn main()` executes single-threaded **before** constructing any Tokio runtime
+   or spawning worker threads.
+2. **Subprocess isolation unit tests (`Command::get_envs()`):** Pair real
+   process-env tests with fast unit tests that build child `std::process::Command`
+   instances and inspect `Command::get_envs()` to verify scrubbed or injected
+   variables without mutating global state or spawning OS processes.
+
+> [!WARNING]
+> **The `cargo-nextest --list` trap:** During test discovery (`cargo nextest list`
+> and `cargo nextest run`), `cargo-nextest` invokes every integration test binary —
+> including `harness = false` targets — with `--list --format terse`. A plain
+> `fn main()` that ignores `--list` will either crash discovery with **exit code 104**
+> (on non-conforming stdout) or **silently execute its real side effects during
+> discovery** and then report `0 tests`, omitting the target from execution and
+> JUnit XML. Handle this explicitly by either:
+>
+> - Supporting `--list` (or using `libtest-mimic`) in the custom harness so
+>   `nextest` discovers and schedules its cases cleanly, **or**
+> - Excluding the target from `nextest` via `-E 'not binary(<target>)'` (and
+>   documenting the filter in `.config/nextest.toml`) while running it explicitly
+>   with `cargo test --test <target>`.
+
+## Deterministic Async Sync, Stress Testing & Offline Doubles
+
+- **Stress testing (`just test-stress`):** Run `just test-stress`
+  (`cargo nextest run --workspace --all-features --stress-count 3`, or pass a
+  custom count) to catch race conditions and scheduling flakes before merging
+  concurrency changes. When wiring stress commands into CI or scripts, assert a
+  non-zero pass count rather than exit code `0` alone so misconfigured filters
+  cannot pass vacuously.
+- **Deterministic `Notify` handshakes:** Replace `tokio::time::sleep(...)` waits in
+  async tests with `Arc<tokio::sync::Notify>` barriers (signal readiness from a
+  fake/adapter step and `await` the notification before triggering cancellation or
+  asserting state transitions).
+- **Low-vCPU `test-threads` tuning:** On 2-vCPU CI runners, default CPU-count
+  parallelism can under-utilize I/O-heavy integration suites. Tuning `test-threads`
+  in `.config/nextest.toml` (or `RUST_TEST_THREADS=6` under `cargo test`, which cut
+  an I/O-heavy 15-crate suite from `88.1 s` to `49.1 s` on 2-vCPU ARM runners)
+  reduces wall clock without upgrading runner tiers.
+- **Offline `FakeEnvironment` doubles:** Keep tests for external CLIs, permissions,
+  or container tooling fast and offline by isolating OS side effects behind a
+  pure-stdlib `FakeEnvironment` test double (for example, modeling POSIX UIDs,
+  file copies, and exit codes in-memory without Docker or network access).
+
+## Linux Daemon & Subprocess Hardening Notes
+
+Child repositories that spawn detached daemons or helper subprocesses on Linux
+(see the fd-inheritance note in `crates/cli/src/clipboard.rs`) should account for
+three Linux-specific pitfalls:
+
+- **`FD_CLOEXEC` extra-fd sweep:** Detached children can inherit open pipes
+  (`fd >= 3`) created without `O_CLOEXEC`, causing parent `Command::output()` calls
+  or CI runner steps to hang waiting for EOF after the child exits. In low-level
+  crates that allow controlled `unsafe`, sweep descriptors `>= 3` in `pre_exec`
+  via `close_range` (falling back to `/proc/self/fd` or `RLIMIT_NOFILE`) or set
+  `FD_CLOEXEC`. Under `R06` (`unsafe_code = "forbid"`), `pre_exec` is unavailable:
+  rely on Rust stdlib's default `O_CLOEXEC` behavior and avoid C libraries that
+  open non-`CLOEXEC` descriptors concurrently with subprocess spawns.
+- **Explicit `file.unlock()` in RAII `Drop` guards:** On Unix, advisory `flock`
+  locks remain held if a child process inherits the descriptor (or duplicates it
+  via `try_clone()`), even after the owning handle is dropped. Call `file.unlock()`
+  explicitly inside `Drop` before closing the file, and pair it with a
+  `try_clone()` inherited-fd test proving the lock releases while a cloned fd
+  remains open.
+- **Bounded `ETXTBSY` retry:** On Linux, executing a freshly written script or
+  binary immediately after closing its write handle can race with concurrent
+  threads' `fork()`/`exec()` calls and fail transiently with `ETXTBSY`
+  (`os error 26`). Wrap spawns of freshly generated executables in a short bounded
+  backoff retry on `ETXTBSY`.
+- **`R06` trade-off:** Keep `unsafe_code = "forbid"` at the workspace root for pure
+  Rust crates. If a child crate genuinely requires POSIX `pre_exec` or `libc`
+  calls, isolate them in one dedicated low-level crate overriding
+  `unsafe_code = "deny"` (keeping `#![forbid(unsafe_code)]` on all other crates);
+  the workspace already pre-arms `undocumented_unsafe_blocks`,
+  `multiple_unsafe_ops_per_block`, and `unnecessary_safety_comment = "deny"`.
 
 ## Coverage (`cargo-llvm-cov`, `R35`)
 

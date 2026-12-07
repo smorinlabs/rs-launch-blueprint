@@ -145,7 +145,7 @@ mod otel_disabled {
 
     #[test]
     fn otel_disabled_graph_log_correlation_and_env_warning() {
-        // 1. Feature-off normal dependency graph contains zero opentelemetry crates (R78 T01).
+        // 1. Feature-off normal/build dependency graph contains zero opentelemetry crates (R78 T01).
         let cargo = option_env!("CARGO").unwrap_or("cargo");
         let out = Command::new(cargo)
             .args([
@@ -153,7 +153,7 @@ mod otel_disabled {
                 "-p",
                 "rs-launch-blueprint-web",
                 "--edges",
-                "normal",
+                "normal,build",
                 "--prefix",
                 "none",
             ])

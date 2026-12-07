@@ -325,10 +325,25 @@ fn lychee_config_gitignore_and_workflows_satisfy_r81_and_r82() {
         );
     }
 
-    // .github/workflows/ci.yml wires R81 PR mdbook build + R82 offline lychee in hygiene and --document-private-items in check.
-    let ci_wf = read_text(&root, ".github/workflows/ci.yml");
+    // .github/actions/setup-ci-tools/action.yml pins mdBook 0.5.4 SHA-256 digests for x86_64 and ARM64 (R81, RP-03/RP-07).
+    let setup_tools = read_text(&root, ".github/actions/setup-ci-tools/action.yml");
     for required in [
         "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7",
+        "753e5c5c363ee8a56972344dcf91466f005a51db84a7aeffe427ae3ef83d6d44",
+        "mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz",
+        "mdbook-v0.5.4-aarch64-unknown-linux-musl.tar.gz",
+    ] {
+        assert!(
+            setup_tools.contains(required),
+            ".github/actions/setup-ci-tools/action.yml missing required R81 mdBook pin `{required}`"
+        );
+    }
+
+    // .github/workflows/ci.yml wires R81 PR mdbook build (via setup-ci-tools) + R82 offline lychee in hygiene and --document-private-items in check.
+    let ci_wf = read_text(&root, ".github/workflows/ci.yml");
+    for required in [
+        "uses: ./.github/actions/setup-ci-tools",
+        "mdbook",
         "mdbook build",
         "lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0",
         "lycheeVersion: v0.24.2",

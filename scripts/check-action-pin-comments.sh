@@ -2,11 +2,18 @@
 # check-action-pin-comments.sh — enforce R20 part 3.2 version-comment grammar.
 #
 # Every active (non-commented) `uses:` clause carrying a 40-hex commit SHA pin
-# in `.github/workflows/` must end with a release-version comment matching:
+# in `.github/workflows/` (and `.github/actions/` on default invocations) must
+# end with a release-version comment matching:
 #   @[0-9a-f]{40}[[:space:]]+#[[:space:]]v?[0-9]+(\.[0-9]+)*[[:space:]]*$
 set -euo pipefail
 
-dir="${1:-.github/workflows}"
+explicit_dir=0
+if [ "$#" -gt 0 ]; then
+  explicit_dir=1
+  dir="$1"
+else
+  dir=".github/workflows"
+fi
 if [ ! -d "$dir" ]; then
   echo "error: workflows directory not found: $dir" >&2
   exit 2
@@ -19,7 +26,12 @@ status=0
 found_any=0
 
 shopt -s nullglob
-for file in "$dir"/*.yml "$dir"/*.yaml; do
+files=("$dir"/*.yml "$dir"/*.yaml)
+if [ "$explicit_dir" -eq 0 ] && [ -d ".github/actions" ]; then
+  files+=(.github/actions/*/*.yml .github/actions/*/*.yaml)
+fi
+
+for file in "${files[@]}"; do
   [ -f "$file" ] || continue
   found_any=1
   lineno=0

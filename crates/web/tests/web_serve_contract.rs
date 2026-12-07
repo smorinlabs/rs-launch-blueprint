@@ -26,7 +26,7 @@ fn library_and_cli_graphs_contain_no_axum_or_tokio() {
             "rs-launch-blueprint",
             "--no-default-features",
             "--edges",
-            "normal",
+            "normal,build",
             "--prefix",
             "none",
         ][..],
@@ -36,7 +36,7 @@ fn library_and_cli_graphs_contain_no_axum_or_tokio() {
             "rs-launch-blueprint",
             "--all-features",
             "--edges",
-            "normal",
+            "normal,build",
             "--prefix",
             "none",
         ][..],
@@ -45,7 +45,7 @@ fn library_and_cli_graphs_contain_no_axum_or_tokio() {
             "-p",
             "rs-launch-blueprint-cli",
             "--edges",
-            "normal",
+            "normal,build",
             "--prefix",
             "none",
         ][..],
@@ -64,7 +64,7 @@ fn library_and_cli_graphs_contain_no_axum_or_tokio() {
         for forbidden in ["axum ", "tokio ", "tower-http ", "problem_details "] {
             assert!(
                 !tree.contains(forbidden),
-                "non-web normal dependency graph ({args:?}) must not contain `{forbidden}`:\n{tree}"
+                "non-web normal/build dependency graph ({args:?}) must not contain `{forbidden}`:\n{tree}"
             );
         }
     }

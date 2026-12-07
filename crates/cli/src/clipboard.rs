@@ -195,6 +195,11 @@ impl ClipboardPort for ArboardClipboard {
             )
         })?;
 
+        // Linux fd-inheritance caveat: `CommandExt::pre_exec` fd-sweeping is unavailable under
+        // workspace `unsafe_code = "forbid"`. Rust's standard library opens files and sockets with
+        // `O_CLOEXEC` and stdout/stderr are redirected to `/dev/null` here; callers spawning
+        // detached daemons alongside non-`O_CLOEXEC` descriptors should rely on `O_CLOEXEC` or
+        // review `docs/tasks/testing-and-coverage.md`.
         let mut child = Command::new(exe)
             .arg("--clipboard-daemon")
             .stdin(Stdio::piped())

@@ -29,6 +29,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
   # Tier 0 — always runs on `ubuntu-slim`. No toolchain, no cache action, no target/ directory.
   plan:
@@ -92,8 +96,8 @@ jobs:
           base_sha="${BASE_SHA:-}"
 
           # Non-PR events (`push`, `merge_group`) fail closed to ALL surfaces unless we can
-          # affirmatively prove the range touches strictly non-packaging docs (`docs/**` or
-          # non-packaged top-level `*.md`).
+          # affirmatively prove the range touches strictly non-packaging docs (`docs/**`,
+          # `projects/**`, `research/**`, or non-packaged top-level `*.md`).
           if [ "${EVENT_NAME}" != "pull_request" ]; then
             if [ -n "$base_sha" ] \
               && [ "$base_sha" != "0000000000000000000000000000000000000000" ] \
@@ -108,7 +112,7 @@ jobs:
                       strict_docs=false
                       break
                       ;;
-                    docs/*) ;;
+                    docs/*|projects/*|research/*) ;;
                     */*)
                       strict_docs=false
                       break
@@ -213,7 +217,7 @@ jobs:
           while IFS= read -r f; do
             [ -n "$f" ] || continue
             case "$f" in
-              docs/*)
+              docs/*|projects/*|research/*)
                 docs=true
                 ;;
               README.md|CHANGELOG.md)
@@ -327,65 +331,19 @@ jobs:
           persist-credentials: false
       - name: Activate pinned Rust toolchain
         id: toolchain
-        run: rustc --version
+        run: |
+          rustc --version
+          echo "::add-matcher::.github/matchers/gcc.json"
       - name: Install pinned hygiene binaries via install-action
         id: install-action-tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: dprint@0.57.4,typos@1.50.3,zizmor@1.30.1
-      - name: Install checksum-verified hygiene binaries (ast-grep, ryl, editorconfig-checker, actionlint, mdbook, shellcheck)
+      - name: Install cached checksum-verified hygiene binaries
         id: tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          install_dir="${HOME}/.local/bin"
-          mkdir -p "$install_dir"
-          tmpdir=$(mktemp -d)
-          trap 'rm -rf "$tmpdir"' EXIT
-
-          # ast-grep 0.45.3 (R31)
-          curl -fsSL "https://github.com/ast-grep/ast-grep/releases/download/0.45.3/app-x86_64-unknown-linux-gnu.zip" \
-            -o "$tmpdir/ast-grep.zip"
-          printf 'f8ac830881339d1edee6b2652f54798c0f4da5a827f2db38a08ee31117783ce8  %s\n' "$tmpdir/ast-grep.zip" | sha256sum -c -
-          unzip -q "$tmpdir/ast-grep.zip" -d "$tmpdir/ast-grep"
-          install -m 755 "$tmpdir/ast-grep/ast-grep" "$install_dir/ast-grep"
-
-          # ryl 0.22.0 (R40)
-          curl -fsSL "https://github.com/owenlamont/ryl/releases/download/v0.22.0/ryl-x86_64-unknown-linux-gnu.tar.gz" \
-            -o "$tmpdir/ryl.tar.gz"
-          printf 'e51be237168ff44c8e28caca87db35c15ac5c943bba5edba0e72465b51add524  %s\n' "$tmpdir/ryl.tar.gz" | sha256sum -c -
-          mkdir -p "$tmpdir/ryl"
-          tar -xzf "$tmpdir/ryl.tar.gz" -C "$tmpdir/ryl"
-          install -m 755 "$(find "$tmpdir/ryl" -type f -name ryl | head -n 1)" "$install_dir/ryl"
-
-          # editorconfig-checker 4.0.2 (R40)
-          curl -fsSL "https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v4.0.2/editorconfig-checker-linux-amd64.tar.gz" \
-            -o "$tmpdir/ec.tar.gz"
-          printf '44efaef3ed14c6ab52eb87481d78e5e5c204796dccf26e2f4598a61ba17f8003  %s\n' "$tmpdir/ec.tar.gz" | sha256sum -c -
-          mkdir -p "$tmpdir/ec"
-          tar -xzf "$tmpdir/ec.tar.gz" -C "$tmpdir/ec"
-          install -m 755 "$tmpdir/ec/editorconfig-checker" "$install_dir/editorconfig-checker"
-
-          # actionlint 1.7.12 (R09)
-          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" \
-            -o "$tmpdir/actionlint.tar.gz"
-          printf '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  %s\n' "$tmpdir/actionlint.tar.gz" | sha256sum -c -
-          mkdir -p "$tmpdir/actionlint"
-          tar -xzf "$tmpdir/actionlint.tar.gz" -C "$tmpdir/actionlint"
-          install -m 755 "$tmpdir/actionlint/actionlint" "$install_dir/actionlint"
-
-          # mdBook 0.5.4 (R81)
-          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz" \
-            -o "$tmpdir/mdbook.tar.gz"
-          printf '3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  %s\n' "$tmpdir/mdbook.tar.gz" | sha256sum -c -
-          mkdir -p "$tmpdir/mdbook"
-          tar -xzf "$tmpdir/mdbook.tar.gz" -C "$tmpdir/mdbook"
-          install -m 755 "$tmpdir/mdbook/mdbook" "$install_dir/mdbook"
-
-          # ShellCheck 0.11.0 (pinned verifier script)
-          bash scripts/install-shellcheck.sh
-          echo "$install_dir" >> "$GITHUB_PATH"
-          echo "::add-matcher::.github/matchers/gcc.json"
+        uses: ./.github/actions/setup-ci-tools
+        with:
+          tools: ast-grep ryl editorconfig-checker actionlint mdbook shellcheck
       - name: Rust formatting check (R27)
         id: rustfmt
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
@@ -442,7 +400,7 @@ jobs:
             | if ($jobs - $needs) == [] and ($needs - $jobs) == [] then true
               else ("missing from ci-ok needs: \($jobs - $needs); unknown in needs: \($needs - $jobs)\n" | halt_error(1)) end' > /dev/null
           bad=$(grep -rnE '^[[:space:]]*runs-on:' .github/workflows/ \
-            | grep -vE 'runs-on:[[:space:]]*(ubuntu-latest|macos-latest|ubuntu-slim|\$\{\{[[:space:]]*matrix\.os[[:space:]]*\}\})[[:space:]]*(#.*)?$' || true)
+            | grep -vE 'runs-on:[[:space:]]*(ubuntu-latest|ubuntu-24\.04-arm|macos-latest|ubuntu-slim|\$\{\{[[:space:]]*matrix\.os[[:space:]]*\}\})[[:space:]]*(#.*)?$' || true)
           if [ -n "$bad" ]; then
             printf 'FAIL [R09 runner labels]:\n%s\n' "$bad" >&2
             exit 1
@@ -459,6 +417,7 @@ jobs:
             "ryl|just check-hygiene|ryl ." \
             "typos|just check-hygiene|typos --format brief" \
             "shellcheck|bash scripts/check-shell.sh|bash scripts/check-shell.sh && bash scripts/test-check-shell.sh" \
+            "ci-scripts-tests|python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v|python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v" \
             "chain-next-tests|bash scripts/test-chain-next.sh|[ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh" \
             "research-tree|bash scripts/check-research-tree.sh|[ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review" \
             "research-tree-tests|bash scripts/test-check-research-tree.sh|[ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh" \
@@ -565,8 +524,7 @@ jobs:
     # Escape hatch (R09): substitute larger GitHub-hosted SKU literals here if ever funded.
     runs-on: ${{ matrix.os }}
     env:
-      # Preserve file:line panic backtraces while shrinking dev artifacts and rust-cache by ~21%.
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      RUSTFLAGS: ${{ startsWith(matrix.os, 'ubuntu-') && '-C linker=clang -C link-arg=-fuse-ld=mold' || '' }}
     permissions:
       contents: read
     strategy:
@@ -581,36 +539,26 @@ jobs:
         run: |
           rustc --version
           echo "::add-matcher::.github/matchers/rust.json"
+      - name: Install pinned test and dependency tools
+        id: tools
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: ${{ runner.os == 'Linux' && 'cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0,mold@3.0.0' || 'cargo-nextest@0.9.146' }}
       # Rust-aware CI cache for $CARGO_HOME and target/ (R10).
       # env-vars ImageOS keys the cache to the runner image generation (Swatinem/rust-cache#341).
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           env-vars: "ImageOS"
           cache-on-failure: "true"
-          prefix-key: "v1-rslbp"
+          prefix-key: "v2-rslbp"
           shared-key: ${{ matrix.os == 'macos-latest' && 'check-macos-v2' || 'check' }}
           save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
-      - name: Install pinned test and dependency tools
-        id: tools
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: ${{ matrix.os == 'ubuntu-latest' && 'cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0' || 'cargo-nextest@0.9.146' }}
-      - name: Install lefthook 2.1.14 for repo-contract integration test (ubuntu-latest only)
+      - name: Install cached lefthook for repo-contract integration test (ubuntu-latest only)
         id: lefthook
         if: ${{ matrix.os == 'ubuntu-latest' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          asset="lefthook_2.1.14_Linux_x86_64.gz"
-          sha="2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d"
-          tmpdir=$(mktemp -d)
-          trap 'rm -rf "$tmpdir"' EXIT
-          curl -fsSL "https://github.com/evilmartians/lefthook/releases/download/v2.1.14/${asset}" -o "$tmpdir/$asset"
-          printf '%s  %s\n' "$sha" "$tmpdir/$asset" | sha256sum -c -
-          gunzip -c "$tmpdir/$asset" > "$tmpdir/lefthook"
-          mkdir -p "${HOME}/.local/bin"
-          install -m 755 "$tmpdir/lefthook" "${HOME}/.local/bin/lefthook"
-          echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
+        uses: ./.github/actions/setup-ci-tools
+        with:
+          tools: lefthook
       - name: Record runner image generation (R10 criterion A7)
         if: ${{ !cancelled() }}
         run: echo "ImageOS=${ImageOS:-unknown}"
@@ -857,6 +805,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' }}
     runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=mold"
     permissions:
       contents: read
     steps:
@@ -873,10 +823,14 @@ jobs:
           rustup toolchain install "$msrv" --profile minimal --no-self-update
           echo "version=${msrv}" >> "$GITHUB_OUTPUT"
           RUSTUP_TOOLCHAIN="$msrv" rustc --version
+      - name: Install mold fast linker
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: mold@3.0.0
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           env-vars: "ImageOS"
-          prefix-key: "v1-rslbp"
+          prefix-key: "v2-rslbp"
           save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Verify declared MSRV floor across affected targets
         shell: bash
@@ -938,7 +892,7 @@ jobs:
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           env-vars: "ImageOS"
-          prefix-key: "v1-rslbp"
+          prefix-key: "v2-rslbp"
           save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Check rs-launch-blueprint-core public API (default features) (R04)
         if: ${{ steps.semver-baseline.outputs.rev != '' && needs.plan.outputs.core == 'true' }}
@@ -996,6 +950,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=mold"
     permissions:
       contents: read
     steps:
@@ -1004,15 +960,15 @@ jobs:
           persist-credentials: false
       - name: Activate pinned Rust toolchain
         run: rustc --version
+      - name: Install just and mold
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: just@1.58.0,mold@3.0.0
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           env-vars: "ImageOS"
-          prefix-key: "v1-rslbp"
+          prefix-key: "v2-rslbp"
           cache-targets: "false"
-      - name: Install just
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: just@1.58.0
       - name: Library consumer smoke (default and --no-default-features) (OV-18)
         if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
         run: just lib-check
@@ -1054,6 +1010,7 @@ jobs:
     env:
       CARGO_LLVM_COV_SETUP: "no"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      RUSTC_WRAPPER: ""
     steps:
       - uses: actions/checkout@v7
         with:

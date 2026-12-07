@@ -21,3 +21,15 @@ rules:
   dangerous-triggers:
     ignore:
       - audit-triage.yml
+  # actionlint 1.7.12 rejects zizmor's `$/...` local-action shorthand with exit 1;
+  # ignore self-repository only on workflows invoking ./.github/actions/setup-ci-tools.
+  self-repository:
+    ignore:
+      - bootstrap-acceptance.yml
+      - canary.yml
+      - ci.yml
+  # .github/actions/setup-ci-tools/action.yml:307 appends static ${HOME}/.local/bin to
+  # $GITHUB_PATH after unconditional SHA-256 verification; zizmor 1.30.1 matches basename only.
+  github-env:
+    ignore:
+      - action.yml:307

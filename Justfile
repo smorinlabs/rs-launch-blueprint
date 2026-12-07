@@ -163,6 +163,196 @@ hook-check:
         done
     fi
 
+# Advisory toolchain & CI-pin version-drift doctor (RP-15)
+[group('setup'), group('debug')]
+doctor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    python3 - "{{cargo_tools}}" "{{ubi_tools}}" "{{openapi_to_rust_version}}" <<'PY'
+    import pathlib, re, shutil, subprocess, sys
+
+    cargo_tools_spec, ubi_tools_spec, openapi_to_rust_pin = sys.argv[1:4]
+    semver_re = re.compile(r"(?<![0-9.])v?(\d+\.\d+\.\d+)\b")
+
+    def read_if_exists(rel: str) -> str:
+        p = pathlib.Path(rel)
+        return p.read_text(encoding="utf-8") if p.is_file() else ""
+
+    ci_text = "\n".join(
+        text
+        for text in (
+            read_if_exists(".github/workflows/ci.yml"),
+            read_if_exists(".github/actions/setup-ci-tools/action.yml"),
+            read_if_exists("scripts/install-shellcheck.sh"),
+        )
+        if text
+    )
+
+    fallback_pins: dict[str, str] = {"openapi-to-rust": openapi_to_rust_pin}
+    for entry in f"{cargo_tools_spec} {ubi_tools_spec}".split():
+        if ":" not in entry:
+            continue
+        tool, spec = entry.split(":", 1)
+        m = semver_re.search(spec.rsplit("@", 1)[-1])
+        if m:
+            fallback_pins[tool] = m.group(1)
+
+    ci_patterns: dict[str, list[str]] = {
+        "actionlint": [
+            r"actionlint/releases/download/v?(\d+\.\d+\.\d+)",
+            r"ACTIONLINT_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"actionlint[@_=:\s]+v?(\d+\.\d+\.\d+)",
+        ],
+        "ast-grep": [
+            r"ast-grep/releases/download/v?(\d+\.\d+\.\d+)",
+            r"AST_GREP_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"ast-grep[@_=:\s]+v?(\d+\.\d+\.\d+)",
+        ],
+        "ryl": [
+            r"ryl/releases/download/v?(\d+\.\d+\.\d+)",
+            r"RYL_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"\bryl[@_=:\s]+v?(\d+\.\d+\.\d+)",
+        ],
+        "editorconfig-checker": [
+            r"editorconfig-checker/releases/download/v?(\d+\.\d+\.\d+)",
+            r"EDITORCONFIG_CHECKER_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"editorconfig-checker[@_=:\s]+v?(\d+\.\d+\.\d+)",
+        ],
+        "lefthook": [
+            r"lefthook/releases/download/v?(\d+\.\d+\.\d+)",
+            r"LEFTHOOK_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"lefthook[@_=:\s]+v?(\d+\.\d+\.\d+)",
+        ],
+        "zizmor": [
+            r"zizmor@v?(\d+\.\d+\.\d+)",
+            r"zizmor/releases/download/v?(\d+\.\d+\.\d+)",
+        ],
+        "dprint": [
+            r"dprint@v?(\d+\.\d+\.\d+)",
+        ],
+        "typos": [
+            r"typos(?:-cli)?@v?(\d+\.\d+\.\d+)",
+        ],
+        "lychee": [
+            r"lycheeVersion:\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"lychee/releases/download/(?:lychee-)?v?(\d+\.\d+\.\d+)",
+            r"lychee@v?(\d+\.\d+\.\d+)",
+        ],
+        "cargo-nextest": [
+            r"cargo-nextest@v?(\d+\.\d+\.\d+)",
+        ],
+        "cargo-deny": [
+            r"cargo-deny@v?(\d+\.\d+\.\d+)",
+        ],
+        "mdbook": [
+            r"mdBook/releases/download/v?(\d+\.\d+\.\d+)",
+            r"MDBOOK_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"mdbook[@_=:\s]+v?(\d+\.\d+\.\d+)",
+        ],
+        "committed": [
+            r"crate-ci/committed@[0-9a-f]+\s*#\s*v?(\d+\.\d+\.\d+)",
+            r"committed@v?(\d+\.\d+\.\d+)",
+        ],
+        "shellcheck": [
+            r"shellcheck/releases/download/v?(\d+\.\d+\.\d+)",
+            r"SHELLCHECK_VERSION\s*=\s*['\"]?v?(\d+\.\d+\.\d+)",
+            r"^version=(\d+\.\d+\.\d+)$",
+        ],
+        "gitleaks": [
+            r"gitleaks/releases/download/v?(\d+\.\d+\.\d+)",
+            r"gitleaks@v?(\d+\.\d+\.\d+)",
+        ],
+    }
+
+    def resolve_pin(tool: str) -> tuple[str | None, str]:
+        for pat in ci_patterns.get(tool, []):
+            m = re.search(pat, ci_text, flags=re.MULTILINE)
+            if m:
+                return m.group(1), "CI"
+        if tool in fallback_pins:
+            return fallback_pins[tool], "Justfile"
+        return None, ""
+
+    def probe_version(tool: str) -> tuple[bool, str | None]:
+        if shutil.which(tool) is None:
+            return False, None
+        if tool == "lefthook":
+            cmd = ["lefthook", "version"]
+        elif tool == "cargo-nextest":
+            cmd = ["cargo", "nextest", "--version"]
+        elif tool == "cargo-deny":
+            cmd = ["cargo", "deny", "--version"]
+        else:
+            cmd = [tool, "--version"]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        except OSError:
+            return True, None
+        combined = f"{proc.stdout}\n{proc.stderr}"
+        m = semver_re.search(combined)
+        return True, m.group(1) if m else None
+
+    print("=== Base Toolchain ===")
+    for base in ("rustup", "cargo", "just"):
+        present, ver = probe_version(base)
+        if present:
+            print(f"[ok]      {base:<22} {ver or 'present'}")
+        else:
+            print(f"[missing] {base:<22} (run `make bootstrap`)")
+
+    print("")
+    print("=== Pinned CI & Dev Tools ===")
+    tools = [
+        ("actionlint", False),
+        ("ast-grep", False),
+        ("ryl", False),
+        ("editorconfig-checker", False),
+        ("lefthook", False),
+        ("zizmor", False),
+        ("dprint", False),
+        ("typos", False),
+        ("lychee", False),
+        ("cargo-nextest", False),
+        ("cargo-deny", False),
+        ("mdbook", False),
+        ("committed", False),
+        ("gitleaks", False),
+        ("shellcheck", False),
+        ("openapi-to-rust", True),
+    ]
+    ok_count = 0
+    drift_count = 0
+    missing_count = 0
+    for tool, optional in tools:
+        pin, source = resolve_pin(tool)
+        present, installed = probe_version(tool)
+        if not present:
+            opt_tag = "optional; " if optional else ""
+            pin_desc = f"{opt_tag}{source} pin {pin}" if pin else opt_tag.rstrip("; ")
+            suffix = f" ({pin_desc})" if pin_desc else ""
+            print(f"[missing] {tool:<22}{suffix}")
+            if not optional:
+                missing_count += 1
+            continue
+        if pin is None:
+            print(f"[ok]      {tool:<22} {installed or 'present'}")
+            ok_count += 1
+        elif installed == pin:
+            print(f"[ok]      {tool:<22} {installed} (matches {source} pin {pin})")
+            ok_count += 1
+        else:
+            got = installed or "unknown"
+            print(f"[warn]    {tool:<22} {got} != {source} pin {pin} (version drift)")
+            drift_count += 1
+
+    print("")
+    print(
+        f"Doctor summary: {ok_count} ok, {drift_count} version drift warning(s), "
+        f"{missing_count} missing required tool(s) (advisory)."
+    )
+    PY
+
 # Level 2 project setup — verify base toolchain, install pinned dev tools, and wire git hooks
 [group('setup'), group('quick start')]
 setup:
@@ -324,6 +514,28 @@ alias tc := typecheck
 check-features:
     cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
 
+# Verify standalone library normal/build dependency isolation and minimal doctests (OV-18, RP-10)
+[group('check')]
+check-boundaries:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    forbidden='^(rs-launch-blueprint-web|rs-launch-blueprint-cli|tokio|axum|clap|anyhow|tracing-subscriber|opentelemetry) '
+    root_tree=$(cargo tree -p rs-launch-blueprint --no-default-features -e normal,build --prefix none)
+    if grep -Eq "$forbidden" <<<"$root_tree"; then
+        echo "check-boundaries: rs-launch-blueprint (--no-default-features) leaked forbidden normal/build dependency:" >&2
+        grep -E "$forbidden" <<<"$root_tree" >&2
+        exit 1
+    fi
+    core_tree=$(cargo tree -p rs-launch-blueprint-core -e normal,build --prefix none)
+    if grep -Eq "$forbidden" <<<"$core_tree"; then
+        echo "check-boundaries: rs-launch-blueprint-core leaked forbidden normal/build dependency:" >&2
+        grep -E "$forbidden" <<<"$core_tree" >&2
+        exit 1
+    fi
+    cargo check -p rs-launch-blueprint --no-default-features
+    cargo test -p rs-launch-blueprint --no-default-features --doc
+    echo "check-boundaries passed: root (--no-default-features) and core have zero CLI/web/OTel normal or build deps"
+
 # Scan workspace manifests for unused direct dependencies with cargo-machete
 [group('dev')]
 check-unused-deps:
@@ -381,6 +593,11 @@ test-live:
 test-all:
     cargo nextest run --locked --workspace --all-features --run-ignored all
     cargo test --doc --locked --workspace --all-features
+
+# Run workspace tests under repeated cargo-nextest stress iterations to catch flakes (RP-13)
+[group('test')]
+test-stress count="3":
+    cargo nextest run --locked --workspace --all-features --stress-count {{count}}
 
 # One instrumented run, three reports, gate last so the reports exist when it fails (R35).
 # Every report line carries --workspace: without it, report measures the root package only.
@@ -496,7 +713,7 @@ lib-check:
     }
     EOF
     cargo run --manifest-path "${scratch}/consumer-minimal/Cargo.toml" --target-dir "${target_dir}/lib-check"
-    tree=$(cargo tree --manifest-path "${scratch}/consumer-minimal/Cargo.toml" --edges normal --prefix none)
+    tree=$(cargo tree --manifest-path "${scratch}/consumer-minimal/Cargo.toml" --edges normal,build --prefix none)
     for forbidden in "ureq " "toml " "toml_edit " "etcetera " "serde " "serde_core " "serde_derive " "clap " "axum " "tokio " "arboard "; do
         if grep -q "$forbidden" <<<"$tree"; then
             echo "lib-check: minimal consumer pulled forbidden crate '${forbidden}'" >&2
@@ -721,16 +938,11 @@ api-breaking base="origin/main":
         --severity-levels openapi/oasdiff-levels.txt \
         --err-ignore openapi/breaking-accepted.txt
 
-# Generate a standalone typed async Rust client from openapi/openapi.json using pinned openapi-to-rust (R84, OV-11)
+# Internal: invoke openapi-to-rust and write standalone clients/rust/Cargo.toml
 [group('web'), group('build')]
-generate-client:
+_generate-client-raw:
     #!/usr/bin/env bash
     set -euo pipefail
-    if ! command -v openapi-to-rust >/dev/null 2>&1; then
-        echo "openapi-to-rust {{openapi_to_rust_version}} not found on PATH — install with: just install-tool openapi-to-rust@{{openapi_to_rust_version}}" >&2
-        exit 1
-    fi
-    rm -rf clients/rust
     openapi-to-rust generate --config openapi-to-rust.toml --quiet
     printf '%s\n' \
         '[package]' \
@@ -748,6 +960,42 @@ generate-client:
         '' > clients/rust/Cargo.toml
     sed -n '/^\[dependencies\]/,$p' clients/rust/src/REQUIRED_DEPS.toml >> clients/rust/Cargo.toml
     echo "client written to clients/rust"
+
+# Generate a standalone typed async Rust client from openapi/openapi.json via idempotent sync (R84, OV-11, RP-09)
+[group('web'), group('build')]
+[positional-arguments]
+generate-client *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "${RSLBP_CLIENT_SYNCED:-}" != "1" ] && ! command -v openapi-to-rust >/dev/null 2>&1; then
+        echo "openapi-to-rust {{openapi_to_rust_version}} not found on PATH — install with: just install-tool openapi-to-rust@{{openapi_to_rust_version}}" >&2
+        exit 1
+    fi
+    cmd=(
+        python3 scripts/sync_generated.py
+        --inputs openapi/openapi.json
+        --inputs openapi-to-rust.toml
+        --inputs Justfile
+        --output-dir clients/rust
+        --stamp target/.openapi-client.sha256
+        --version-cmd "openapi-to-rust --version"
+        --required-file Cargo.toml
+        --exclude target
+        --exclude Cargo.lock
+        --sync-env-var RSLBP_CLIENT_SYNCED
+        --gen-cmd "just _generate-client-raw"
+    )
+    for arg in "$@"; do
+        case "$arg" in
+            --force|force) cmd+=(--force) ;;
+            --check|check) cmd+=(--check) ;;
+            *)
+                echo "usage: just generate-client [--force|--check]" >&2
+                exit 2
+                ;;
+        esac
+    done
+    "${cmd[@]}"
 
 alias client-rust := generate-client
 

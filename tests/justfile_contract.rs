@@ -92,6 +92,7 @@ fn justfile_lists_required_p04_recipes() {
         "hooks-install",
         "hooks-run",
         "hook-check",
+        "doctor",
         "check",
         "format",
         "format-files",
@@ -103,6 +104,7 @@ fn justfile_lists_required_p04_recipes() {
         "check-large-files",
         "check-lockfile",
         "check-features",
+        "check-boundaries",
         "check-unused-deps",
         "semver-check",
         "lint",
@@ -112,6 +114,7 @@ fn justfile_lists_required_p04_recipes() {
         "test-slow",
         "test-live",
         "test-all",
+        "test-stress",
         "coverage",
         "lib-check",
         "install-check",
@@ -358,5 +361,164 @@ fn blaze_recipes_use_blaze_when_present_and_fallback_when_absent() {
             .contains("not installed")
             && status_absent_out.contains("just install-blaze"),
         "just blaze-status (absent) must report blaze is not installed and mention install-blaze:\n{status_absent_out}"
+    );
+}
+
+#[test]
+fn justfile_boundary_stress_sync_and_doctor_contracts_hold() {
+    let root = repo_root();
+    let justfile = fs::read_to_string(root.join("Justfile")).expect("read Justfile");
+
+    // RP-10: standalone `check-boundaries` and normal,build edges everywhere.
+    for required in [
+        "check-boundaries:",
+        "cargo tree -p rs-launch-blueprint --no-default-features -e normal,build",
+        "cargo tree -p rs-launch-blueprint-core -e normal,build",
+        "cargo check -p rs-launch-blueprint --no-default-features",
+        "cargo test -p rs-launch-blueprint --no-default-features --doc",
+        "--edges normal,build",
+    ] {
+        assert!(
+            justfile.contains(required),
+            "Justfile missing RP-10 boundary clause `{required}`"
+        );
+    }
+    assert!(
+        !justfile.contains("--edges normal "),
+        "Justfile must not use `--edges normal` without `,build`"
+    );
+
+    // RP-13: `test-stress` recipe runs nextest stress count across workspace + all features.
+    assert!(
+        justfile.contains("test-stress ")
+            && justfile
+                .contains("cargo nextest run --locked --workspace --all-features --stress-count"),
+        "Justfile must define `test-stress` using cargo-nextest `--stress-count`"
+    );
+
+    // RP-09: `generate-client` delegates to idempotent `scripts/sync_generated.py`.
+    for required in [
+        "python3 scripts/sync_generated.py",
+        "--inputs openapi/openapi.json",
+        "--inputs openapi-to-rust.toml",
+        "--inputs Justfile",
+        "--output-dir clients/rust",
+        "--stamp target/.openapi-client.sha256",
+        "--version-cmd \"openapi-to-rust --version\"",
+        "--required-file Cargo.toml",
+        "--exclude target",
+        "--exclude Cargo.lock",
+        "--sync-env-var RSLBP_CLIENT_SYNCED",
+        "--gen-cmd",
+    ] {
+        assert!(
+            justfile.contains(required),
+            "Justfile `generate-client` missing RP-09 sync clause `{required}`"
+        );
+    }
+
+    // RP-15: `doctor` compares local tool versions against CI workflow / composite action pins.
+    for required in [
+        "doctor:",
+        ".github/workflows/ci.yml",
+        ".github/actions/setup-ci-tools/action.yml",
+        "actionlint",
+        "ast-grep",
+        "editorconfig-checker",
+        "lefthook",
+        "zizmor",
+        "dprint",
+        "typos",
+        "lychee",
+        "cargo-nextest",
+        "cargo-deny",
+    ] {
+        assert!(
+            justfile.contains(required),
+            "Justfile `doctor` missing RP-15 pin-aware check `{required}`"
+        );
+    }
+
+    // Behavioral check: `just doctor` is advisory (exit 0), reports `[ok]` on pin match,
+    // `[warn]` on local-vs-CI version drift (including newer local lefthook), and `[missing]`.
+    let just_bin = find_executable_on_path("just").expect("just must be installed");
+    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    let tmp = TempDir::new("rslbp-doctor-contract").expect("create temp dir");
+    let bin_dir = tmp.path().join("bin");
+    let fake_home = tmp.path().join("home");
+    let fake_cargo_home = tmp.path().join("cargo");
+    fs::create_dir_all(&bin_dir).expect("create bin dir");
+    fs::create_dir_all(&fake_home).expect("create fake home");
+    fs::create_dir_all(&fake_cargo_home).expect("create fake cargo home");
+
+    std::os::unix::fs::symlink(&just_bin, bin_dir.join("just")).expect("symlink just");
+    std::os::unix::fs::symlink(&python_bin, bin_dir.join("python3")).expect("symlink python3");
+    write_executable(&bin_dir.join("actionlint"), "#!/bin/sh\necho '1.7.12'\n")
+        .expect("write stub actionlint");
+    write_executable(&bin_dir.join("dprint"), "#!/bin/sh\necho 'dprint 0.1.0'\n")
+        .expect("write stub dprint");
+    write_executable(&bin_dir.join("lefthook"), "#!/bin/sh\necho '2.2.2'\n")
+        .expect("write stub lefthook");
+
+    let isolated_path = format!("{}:/usr/bin:/bin", bin_dir.display());
+    let output = Command::new(&just_bin)
+        .arg("doctor")
+        .current_dir(&root)
+        .env("PATH", &isolated_path)
+        .env("HOME", &fake_home)
+        .env("CARGO_HOME", &fake_cargo_home)
+        .output()
+        .expect("run just doctor");
+    assert!(
+        output.status.success(),
+        "`just doctor` must exit 0 (advisory) even on version drift or missing tools: stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout
+            .lines()
+            .any(|l| l.contains("[ok]") && l.contains("actionlint") && l.contains("1.7.12")),
+        "just doctor must report `[ok]` for matching actionlint pin:\n{stdout}"
+    );
+    assert!(
+        stdout.lines().any(|l| {
+            l.contains("[warn]")
+                && l.contains("dprint")
+                && l.contains("0.1.0")
+                && l.contains("version drift")
+        }),
+        "just doctor must report `[warn]` version drift for mismatched dprint:\n{stdout}"
+    );
+    assert!(
+        stdout.lines().any(|l| {
+            l.contains("[warn]")
+                && l.contains("lefthook")
+                && l.contains("2.2.2")
+                && l.contains("version drift")
+        }),
+        "just doctor must warn without failing on newer local lefthook 2.2.2:\n{stdout}"
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|l| l.contains("[missing]") && l.contains("cargo-nextest")),
+        "just doctor must report `[missing]` for absent cargo-nextest:\n{stdout}"
+    );
+
+    // Behavioral check: `RSLBP_CLIENT_SYNCED=1 just generate-client` delegates to
+    // `scripts/sync_generated.py` and short-circuits cleanly without needing `openapi-to-rust`.
+    let sync_skip = Command::new(&just_bin)
+        .arg("generate-client")
+        .current_dir(&root)
+        .env("PATH", &isolated_path)
+        .env("RSLBP_CLIENT_SYNCED", "1")
+        .output()
+        .expect("run just generate-client with RSLBP_CLIENT_SYNCED=1");
+    assert!(
+        sync_skip.status.success(),
+        "`RSLBP_CLIENT_SYNCED=1 just generate-client` failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&sync_skip.stdout),
+        String::from_utf8_lossy(&sync_skip.stderr)
     );
 }

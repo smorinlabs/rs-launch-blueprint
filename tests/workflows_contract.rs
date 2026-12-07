@@ -3,7 +3,7 @@
 //! Validates:
 //! - R08: uniform top-level `permissions: {}`, `persist-credentials: false` / commented exception,
 //!   and `difftree-pr-comment.yml` exact-name exemption (`scripts/check-workflow-permissions.sh`)
-//! - R09: literal GitHub-hosted runner labels (`ubuntu-latest`, `macos-latest`, `ubuntu-slim`, `${{ matrix.os }}`)
+//! - R09: literal GitHub-hosted runner labels (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest`, `ubuntu-slim`, `${{ matrix.os }}`)
 //! - R11: fail-closed `plan` surface detector (including renames, packaging inputs, nested
 //!   Markdown, pipe-buffer stress, py P12 release-please fast-path, docs-only push/merge_group
 //!   fast-path, crate/surface scoping, and `ci:full`/`CI_PR_MODE`/`CI_PR_OS_MATRIX`) and no trigger `paths:`
@@ -593,9 +593,28 @@ fn third_party_action_pinning_r20_and_comment_script_controls() {
         String::from_utf8_lossy(&live.stderr)
     );
 
-    // 3. Every active non-actions/non-github `uses:` across all workflows is full-SHA pinned
-    //    with a `# v?[0-9]+(\.[0-9]+)*` release comment (except exempt difftree-pr-comment.yml).
-    for path in workflow_files(&root) {
+    // 3. Every active non-actions/non-github `uses:` across all workflows and local composite actions
+    //    is full-SHA pinned with a `# v?[0-9]+(\.[0-9]+)*` release comment (except exempt difftree-pr-comment.yml).
+    let mut action_and_workflow_files = workflow_files(&root);
+    let actions_dir = root.join(".github/actions");
+    if actions_dir.is_dir() {
+        for entry in fs::read_dir(&actions_dir)
+            .expect("read .github/actions")
+            .filter_map(Result::ok)
+        {
+            let dir = entry.path();
+            if dir.is_dir() {
+                for candidate in ["action.yml", "action.yaml"] {
+                    let p = dir.join(candidate);
+                    if p.is_file() {
+                        action_and_workflow_files.push(p);
+                    }
+                }
+            }
+        }
+        action_and_workflow_files.sort();
+    }
+    for path in action_and_workflow_files {
         let name = path.file_name().unwrap().to_string_lossy();
         let text = fs::read_to_string(&path).expect("read workflow");
         for (idx, line) in text.lines().enumerate() {
@@ -741,9 +760,13 @@ fn runner_labels_follow_r09_hosted_literals() {
                 assert!(
                     matches!(
                         value,
-                        "ubuntu-latest" | "macos-latest" | "ubuntu-slim" | "${{ matrix.os }}"
+                        "ubuntu-latest"
+                            | "ubuntu-24.04-arm"
+                            | "macos-latest"
+                            | "ubuntu-slim"
+                            | "${{ matrix.os }}"
                     ),
-                    "{name}:{} disallowed runs-on label `{value}` (R09 allows only ubuntu-latest, macos-latest, ubuntu-slim, or `${{{{ matrix.os }}}}`)",
+                    "{name}:{} disallowed runs-on label `{value}` (R09 allows only ubuntu-latest, ubuntu-24.04-arm, macos-latest, ubuntu-slim, or `${{{{ matrix.os }}}}`)",
                     idx + 1
                 );
             }
@@ -1192,6 +1215,67 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     assert_eq!(docker_only["docker"], "true");
     assert_eq!(docker_only["contracts"], "true");
     assert_eq!(docker_only["check_matrix"], r#"{"os":["ubuntu-latest"]}"#);
+
+    // Case 14 (RP-12): `projects/*` and `research/*` take the docs-only fast path on PR,
+    // `push`, and `merge_group`, while mixing them with `Cargo.toml`, `README.md`, or
+    // `CHANGELOG.md` fails closed to full code CI.
+    let projects_and_research = test_pr_change(
+        "docs/projects-research",
+        "smorinlabs/rs-launch-blueprint",
+        &|r| {
+            fs::create_dir_all(r.join("projects")).unwrap();
+            fs::create_dir_all(r.join("research")).unwrap();
+            fs::write(r.join("projects/P99-demo.md"), "# demo project\n").unwrap();
+            fs::write(r.join("research/notes.md"), "# research notes\n").unwrap();
+        },
+    );
+    assert_eq!(projects_and_research["code"], "false");
+    assert_eq!(projects_and_research["contracts"], "false");
+    assert_eq!(projects_and_research["web"], "false");
+    assert_eq!(projects_and_research["docs"], "true");
+    assert_eq!(projects_and_research["release"], "false");
+
+    for ev in ["push", "merge_group"] {
+        let out = run_plan_detector(
+            &detector,
+            repo,
+            ev,
+            &base_sha,
+            "",
+            "smorinlabs/rs-launch-blueprint",
+            "smorinlabs/rs-launch-blueprint",
+        );
+        assert_eq!(
+            out["code"], "false",
+            "projects/ + research/ only {ev} should skip compile"
+        );
+        assert_eq!(
+            out["docs"], "true",
+            "projects/ + research/ only {ev} should mark docs=true"
+        );
+    }
+
+    for code_trigger in ["Cargo.toml", "README.md", "CHANGELOG.md"] {
+        let mixed = test_pr_change(
+            "feat/mixed-docs-code",
+            "smorinlabs/rs-launch-blueprint",
+            &|r| {
+                fs::create_dir_all(r.join("projects")).unwrap();
+                fs::create_dir_all(r.join("research")).unwrap();
+                fs::write(r.join("projects/P99-demo.md"), "# demo\n").unwrap();
+                fs::write(r.join("research/notes.md"), "# notes\n").unwrap();
+                fs::write(r.join(code_trigger), "# changed\n").unwrap();
+            },
+        );
+        assert_eq!(
+            mixed["code"], "true",
+            "mixing projects/research with `{code_trigger}` must fail closed to code=true"
+        );
+        assert_eq!(
+            mixed["web"], "true",
+            "mixing projects/research with `{code_trigger}` must fail closed to web=true"
+        );
+    }
 }
 
 #[test]
@@ -1694,4 +1778,245 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         !dependabot.contains("labels:") && !dependabot.contains("update-types:"),
         ".github/dependabot.yml must omit `labels` and `update-types` (R19)"
     );
+}
+
+#[test]
+fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07() {
+    let root = repo_root();
+
+    // RP-01: workflow-level CARGO_INCREMENTAL="0" and CARGO_PROFILE_DEV_DEBUG="0"
+    // on ci.yml, canary.yml, and (in template repos) bootstrap-acceptance.yml.
+    let mut rp01_workflows = vec!["ci.yml", "canary.yml"];
+    if root
+        .join(".github/workflows/bootstrap-acceptance.yml")
+        .is_file()
+    {
+        rp01_workflows.push("bootstrap-acceptance.yml");
+    }
+    for wf in rp01_workflows {
+        let text = read_workflow(&root, wf);
+        let top = text
+            .split("\njobs:")
+            .next()
+            .unwrap_or_else(|| panic!("{wf} must declare jobs:"));
+        assert!(
+            top.contains("CARGO_INCREMENTAL: \"0\""),
+            "{wf} must set workflow-level CARGO_INCREMENTAL: \"0\" (RP-01)"
+        );
+        assert!(
+            top.contains("CARGO_PROFILE_DEV_DEBUG: \"0\""),
+            "{wf} must set workflow-level CARGO_PROFILE_DEV_DEBUG: \"0\" (RP-01)"
+        );
+    }
+
+    let ci_yml = read_workflow(&root, "ci.yml");
+
+    // `check` drops line-tables-only and enables Linux-only mold (RP-01, RP-02).
+    // Note: sccache GHA backend is intentionally reserved for the 10-30 crate scaling tier
+    // (empirically slower than local rustc on 4-crate cargo-hack powersets).
+    let check_section = ci_yml
+        .split("\n  check:")
+        .nth(1)
+        .and_then(|s| s.split("\n  msrv-floor:").next())
+        .expect("check job section in ci.yml");
+    assert!(
+        !check_section.contains("CARGO_PROFILE_DEV_DEBUG: line-tables-only"),
+        "ci.yml check job must inherit workflow-level CARGO_PROFILE_DEV_DEBUG=0 (RP-01)"
+    );
+    for required in [
+        "startsWith(matrix.os, 'ubuntu-')",
+        "-C linker=clang -C link-arg=-fuse-ld=mold",
+        "mold@3.0.0",
+        "uses: ./.github/actions/setup-ci-tools",
+    ] {
+        assert!(
+            check_section.contains(required),
+            "ci.yml check job missing RP-02/RP-03 clause `{required}`"
+        );
+    }
+    assert!(
+        !check_section.contains("sccache-action"),
+        "ci.yml check job must not enable GHA sccache over small cargo-hack powersets"
+    );
+
+    // `msrv-floor` enables mold fast linker on Linux (RP-02).
+    let msrv_section = ci_yml
+        .split("\n  msrv-floor:")
+        .nth(1)
+        .and_then(|s| s.split("\n  semver-checks:").next())
+        .expect("msrv-floor job section in ci.yml");
+    assert!(
+        msrv_section.contains("mold@3.0.0")
+            && msrv_section.contains("-C linker=clang -C link-arg=-fuse-ld=mold"),
+        "ci.yml msrv-floor job must configure mold@3.0.0 fast linker (RP-02)"
+    );
+
+    // `install-smoke` enables mold fast linker (RP-02).
+    let install_smoke_section = ci_yml
+        .split("\n  install-smoke:")
+        .nth(1)
+        .and_then(|s| s.split("\n  coverage:").next())
+        .expect("install-smoke job section in ci.yml");
+    for required in ["mold@3.0.0", "-C linker=clang -C link-arg=-fuse-ld=mold"] {
+        assert!(
+            install_smoke_section.contains(required),
+            "ci.yml install-smoke job missing RP-02 clause `{required}`"
+        );
+    }
+    assert!(
+        !install_smoke_section.contains("sccache-action"),
+        "ci.yml install-smoke job must not enable GHA sccache over sub-second builds"
+    );
+
+    // `coverage` explicitly retains line-tables-only and disables RUSTC_WRAPPER (RP-01, RP-02).
+    let coverage_section = ci_yml
+        .split("\n  coverage:")
+        .nth(1)
+        .and_then(|s| s.split("\n  docker-web:").next())
+        .expect("coverage job section in ci.yml");
+    assert!(
+        coverage_section.contains("CARGO_PROFILE_DEV_DEBUG: line-tables-only"),
+        "ci.yml coverage job must explicitly set CARGO_PROFILE_DEV_DEBUG: line-tables-only for cargo-llvm-cov (RP-01)"
+    );
+    assert!(
+        coverage_section.contains("RUSTC_WRAPPER: \"\""),
+        "ci.yml coverage job must set RUSTC_WRAPPER: \"\" so sccache never interferes with cargo-llvm-cov (RP-01/RP-02)"
+    );
+    assert!(
+        !coverage_section.contains("sccache-action"),
+        "ci.yml coverage job must not enable sccache-action (RP-02)"
+    );
+
+    // `hygiene` wires setup-ci-tools (RP-03), test_ci_scripts.py (RP-05), and R09 ubuntu-24.04-arm (RP-07).
+    let hygiene_section = ci_yml
+        .split("\n  hygiene:")
+        .nth(1)
+        .and_then(|s| s.split("\n  check:").next())
+        .expect("hygiene job section in ci.yml");
+    for required in [
+        "uses: ./.github/actions/setup-ci-tools",
+        "python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v",
+        "ubuntu-24\\.04-arm",
+    ] {
+        assert!(
+            hygiene_section.contains(required),
+            "ci.yml hygiene job missing RP-03/RP-05/RP-07 clause `{required}`"
+        );
+    }
+
+    // `canary.yml` delegates lefthook installation to setup-ci-tools (RP-03).
+    let canary = read_workflow(&root, "canary.yml");
+    assert!(
+        canary.contains("uses: ./.github/actions/setup-ci-tools"),
+        "canary.yml must delegate lefthook installation to ./.github/actions/setup-ci-tools (RP-03)"
+    );
+
+    // `bootstrap-acceptance.yml` (template-only) enables mold and uses setup-ci-tools.
+    if root
+        .join(".github/workflows/bootstrap-acceptance.yml")
+        .is_file()
+    {
+        let boot = read_workflow(&root, "bootstrap-acceptance.yml");
+        assert!(
+            !boot.contains("CARGO_PROFILE_DEV_DEBUG: line-tables-only"),
+            "bootstrap-acceptance.yml must inherit workflow-level CARGO_PROFILE_DEV_DEBUG=0 (RP-01)"
+        );
+        for required in [
+            "mold@3.0.0",
+            "-C linker=clang -C link-arg=-fuse-ld=mold",
+            "uses: ./.github/actions/setup-ci-tools",
+        ] {
+            assert!(
+                boot.contains(required),
+                "bootstrap-acceptance.yml missing RP-02/RP-03 clause `{required}`"
+            );
+        }
+        assert!(
+            !boot.contains("sccache-action"),
+            "bootstrap-acceptance.yml must not enable GHA sccache over stamped-child builds"
+        );
+    }
+
+    // RP-03 & RP-07: `.github/actions/setup-ci-tools/action.yml` contract.
+    let action_path = root.join(".github/actions/setup-ci-tools/action.yml");
+    assert!(
+        action_path.is_file(),
+        "missing composite action `.github/actions/setup-ci-tools/action.yml` (RP-03)"
+    );
+    let action_yml = fs::read_to_string(&action_path).expect("read setup-ci-tools/action.yml");
+    assert_eq!(
+        action_yml.matches("uses: actions/cache@v6").count(),
+        1,
+        "setup-ci-tools/action.yml must use exactly one actions/cache@v6 call (RP-03)"
+    );
+    for required in [
+        "using: composite",
+        "~/.cache/ci-tools/",
+        "curl -fsSL --retry 3 --retry-delay 2",
+        "sha256sum -c -",
+        "Linux:X64",
+        "Linux:ARM64",
+        "actionlint:Linux:ARM64",
+        "ast-grep:Linux:ARM64",
+        "editorconfig-checker:Linux:ARM64",
+        "lefthook:Linux:ARM64",
+        "lychee:Linux:ARM64",
+        "mdbook:Linux:ARM64",
+        "ryl:Linux:ARM64",
+        "shellcheck:Linux:ARM64",
+    ] {
+        assert!(
+            action_yml.contains(required),
+            "setup-ci-tools/action.yml missing RP-03/RP-07 clause `{required}`"
+        );
+    }
+    // Verify the final install step runs unconditionally (no cache-hit guard) and verifies SHA-256.
+    let verify_step = action_yml
+        .split("- name: Verify SHA-256 and install CI tools")
+        .nth(1)
+        .expect("setup-ci-tools/action.yml must have `Verify SHA-256 and install CI tools` step");
+    assert!(
+        !verify_step.contains("cache-hit"),
+        "setup-ci-tools verify/install step must run unconditionally on cache hit AND miss (RP-03)"
+    );
+    assert!(
+        verify_step.contains("sha256sum -c -"),
+        "setup-ci-tools verify/install step must verify SHA-256 before extraction (RP-03)"
+    );
+
+    // Template Press neutrality: setup-ci-tools carries zero identity literals from press-source.toml.
+    let source_raw =
+        fs::read_to_string(root.join("press/press-source.toml")).expect("read press-source.toml");
+    let source_doc: toml::Value = toml::from_str(&source_raw).expect("parse press-source.toml");
+    let identity = source_doc["identity"].as_table().expect("[identity]");
+    for field in [
+        "package_name",
+        "repo_name",
+        "app_name",
+        "owner",
+        "email",
+        "author",
+        "display_name",
+    ] {
+        let val = identity[field].as_str().expect("identity string");
+        assert!(
+            !action_yml.contains(val),
+            "setup-ci-tools/action.yml must stay Template Press-neutral (found `{field}` = `{val}`)"
+        );
+    }
+
+    // zizmor.yml scopes self-repository and github-env ignores for setup-ci-tools.
+    let zizmor_cfg = fs::read_to_string(root.join("zizmor.yml")).expect("read zizmor.yml");
+    for required in [
+        "self-repository:",
+        "ci.yml",
+        "canary.yml",
+        "github-env:",
+        "action.yml:",
+    ] {
+        assert!(
+            zizmor_cfg.contains(required),
+            "zizmor.yml missing RP-03 scoped ignore clause `{required}`"
+        );
+    }
 }
