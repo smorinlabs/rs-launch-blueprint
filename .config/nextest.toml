@@ -8,12 +8,23 @@ retries = 0
 [profile.ci]
 fail-fast = false
 failure-output = "immediate-final"
+# RP-13 `test-threads` tuning: default `num-cpus` is conservative for I/O-heavy child suites on
+# low-vCPU runners (`borg1` cut test wall clock from 88.1 s -> 49.1 s on 2-vCPU runners by
+# oversubscribing threads). Tune `test-threads` here if a child repo's integration suite is
+# I/O-bound; see `docs/tasks/testing-and-coverage.md`.
 
 [profile.ci.junit]
 path = "junit.xml"
 store-success-output = false
 store-failure-output = true
 
+# RP-11 `harness = false` trap: `cargo-nextest` invokes `<bin> --list --format terse` during
+# discovery on `harness = false` test targets, either crashing with exit code 104 or silently
+# executing `main()` during listing and recording 0 tests. Child repos adding `harness = false`
+# targets (such as single-threaded Rust 2024 process-env isolation binaries) must either handle
+# `--list` / adopt `libtest-mimic` or exclude them via `-E 'not binary(...)'` and run them
+# directly with `cargo test --test <bin>`. See `docs/tasks/testing-and-coverage.md`.
+#
 # Feature-sensitive library, CLI, and web tests (excludes feature-invariant repo contracts).
 # Used across all feature/OS matrix legs and coverage so contracts run 1x instead of 7x.
 # Single anchored regex keeps template-only binaries (`bootstrap_acceptance`, `parity_audit`)
