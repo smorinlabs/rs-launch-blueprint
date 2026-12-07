@@ -410,7 +410,7 @@ fn workspace_intra_edges_match_declared_topology() {
 
 #[test]
 fn root_external_dependencies_within_allowlist() {
-    // Standalone root library normal dependencies only (OV-18): zero CLI, web, or OTel crates.
+    // Standalone root library normal/build dependencies only (OV-18): zero CLI, web, or OTel crates.
     const ROOT_NORMAL_ALLOWLIST: &[&str] = &[
         "apple-native-keyring-store",
         "keyring-core",
@@ -464,16 +464,19 @@ fn root_external_dependencies_within_allowlist() {
 
     for dep in deps {
         let name = dep.get("name").and_then(Json::as_str).unwrap();
-        let is_normal = matches!(dep.get("kind"), Ok(Json::Null) | Err(_))
-            || dep.get("kind").and_then(Json::as_str).ok() == Some("normal");
+        let is_normal_or_build = matches!(dep.get("kind"), Ok(Json::Null) | Err(_))
+            || matches!(
+                dep.get("kind").and_then(Json::as_str).ok(),
+                Some("normal" | "build")
+            );
         assert!(
             !FORBIDDEN_CRATES.contains(&name),
             "forbidden CLI/web/OTel dependency `{name}` found in standalone root library rs-launch-blueprint"
         );
-        if is_normal {
+        if is_normal_or_build {
             assert!(
                 ROOT_NORMAL_ALLOWLIST.contains(&name),
-                "unapproved normal dependency `{name}` in standalone root library rs-launch-blueprint"
+                "unapproved normal/build dependency `{name}` in standalone root library rs-launch-blueprint"
             );
         }
     }
@@ -515,7 +518,7 @@ fn standalone_library_dependency_trees_contain_zero_cli_or_web_crates() {
             "-p",
             "rs-launch-blueprint",
             "--edges",
-            "normal",
+            "normal,build",
             "--prefix",
             "none",
             "--offline",
