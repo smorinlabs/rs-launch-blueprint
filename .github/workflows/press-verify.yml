@@ -18,7 +18,7 @@ concurrency:
 jobs:
   press-verify:
     name: press-verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
     steps:

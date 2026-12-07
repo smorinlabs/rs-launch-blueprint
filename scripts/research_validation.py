@@ -24,6 +24,9 @@ from research_cli import Parser, UsageError, add_common_arguments, diagnostic, e
 
 IDS = re.compile(r"^R[0-9]{2}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+")
+COMMENT_RE = re.compile(r"<!--.*-->")
 TIERS = {"light", "focused", "deep"}
 ENGINE_SETS = {
     "light": ["codex"],
@@ -120,7 +123,7 @@ def _line_states(text):
     """
     result, marker, width = [], None, 0
     for line in text.splitlines():
-        match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        match = FENCE_RE.match(line)
         if marker is None:
             if match and not (match[1][0] == "`" and "`" in match[2]):
                 marker, width = match[1][0], len(match[1])
@@ -145,13 +148,13 @@ def _headings_with_bodies(text, prefix):
             continue
         body = []
         for next_line, next_fenced in lines[number + 1:]:
-            heading = re.match(r"^(#{1,6})[ \t]+", next_line) if not next_fenced else None
+            heading = HEADING_RE.match(next_line) if not next_fenced else None
             if heading:
                 if len(heading[1]) <= level:
                     break
                 continue
             content = next_line.strip()
-            if content and not (not next_fenced and re.fullmatch(r"<!--.*-->", content)):
+            if content and not (not next_fenced and COMMENT_RE.fullmatch(content)):
                 body.append(content)
         found.append((line[len(prefix):].strip(), bool(body)))
     return found
@@ -589,7 +592,7 @@ def validate_topic(root, item):
     return errors
 
 
-def _validate_topic(root, item, checked, visiting):
+def _validate_topic(root, item, checked, visiting, ctx=None):
     """Internal recursive topic validator; policy is checked by the public API."""
     if item in checked:
         return []
@@ -597,7 +600,12 @@ def _validate_topic(root, item, checked, visiting):
         return ["topic acceptance recursion reached %s" % item]
     visiting.add(item)
     errors = []
-    rows = _index(root, errors)
+    if ctx is not None and "rows" in ctx:
+        rows = ctx["rows"]
+    else:
+        rows = _index(root, errors)
+        if ctx is not None:
+            ctx["rows"] = rows
     if item not in rows:
         visiting.remove(item)
         return errors + ["topic %s is not in research/CLAUDE.md" % item]
@@ -829,13 +837,18 @@ def _validate_topic(root, item, checked, visiting):
                         if rows[prerequisite]["status"] != "resolved":
                             errors.append("%s prerequisite %s is not resolved" % (item, prerequisite))
                         else:
-                            errors.extend(_validate_topic(root, prerequisite, checked, visiting))
+                            errors.extend(_validate_topic(root, prerequisite, checked, visiting, ctx))
         expected_after = policy.get("acceptance_after", []) if isinstance(policy, dict) else []
         expected_after = expected_after if isinstance(expected_after, list) else []
         actual_after = prerequisites.get("acceptance_after", {}) if isinstance(prerequisites.get("acceptance_after", {}), dict) else {}
         if set(actual_after) != set(expected_after):
             errors.append("%s acceptance prerequisites do not match policy acceptance_after" % item)
-        owners = _owners_for_rows(root, rows, errors)
+        if ctx is not None and "owners" in ctx:
+            owners = ctx["owners"]
+        else:
+            owners = _owners_for_rows(root, rows, errors)
+            if ctx is not None:
+                ctx["owners"] = owners
         expected_research = _prompt_dependencies(_read(prompt_resolved, errors, item + " prompt"), item, owners)
         actual_research = prerequisites.get("research", {}) if isinstance(prerequisites.get("research", {}), dict) else {}
         if set(actual_research) != expected_research:
@@ -918,9 +931,12 @@ def _main(argv):
                     errors = validate_topic(root, key)
                 else:
                     errors = validate_execution_policy(root)
-                    for item, row in sorted(_index(root, []).items()):
+                    tree_rows = _index(root, [])
+                    checked = set()
+                    ctx = {"rows": tree_rows}
+                    for item, row in sorted(tree_rows.items()):
                         if row["status"] == "resolved":
-                            errors.extend(validate_topic(root, item))
+                            errors.extend(_validate_topic(root, item, checked, set(), ctx))
         if not errors:
             diagnostic(args, "validation mode %s completed" % args.mode)
         if args.json:
