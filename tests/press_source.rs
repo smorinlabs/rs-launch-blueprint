@@ -188,7 +188,7 @@ fn press_verify_workflow_ships_clean_and_requirements_are_hash_pinned() {
     let wf = read_text(&root, ".github/workflows/press-verify.yml");
     for required in [
         "permissions: {}",
-        "runs-on: ubuntu-slim",
+        "runs-on: ubuntu-latest",
         "persist-credentials: false",
         "astral-sh/setup-uv@",
         "press/requirements.txt",

@@ -791,7 +791,12 @@ def _validate_topic(root, item, checked, visiting, ctx=None):
                 value = registry.get(parameter, {}).get("value")
                 if not value or value == "—" or actual.get(parameter) != value:
                     errors.append("%s parameters.%s.%s does not match current registry value" % (item, key, parameter))
-        owners = _owners_for_rows(root, rows, errors)
+        if ctx is not None and "owners" in ctx:
+            owners = ctx["owners"]
+        else:
+            owners = _owners_for_rows(root, rows, errors)
+            if ctx is not None:
+                ctx["owners"] = owners
         decision_text = _read(decision_resolved, errors, item + " DECISION.md") if decision_resolved else ""
         parameter_section = _section(_current_decision(decision_text), "## Parameters")
         declarations = {"owns": {}, "assumes": {}}
@@ -873,6 +878,7 @@ def _safe_public(validator):
 
 validate_execution_policy = _safe_public(validate_execution_policy)
 validate_topic = _safe_public(validate_topic)
+_safe_validate_topic = _safe_public(_validate_topic)
 
 
 def _main(argv):
@@ -936,7 +942,7 @@ def _main(argv):
                     ctx = {"rows": tree_rows}
                     for item, row in sorted(tree_rows.items()):
                         if row["status"] == "resolved":
-                            errors.extend(_validate_topic(root, item, checked, set(), ctx))
+                            errors.extend(_safe_validate_topic(root, item, checked, set(), ctx))
         if not errors:
             diagnostic(args, "validation mode %s completed" % args.mode)
         if args.json:

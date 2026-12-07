@@ -7,6 +7,8 @@ accepted: headings hidden in a fence and headings with no answer body.
 import importlib.util
 import hashlib
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -406,6 +408,24 @@ class EmpiricalAuditorOverrideTests(unittest.TestCase):
         policy_path.write_text(json.dumps(policy))
         errors = validation.validate_execution_policy(root)
         self.assertTrue(any("unknown empirical auditor 'bogus'" in error for error in errors), errors)
+
+    def test_tree_json_reports_malformed_engine_as_json(self):
+        temp, root = self.make_root(None)
+        self.addCleanup(temp.cleanup)
+        self.accept_seat_topic(root, "codex", "openai")
+        acceptance_path = root / "research/topics/01-one/acceptance.json"
+        acceptance = json.loads(acceptance_path.read_text())
+        acceptance["engine_reports"][0]["engine"] = []
+        acceptance_path.write_text(json.dumps(acceptance))
+        proc = subprocess.run(
+            [sys.executable, str(HERE / "research_validation.py"), "--json", "tree", str(root)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        payload = json.loads(proc.stderr)
+        self.assertEqual(payload["error"]["code"], "validation_failed")
+        self.assertTrue(any("TypeError" in detail for detail in payload["error"]["details"]), payload)
 
 
 if __name__ == "__main__":
