@@ -55,14 +55,18 @@ cleanly and report success:
   caches (`-18%`). Only the `coverage` job overrides
   `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, which `cargo-llvm-cov` requires for
   source-line mapping.
-- **Linux `mold` linker & `sccache`:** Linux compile/test jobs (`check` on Linux,
-  `install-smoke`, `msrv-floor`, and `bootstrap-acceptance`) pair `mold`
-  (`-C linker=clang -C link-arg=-fuse-ld=mold`) with `sccache`
-  (`RUSTC_WRAPPER=sccache`, `SCCACHE_GHA_ENABLED=true`) to speed up multi-binary
-  linking and reuse compiled crates across repeated PR pushes. The `coverage` job
-  explicitly sets `RUSTC_WRAPPER=""` so `sccache` never interferes with
-  `cargo-llvm-cov` instrumentation, and macOS lanes never receive Linux linker
-  flags.
+- **Linux `mold` fast linker (and when to add `sccache`):** Linux compile/test
+  jobs (`check` on Linux, `install-smoke`, `msrv-floor`, and
+  `bootstrap-acceptance`) use `mold` (`-C linker=clang -C link-arg=-fuse-ld=mold`)
+  to speed up multi-binary linking without altering macOS lanes. `sccache`
+  (`SCCACHE_GHA_ENABLED=true`) is intentionally **not** enabled on the default
+  4-crate template: live CI benchmarking on PR #36 showed that `cargo-hack`
+  powersets and multi-tier smoke builds emit `1,500+` sub-second `rustc` calls
+  (averaging `0.20–0.63 s` locally), which is faster than a GitHub Actions Cache
+  HTTP round-trip (`0.25–0.50 s`) and triggers GHA Cache API write throttling.
+  Reserve `sccache` for the **10–30 crate scaling tier** below (where individual
+  crates take `5–35 s` to compile), and always keep `RUSTC_WRAPPER=""` on
+  `coverage` so `sccache` never interferes with `cargo-llvm-cov` instrumentation.
 - **Cached, arch-aware, SHA-256-verified tool installer (`.github/actions/setup-ci-tools`):**
   Consolidates external binary installs (`ast-grep`, `ryl`, `editorconfig-checker`,
   `actionlint`, `mdbook`, `shellcheck`, `lefthook`) into one composite action with
@@ -74,7 +78,7 @@ cleanly and report success:
   allowlist includes `ubuntu-24.04-arm` alongside `ubuntu-latest`, `macos-latest`,
   and `ubuntu-slim`. Child repositories can switch Linux Rust compile/test jobs to
   `ubuntu-24.04-arm` for lower private-repo runner cost and 4-vCPU ARM64
-  throughput because `.github/actions/setup-ci-tools`, `mold`, `sccache`, and
+  throughput because `.github/actions/setup-ci-tools`, `mold`, and
   `taiki-e/install-action` are arch-aware (keep `docker-web` and `cargo-dist`
   release targets aligned with their target architecture).
 - **Docs-only fast path (`R11`):** `plan` classifies `docs/*`, `projects/*`, and
@@ -162,7 +166,7 @@ For the **10–30 crate scaling tier**, two cache mechanics bridge the gap betwe
 | Wall clock (warm)            |    0 s |   0 s |   0 s | Critical-path job               |
 | Billable minutes (warm)      |  0 min | 0 min | 0 min | Per-minute billing cliffs       |
 | `hygiene`                    |    0 s |   0 s |   0 s | Setup + parallel checks         |
-| `check` (Linux / macOS)      |    0 s |   0 s |   0 s | `mold` + `sccache` on Linux     |
+| `check` (Linux / macOS)      |    0 s |   0 s |   0 s | `mold` on Linux, `debug=0`      |
 | `install-smoke` / `coverage` |    0 s |   0 s |   0 s | `debug=0` vs `line-tables-only` |
 | Cargo cache size (total)     |  0 MiB | 0 MiB | 0 MiB | Compressed / uncompressed       |
 | `sccache` hit rate           |     0% |    0% |    0% | Warm PR push telemetry          |

@@ -1811,7 +1811,9 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
 
     let ci_yml = read_workflow(&root, "ci.yml");
 
-    // `check` drops line-tables-only and enables Linux-only mold + sccache (RP-01, RP-02).
+    // `check` drops line-tables-only and enables Linux-only mold (RP-01, RP-02).
+    // Note: sccache GHA backend is intentionally reserved for the 10-30 crate scaling tier
+    // (empirically slower than local rustc on 4-crate cargo-hack powersets).
     let check_section = ci_yml
         .split("\n  check:")
         .nth(1)
@@ -1825,8 +1827,6 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         "startsWith(matrix.os, 'ubuntu-')",
         "-C linker=clang -C link-arg=-fuse-ld=mold",
         "mold@3.0.0",
-        "mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11",
-        "version: v0.20.1",
         "uses: ./.github/actions/setup-ci-tools",
     ] {
         assert!(
@@ -1834,6 +1834,10 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
             "ci.yml check job missing RP-02/RP-03 clause `{required}`"
         );
     }
+    assert!(
+        !check_section.contains("sccache-action"),
+        "ci.yml check job must not enable GHA sccache over small cargo-hack powersets"
+    );
 
     // `msrv-floor` enables mold fast linker on Linux (RP-02).
     let msrv_section = ci_yml
@@ -1847,24 +1851,22 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         "ci.yml msrv-floor job must configure mold@3.0.0 fast linker (RP-02)"
     );
 
-    // `install-smoke` enables mold + sccache (RP-02).
+    // `install-smoke` enables mold fast linker (RP-02).
     let install_smoke_section = ci_yml
         .split("\n  install-smoke:")
         .nth(1)
         .and_then(|s| s.split("\n  coverage:").next())
         .expect("install-smoke job section in ci.yml");
-    for required in [
-        "mold@3.0.0",
-        "-C linker=clang -C link-arg=-fuse-ld=mold",
-        "RUSTC_WRAPPER: sccache",
-        "SCCACHE_GHA_ENABLED: \"true\"",
-        "mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11",
-    ] {
+    for required in ["mold@3.0.0", "-C linker=clang -C link-arg=-fuse-ld=mold"] {
         assert!(
             install_smoke_section.contains(required),
             "ci.yml install-smoke job missing RP-02 clause `{required}`"
         );
     }
+    assert!(
+        !install_smoke_section.contains("sccache-action"),
+        "ci.yml install-smoke job must not enable GHA sccache over sub-second builds"
+    );
 
     // `coverage` explicitly retains line-tables-only and disables RUSTC_WRAPPER (RP-01, RP-02).
     let coverage_section = ci_yml
@@ -1909,7 +1911,7 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         "canary.yml must delegate lefthook installation to ./.github/actions/setup-ci-tools (RP-03)"
     );
 
-    // `bootstrap-acceptance.yml` (template-only) enables mold + sccache and uses setup-ci-tools.
+    // `bootstrap-acceptance.yml` (template-only) enables mold and uses setup-ci-tools.
     if root
         .join(".github/workflows/bootstrap-acceptance.yml")
         .is_file()
@@ -1922,9 +1924,6 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         for required in [
             "mold@3.0.0",
             "-C linker=clang -C link-arg=-fuse-ld=mold",
-            "RUSTC_WRAPPER: sccache",
-            "SCCACHE_GHA_ENABLED: \"true\"",
-            "mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11",
             "uses: ./.github/actions/setup-ci-tools",
         ] {
             assert!(
@@ -1932,6 +1931,10 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
                 "bootstrap-acceptance.yml missing RP-02/RP-03 clause `{required}`"
             );
         }
+        assert!(
+            !boot.contains("sccache-action"),
+            "bootstrap-acceptance.yml must not enable GHA sccache over stamped-child builds"
+        );
     }
 
     // RP-03 & RP-07: `.github/actions/setup-ci-tools/action.yml` contract.
