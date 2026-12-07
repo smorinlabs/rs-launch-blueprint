@@ -31,10 +31,10 @@ use rs_launch_blueprint::{
 use rs_launch_blueprint::{ErrorEnvelope, Project};
 use tempfile::TempDir;
 
-/// Non-empty token strings long enough (`8..=48`) that they cannot collide with fixed debug
-/// placeholders (`Token`, `REDACTED`, `<redacted>`) or error phrases.
+/// Non-empty token strings (`8..=48` ASCII chars) prefixed with a marker (`"sec~"`) absent from
+/// fixed debug placeholders (`Token`, `REDACTED`, `<redacted>`) and error text.
 fn secret_token_strategy() -> impl Strategy<Value = String> {
-    "[A-Za-z0-9_.-]{8,48}"
+    "sec~[A-Za-z0-9_.-]{4,44}"
 }
 
 /// Short non-empty token strings (`1..=7`) that always collapse to `"***"` under `Display`.

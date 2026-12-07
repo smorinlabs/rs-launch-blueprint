@@ -1,6 +1,7 @@
 //! Property-based tests for `crates/web` invariants (`R33`, `R72`, `R73`, `R74`, ADR 0002).
 //!
-//! Covers three high-ROI stateful/parser seams in the default fast `cargo test` run:
+//! Covers three high-ROI stateful/parser seams in `cargo test --workspace`
+//! (or `cargo test -p rs-launch-blueprint-web --test web_properties`):
 //! 1. Opaque base64 cursor pagination (`pagination.rs`)
 //! 2. Compare-and-set stateful idempotency store model check (`idempotency_store.rs`)
 //! 3. Rate-limit policy parsing and GCRA admission/capacity invariants (`rate_limit.rs`)
@@ -240,9 +241,20 @@ proptest! {
                 None => format!("limit={limit}"),
             };
             let req = extract_pagination(&query).expect("valid pagination query");
+            prop_assert_eq!(
+                req.limit.as_usize(),
+                limit as usize,
+                "extractor must preserve requested limit without clamping"
+            );
             let page = paginate_slice(projects.clone(), &req, |p| p.id.as_str());
 
             prop_assert!(page.items.len() <= limit as usize);
+            let has_more = collected.len() + page.items.len() < expected.len();
+            prop_assert_eq!(
+                page.next_cursor.is_some(),
+                has_more,
+                "next_cursor must be present if and only if more items remain"
+            );
             if page.next_cursor.is_some() {
                 prop_assert_eq!(
                     page.items.len(),
@@ -915,18 +927,40 @@ proptest! {
         prop_assert_eq!(denied.remaining, 0);
         prop_assert!(denied.retry_after_seconds.is_some_and(|s| s >= 1));
 
-        // After one emission interval (+1 ns to clear integer truncation of period / rate),
-        // one token has recovered and the next request is admitted.
-        let t1 = t0 + policy.emission_interval() + Duration::from_nanos(1);
-        let recovered = store.check(&primary, &policy, t1);
-        prop_assert!(recovered.allowed, "request after emission interval should recover");
+        // One nanosecond before the emission interval elapses, the bucket is still throttled.
+        let t_before = t0 + policy.emission_interval() - Duration::from_nanos(1);
+        let still_denied = store.check(&primary, &policy, t_before);
+        prop_assert!(
+            !still_denied.allowed,
+            "request 1 ns before emission interval must remain denied"
+        );
+        prop_assert_eq!(still_denied.remaining, 0);
+        prop_assert!(still_denied.retry_after_seconds.is_some_and(|s| s >= 1));
 
-        // Distinct client IPs beyond `max_entries` never exceed capacity and fail open.
+        // At exactly one emission interval, one token has recovered and the request is admitted.
+        let t1 = t0 + policy.emission_interval();
+        let recovered = store.check(&primary, &policy, t1);
+        prop_assert!(recovered.allowed, "request at emission interval should recover");
+
+        // Distinct client IPs fill free slots up to `max_entries`, then fail open without
+        // exceeding capacity or resetting existing live buckets.
+        prop_assert_eq!(store.len(), 1);
         for octet in 2..=(u8::try_from(max_entries + 6).expect("small capacity fits in u8")) {
             let key = RateLimitKey::Ip(IpAddr::V4(Ipv4Addr::new(198, 51, 100, octet)));
             let decision = store.check(&key, &policy, t1);
             prop_assert!(decision.allowed);
-            prop_assert!(store.len() <= max_entries);
+            prop_assert_eq!(
+                store.len(),
+                (octet as usize).min(max_entries),
+                "store must track new keys until max_entries, then hold steady"
+            );
         }
+
+        // Primary IP spent its recovered token at `t1` and must still be throttled after saturation.
+        let primary_after_overflow = store.check(&primary, &policy, t1);
+        prop_assert!(
+            !primary_after_overflow.allowed,
+            "saturation must preserve the existing primary bucket"
+        );
     }
 }
