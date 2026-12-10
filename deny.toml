@@ -92,6 +92,12 @@ deny = [
         "opentelemetry-proto",
         "tracing-opentelemetry",
     ], reason = "OpenTelemetry SDK belongs exclusively to crates/web (R78, OV-18)" },
+    { crate = "mimalloc", wrappers = [
+        "rs-launch-blueprint-web",
+    ], reason = "process-wide global allocator belongs exclusively to the multi-threaded web service binary in crates/web (OV-18)" },
+    { crate = "libmimalloc-sys", wrappers = [
+        "mimalloc",
+    ], reason = "native mimalloc bindings must only be pulled via mimalloc in crates/web (OV-18)" },
 ]
 
 [sources]
