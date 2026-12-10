@@ -61,7 +61,14 @@ fn library_and_cli_graphs_contain_no_axum_or_tokio() {
             String::from_utf8_lossy(&out.stderr)
         );
         let tree = String::from_utf8_lossy(&out.stdout);
-        for forbidden in ["axum ", "tokio ", "tower-http ", "problem_details "] {
+        for forbidden in [
+            "axum ",
+            "libmimalloc-sys ",
+            "mimalloc ",
+            "problem_details ",
+            "tokio ",
+            "tower-http ",
+        ] {
             assert!(
                 !tree.contains(forbidden),
                 "non-web normal/build dependency graph ({args:?}) must not contain `{forbidden}`:\n{tree}"

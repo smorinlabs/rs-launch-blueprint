@@ -22,6 +22,12 @@ use rs_launch_blueprint_web::{
 #[cfg(not(feature = "otel"))]
 use rs_launch_blueprint_web::{init_service_telemetry, warn_if_otlp_env_ignored};
 
+// Override the default system allocator (notably glibc malloc in Linux containers) to avoid
+// cross-thread arena contention under Tokio's multi-threaded runtime and `spawn_blocking`
+// handoffs. Declared strictly in the binary entrypoint, never in library targets.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Minimal R4.1 core CLI surface for `rslbp-serve`; all service configuration lives in
 /// `RSLBP_WEB_*` environment variables (`R77`).
 #[derive(Debug, Parser)]
