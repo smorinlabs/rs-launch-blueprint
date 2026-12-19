@@ -454,12 +454,21 @@ check-files:
 
 # Run ast-grep security rule self-tests and full-tree scan with zero-file / zero-rule guards (R31)
 [group('dev')]
-security:
+[positional-arguments]
+security *args:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    format="${1:-}"
     ast-grep test --skip-snapshot-tests
-    summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null) || { ast-grep scan --error; exit 1; }
+    if ! summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null); then
+        if [ "${format}" = "github" ]; then
+            ast-grep scan --error --format=github
+        else
+            ast-grep scan --error
+        fi
+        exit 1
+    fi
     files=$(printf '%s\n' "$summary" | sed -n 's/.*scannedFileCount=\([0-9]*\).*/\1/p')
     rules=$(printf '%s\n' "$summary" | sed -n 's/.*effectiveRuleCount=\([0-9]*\).*/\1/p')
     if [ "${files:-0}" -eq 0 ]; then echo "security: scanned 0 files" >&2; exit 1; fi
@@ -483,24 +492,37 @@ check-large-files *args:
     if [ "$#" -gt 0 ]; then
         exec sh scripts/check-large-files.sh "$@"
     fi
-    rc=0
-    if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
-        ahead=$(git rev-list --count "origin/main..HEAD" 2>/dev/null || echo 0)
-        if [ "${ahead}" -gt 0 ]; then
-            sh scripts/check-large-files.sh --range origin/main HEAD || rc=$?
+    base=""
+    for candidate in origin/main refs/remotes/origin/HEAD; do
+        if git rev-parse --verify --quiet "${candidate}^{commit}" >/dev/null 2>&1; then
+            base="${candidate}"
+            break
         fi
-    else
-        echo "[check-large-files] NOTE: origin/main not found; checking staged files only."
+    done
+    if [ -z "${base}" ]; then
+        echo "[check-large-files] ERROR: origin/main (and origin/HEAD) not found; fetch origin/main or pass --staged / --range <base> <head>." >&2
+        exit 1
+    fi
+    rc=0
+    ahead=$(git rev-list --count "${base}..HEAD")
+    if [ "${ahead}" -gt 0 ]; then
+        sh scripts/check-large-files.sh --range "${base}" HEAD || rc=$?
     fi
     sh scripts/check-large-files.sh --staged || rc=$?
     exit "$rc"
 
-# Reject committed press/press-receipt.toml in the blueprint template (passes in stamped children)
+# Reject committed/staged press/press-receipt.toml in the blueprint template (passes in stamped children)
 [group('dev')]
 check-template-receipt:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f .github/workflows/template-receipt-guard.yml ] && [ -f press/press-receipt.toml ]; then
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        if git cat-file -e :.github/workflows/template-receipt-guard.yml 2>/dev/null \
+            && git cat-file -e :press/press-receipt.toml 2>/dev/null; then
+            echo "error: press/press-receipt.toml staged/committed in template repository (template-receipt-guard.yml is active)" >&2
+            exit 1
+        fi
+    elif [ -f .github/workflows/template-receipt-guard.yml ] && [ -f press/press-receipt.toml ]; then
         echo "error: press/press-receipt.toml committed in template repository (template-receipt-guard.yml is active)" >&2
         exit 1
     fi
@@ -530,42 +552,46 @@ press-verify:
 
 # Scan staged changes and commits ahead of origin/main for secrets with gitleaks (R39)
 [group('dev')]
-check-gitleaks base="origin/main":
+[positional-arguments]
+check-gitleaks *args:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    base="${1:-origin/main}"
     if ! command -v gitleaks >/dev/null 2>&1; then
         echo "gitleaks not found on PATH — install with: just install-tool ubi:gitleaks/gitleaks@v8.30.1" >&2
         exit 1
     fi
     gitleaks git --pre-commit --staged --no-banner --redact --config .gitleaks.toml .
-    if git rev-parse --verify --quiet "{{base}}^{commit}" >/dev/null 2>&1; then
-        ahead=$(git rev-list --count "{{base}}..HEAD" 2>/dev/null || echo 0)
+    if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+        ahead=$(git rev-list --count "${base}..HEAD")
         if [ "${ahead}" -gt 0 ]; then
-            gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts="{{base}}..HEAD" .
+            gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts="${base}..HEAD" .
         fi
     fi
 
 # Lint Conventional Commits ahead of origin/main via committed (skips cleanly when ahead == 0) (R38)
 [group('dev')]
-check-committed base="origin/main":
+[positional-arguments]
+check-committed *args:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-    if ! git rev-parse --verify --quiet "{{base}}^{commit}" >/dev/null 2>&1; then
-        echo "[check-committed] SKIP: base ref '{{base}}' not found."
+    base="${1:-origin/main}"
+    if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+        echo "[check-committed] SKIP: base ref '${base}' not found."
         exit 0
     fi
-    ahead=$(git rev-list --count "{{base}}..HEAD" 2>/dev/null || echo 0)
+    ahead=$(git rev-list --count "${base}..HEAD")
     if [ "${ahead}" -eq 0 ]; then
-        echo "[check-committed] SKIP: 0 commits ahead of {{base}}."
+        echo "[check-committed] SKIP: 0 commits ahead of ${base}."
         exit 0
     fi
     if ! command -v committed >/dev/null 2>&1; then
         echo "committed {{committed_version}} not found on PATH — install with: just install-tool committed@{{committed_version}}" >&2
         exit 1
     fi
-    committed -vv --no-merge-commit "{{base}}..HEAD"
+    committed -vv --no-merge-commit "${base}..HEAD"
 
 # Verify declared MSRV floor from Cargo.toml compiles across workspace targets (R11, F033)
 [group('dev')]
@@ -1022,20 +1048,21 @@ ci-local *args:
     echo "[ci-local] target_os=${target_os} (raw=${raw_os})"
 
     has_openapi_changes() {
-        if [ -f openapi/openapi.json ] && git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
-            ! git diff --quiet origin/main...HEAD -- openapi/openapi.json openapi/oasdiff-levels.txt openapi/breaking-accepted.txt
+        if [ -f openapi/openapi.json ] && git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null 2>&1; then
+            ! git diff --quiet origin/main -- openapi/openapi.json openapi/oasdiff-levels.txt openapi/breaking-accepted.txt
         else
             return 1
         fi
     }
 
-    has_semver_baseline() {
+    semver_baseline_tag() {
         local tag
         while IFS= read -r tag; do
             [ -n "${tag}" ] || continue
             if git cat-file -e "${tag}:Cargo.toml" 2>/dev/null \
                 && git cat-file -e "${tag}:crates/core/Cargo.toml" 2>/dev/null \
                 && git cat-file -e "${tag}:src/lib.rs" 2>/dev/null; then
+                printf '%s\n' "${tag}"
                 return 0
             fi
         done < <(git tag --list 'v*' --sort=-version:refname --merged HEAD 2>/dev/null || true)
@@ -1071,8 +1098,8 @@ ci-local *args:
         if [ "$target_os" = "linux" ]; then
             echo "  - just check-features"
             echo "  - just msrv-check"
-            if has_semver_baseline; then
-                echo "  - just semver-check"
+            if semver_tag=$(semver_baseline_tag); then
+                echo "  - just semver-check ${semver_tag}"
             else
                 echo "  - [ci-local] SKIP (no prior v* release tag): semver-check"
             fi
@@ -1145,8 +1172,8 @@ ci-local *args:
         printf '[ci-local] MISSING press / uv -> install uv (https://docs.astral.sh/uv/) for press verify\n' >&2
         missing=$((missing + 1))
     fi
-    if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
-        ahead=$(git rev-list --count "origin/main..HEAD" 2>/dev/null || echo 0)
+    if git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null 2>&1; then
+        ahead=$(git rev-list --count "origin/main..HEAD")
         if [ "${ahead}" -gt 0 ]; then
             require_cmd committed "just install-tool committed@{{committed_version}}"
         fi
@@ -1157,7 +1184,7 @@ ci-local *args:
     if [ "$target_os" = "linux" ]; then
         require_cmd cargo-hack "just install-tool cargo-hack@0.6.46"
         require_cmd cargo-llvm-cov "just install-tool cargo-llvm-cov@0.9.1"
-        if has_semver_baseline; then
+        if semver_baseline_tag >/dev/null; then
             require_cmd cargo-semver-checks "just install-tool cargo-semver-checks@0.51.0"
         fi
         if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
@@ -1196,8 +1223,8 @@ ci-local *args:
     if [ "$target_os" = "linux" ]; then
         just check-features
         just msrv-check
-        if has_semver_baseline; then
-            just semver-check
+        if semver_tag=$(semver_baseline_tag); then
+            just semver-check "${semver_tag}"
         else
             echo "[ci-local] SKIP (no prior v* release tag): semver-check"
         fi
@@ -1500,11 +1527,13 @@ install-blaze mode="":
 
 # Build the mdBook documentation site into book/ (or an explicit dest dir) (R81)
 [group('docs')]
-docs-build dest="":
+[positional-arguments]
+docs-build *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -n "{{dest}}" ]; then
-        mdbook build --dest-dir "{{dest}}"
+    dest="${1:-}"
+    if [ -n "$dest" ]; then
+        mdbook build --dest-dir "$dest"
     else
         mdbook build
     fi

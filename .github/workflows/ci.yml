@@ -351,7 +351,7 @@ jobs:
       - name: Security rules self-test and scan (R31)
         id: security
         if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.install-action-tools.outcome == 'success' }}
-        run: just security
+        run: just security github
       - name: Zizmor static workflow security audit (R08, R20)
         id: zizmor
         if: ${{ !cancelled() && steps.install-action-tools.outcome == 'success' }}
