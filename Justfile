@@ -454,12 +454,21 @@ check-files:
 
 # Run ast-grep security rule self-tests and full-tree scan with zero-file / zero-rule guards (R31)
 [group('dev')]
-security:
+[positional-arguments]
+security *args:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    format="${1:-}"
     ast-grep test --skip-snapshot-tests
-    summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null) || { ast-grep scan --error; exit 1; }
+    if ! summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null); then
+        if [ "${format}" = "github" ]; then
+            ast-grep scan --error --format=github
+        else
+            ast-grep scan --error
+        fi
+        exit 1
+    fi
     files=$(printf '%s\n' "$summary" | sed -n 's/.*scannedFileCount=\([0-9]*\).*/\1/p')
     rules=$(printf '%s\n' "$summary" | sed -n 's/.*effectiveRuleCount=\([0-9]*\).*/\1/p')
     if [ "${files:-0}" -eq 0 ]; then echo "security: scanned 0 files" >&2; exit 1; fi
@@ -474,10 +483,137 @@ check-hygiene:
     typos
     actionlint
 
-# Check staged blobs against the 1 MiB large-file guard (R14)
+# Check blobs against the 1 MiB large-file guard (R14; defaults to origin/main..HEAD + staged)
 [group('dev')]
-check-large-files:
-    sh scripts/check-large-files.sh --staged
+[positional-arguments]
+check-large-files *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "$#" -gt 0 ]; then
+        exec sh scripts/check-large-files.sh "$@"
+    fi
+    base=""
+    for candidate in origin/main refs/remotes/origin/HEAD; do
+        if git rev-parse --verify --quiet "${candidate}^{commit}" >/dev/null 2>&1; then
+            base="${candidate}"
+            break
+        fi
+    done
+    if [ -z "${base}" ]; then
+        echo "[check-large-files] ERROR: origin/main (and origin/HEAD) not found; fetch origin/main or pass --staged / --range <base> <head>." >&2
+        exit 1
+    fi
+    rc=0
+    ahead=$(git rev-list --count "${base}..HEAD")
+    if [ "${ahead}" -gt 0 ]; then
+        sh scripts/check-large-files.sh --range "${base}" HEAD || rc=$?
+    fi
+    sh scripts/check-large-files.sh --staged || rc=$?
+    exit "$rc"
+
+# Reject committed/staged press/press-receipt.toml in the blueprint template (passes in stamped children)
+[group('dev')]
+check-template-receipt:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        if git cat-file -e :.github/workflows/template-receipt-guard.yml 2>/dev/null \
+            && git cat-file -e :press/press-receipt.toml 2>/dev/null; then
+            echo "error: press/press-receipt.toml staged/committed in template repository (template-receipt-guard.yml is active)" >&2
+            exit 1
+        fi
+    elif [ -f .github/workflows/template-receipt-guard.yml ] && [ -f press/press-receipt.toml ]; then
+        echo "error: press/press-receipt.toml committed in template repository (template-receipt-guard.yml is active)" >&2
+        exit 1
+    fi
+    echo "check-template-receipt passed."
+
+# Verify Template Press drift invariants against press/press-source.toml and press/press-rules.toml (R15)
+[group('dev')]
+press-verify:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    if [ -x .venv/bin/press ]; then
+        exec .venv/bin/press verify
+    fi
+    if command -v press >/dev/null 2>&1; then
+        exec press verify
+    fi
+    if ! command -v uv >/dev/null 2>&1; then
+        echo "press / uv not found on PATH — install uv (https://docs.astral.sh/uv/) or provision press to run press verify" >&2
+        exit 1
+    fi
+    tmpdir=$(mktemp -d)
+    trap 'rm -rf "$tmpdir"' EXIT
+    uv venv --python 3.13 "${tmpdir}/venv"
+    uv pip sync --python "${tmpdir}/venv/bin/python" press/requirements.txt
+    "${tmpdir}/venv/bin/press" verify
+
+# Scan staged changes and commits ahead of origin/main for secrets with gitleaks (R39)
+[group('dev')]
+[positional-arguments]
+check-gitleaks *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    base="${1:-origin/main}"
+    if ! command -v gitleaks >/dev/null 2>&1; then
+        echo "gitleaks not found on PATH — install with: just install-tool ubi:gitleaks/gitleaks@v8.30.1" >&2
+        exit 1
+    fi
+    gitleaks git --pre-commit --staged --no-banner --redact --config .gitleaks.toml .
+    if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+        ahead=$(git rev-list --count "${base}..HEAD")
+        if [ "${ahead}" -gt 0 ]; then
+            gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts="${base}..HEAD" .
+        fi
+    fi
+
+# Lint Conventional Commits ahead of origin/main via committed (skips cleanly when ahead == 0) (R38)
+[group('dev')]
+[positional-arguments]
+check-committed *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    base="${1:-origin/main}"
+    if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+        echo "[check-committed] SKIP: base ref '${base}' not found."
+        exit 0
+    fi
+    ahead=$(git rev-list --count "${base}..HEAD")
+    if [ "${ahead}" -eq 0 ]; then
+        echo "[check-committed] SKIP: 0 commits ahead of ${base}."
+        exit 0
+    fi
+    if ! command -v committed >/dev/null 2>&1; then
+        echo "committed {{committed_version}} not found on PATH — install with: just install-tool committed@{{committed_version}}" >&2
+        exit 1
+    fi
+    committed -vv --no-merge-commit "${base}..HEAD"
+
+# Verify declared MSRV floor from Cargo.toml compiles across workspace targets (R11, F033)
+[group('dev')]
+msrv-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    msrv=$(sed -n 's/^rust-version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
+    if [ -z "$msrv" ]; then
+        echo "error: rust-version not found in Cargo.toml" >&2
+        exit 1
+    fi
+    if ! command -v rustup >/dev/null 2>&1; then
+        echo "rustup not found on PATH — run: make bootstrap" >&2
+        exit 1
+    fi
+    if ! rustup toolchain list | grep -qE "^${msrv}([.-]|$)"; then
+        echo "MSRV toolchain ${msrv} not installed — run: rustup toolchain install ${msrv} --profile minimal --no-self-update" >&2
+        exit 1
+    fi
+    RUSTUP_TOOLCHAIN="$msrv" cargo check --locked -p {{package_name}}-core -p {{package_name}} --no-default-features
+    RUSTUP_TOOLCHAIN="$msrv" cargo check --locked --workspace --all-targets
+    RUSTUP_TOOLCHAIN="$msrv" cargo check --locked --workspace --all-targets --all-features
 
 # Check Cargo.lock freshness across every workspace root (R41)
 [group('dev')]
@@ -864,6 +1000,245 @@ check-workflows:
     bash scripts/check-workflow-permissions.sh
     bash scripts/check-action-pin-comments.sh
 
+# Run all non-compiling CI hygiene gates (formatting, ast-grep security, workflows, shell, mdBook, lychee)
+[group('dev')]
+ci-hygiene: format-check check-files security check-hygiene check-shell check-workflows
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    bash scripts/test-check-shell.sh
+    if [ -f scripts/test_ci_scripts.py ]; then
+        python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v
+    fi
+    if [ -f scripts/test-chain-next.sh ]; then
+        bash scripts/test-chain-next.sh
+    fi
+    if [ -f scripts/check-research-tree.sh ]; then
+        bash scripts/check-research-tree.sh --require-owner-review
+    fi
+    if [ -f scripts/test-check-research-tree.sh ]; then
+        bash scripts/test-check-research-tree.sh
+    fi
+    tmpdir=$(mktemp -d)
+    trap 'rm -rf "$tmpdir"' EXIT
+    just docs-build "${tmpdir}/docs-book"
+    just docs-check
+
+# Run local CI parity checks for the current OS (override via LOCAL_CI_OS_OVERRIDE=Linux|Darwin; pass --dry-run to preview)
+[group('workflow')]
+[positional-arguments]
+ci-local *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+    dry_run=0
+    for arg in "$@"; do
+        case "$arg" in
+            --dry-run) dry_run=1 ;;
+            *) echo "Unknown option for ci-local: $arg (supported: --dry-run)" >&2; exit 2 ;;
+        esac
+    done
+    raw_os="${LOCAL_CI_OS_OVERRIDE:-$(uname -s)}"
+    case "$raw_os" in
+        Darwin|darwin|macOS|macos) target_os="macos" ;;
+        Linux|linux)               target_os="linux" ;;
+        *) echo "Unsupported OS for ci-local: ${raw_os}" >&2; exit 1 ;;
+    esac
+
+    echo "[ci-local] target_os=${target_os} (raw=${raw_os})"
+
+    has_openapi_changes() {
+        if [ -f openapi/openapi.json ] && git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null 2>&1; then
+            ! git diff --quiet origin/main -- openapi/openapi.json openapi/oasdiff-levels.txt openapi/breaking-accepted.txt
+        else
+            return 1
+        fi
+    }
+
+    semver_baseline_tag() {
+        local tag
+        while IFS= read -r tag; do
+            [ -n "${tag}" ] || continue
+            if git cat-file -e "${tag}:Cargo.toml" 2>/dev/null \
+                && git cat-file -e "${tag}:crates/core/Cargo.toml" 2>/dev/null \
+                && git cat-file -e "${tag}:src/lib.rs" 2>/dev/null; then
+                printf '%s\n' "${tag}"
+                return 0
+            fi
+        done < <(git tag --list 'v*' --sort=-version:refname --merged HEAD 2>/dev/null || true)
+        return 1
+    }
+
+    if [ "$dry_run" -eq 1 ]; then
+        echo "[ci-local] dry-run plan:"
+        echo "  - prereq checks for target_os=${target_os}"
+        echo "  - just ci-hygiene"
+        echo "  - just check-lockfile"
+        echo "  - just check-large-files"
+        echo "  - just check-template-receipt"
+        echo "  - just press-verify"
+        echo "  - just check-gitleaks"
+        echo "  - just check-committed"
+        echo "  - just deny"
+        echo "  - just check-boundaries"
+        echo "  - just check-unused-deps"
+        echo "  - just lint"
+        echo "  - just typecheck"
+        echo "  - just test"
+        echo "  - just docs-api"
+        echo "  - just check-packaging"
+        echo "  - just lib-check"
+        echo "  - just install-check"
+        echo "  - just install-check web"
+        if has_openapi_changes; then
+            echo "  - just api-breaking"
+        else
+            echo "  - [ci-local] SKIP (openapi unchanged): api-breaking"
+        fi
+        if [ "$target_os" = "linux" ]; then
+            echo "  - just check-features"
+            echo "  - just msrv-check"
+            if semver_tag=$(semver_baseline_tag); then
+                echo "  - just semver-check ${semver_tag}"
+            else
+                echo "  - [ci-local] SKIP (no prior v* release tag): semver-check"
+            fi
+            echo "  - just coverage"
+            echo "  - just docker-web {{app_name}}-serve:ci linux/amd64"
+        else
+            echo "  - [ci-local] SKIP (Linux-only): check-features (ci.yml check runs cargo-hack on ubuntu-latest)"
+            echo "  - [ci-local] SKIP (Linux-only): msrv-check (ci.yml msrv-floor runs on ubuntu-latest)"
+            echo "  - [ci-local] SKIP (Linux-only): semver-check (ci.yml semver-checks runs on ubuntu-latest)"
+            echo "  - [ci-local] SKIP (Linux-only): coverage (ci.yml coverage runs on ubuntu-latest)"
+            echo "  - [ci-local] SKIP (Linux-only): docker-web (ci.yml docker-web builds linux/amd64 container on ubuntu-latest)"
+        fi
+        exit 0
+    fi
+
+    # Prerequisite checks (fail fast with actionable install commands)
+    missing=0
+    require_cmd() {
+        local cmd="$1"
+        local hint="$2"
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            printf '[ci-local] MISSING %s -> %s\n' "$cmd" "$hint" >&2
+            missing=$((missing + 1))
+        fi
+    }
+    require_cmd rustup "make bootstrap"
+    require_cmd cargo "make bootstrap"
+    require_cmd just "make bootstrap"
+    if command -v rustup >/dev/null 2>&1; then
+        installed_components=$(rustup component list --installed)
+        for comp in rustfmt clippy; do
+            if ! grep -q "^${comp}-" <<<"$installed_components"; then
+                printf '[ci-local] MISSING rustup component %s -> rustup component add %s\n' "$comp" "$comp" >&2
+                missing=$((missing + 1))
+            fi
+        done
+        if [ "$target_os" = "linux" ]; then
+            if ! grep -q '^llvm-tools-' <<<"$installed_components"; then
+                printf '[ci-local] MISSING rustup component llvm-tools-preview -> rustup component add llvm-tools-preview\n' >&2
+                missing=$((missing + 1))
+            fi
+            msrv=$(sed -n 's/^rust-version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
+            if [ -n "$msrv" ] && ! rustup toolchain list | grep -qE "^${msrv}([.-]|$)"; then
+                printf '[ci-local] MISSING MSRV toolchain %s -> rustup toolchain install %s --profile minimal --no-self-update\n' "$msrv" "$msrv" >&2
+                missing=$((missing + 1))
+            fi
+        fi
+    fi
+    for entry in \
+        "cargo-nextest:just install-tool cargo-nextest@0.9.146" \
+        "cargo-deny:just install-tool cargo-deny@0.20.2" \
+        "cargo-machete:just install-tool cargo-machete@0.10.1" \
+        "dprint:just install-tool dprint@0.57.4" \
+        "ast-grep:just install-tool ast-grep@0.45.3" \
+        "editorconfig-checker:just install-tool ubi:editorconfig-checker/editorconfig-checker@v4.0.2" \
+        "ryl:just install-tool ryl@0.22.0" \
+        "typos:just install-tool typos-cli@1.50.3" \
+        "actionlint:just install-tool ubi:rhysd/actionlint@v1.7.12" \
+        "zizmor:just install-tool ubi:zizmorcore/zizmor@v1.30.1" \
+        "shellcheck:bash scripts/install-shellcheck.sh" \
+        "mdbook:just install-tool mdbook@0.5.4" \
+        "lychee:just install-tool ubi:lycheeverse/lychee@lychee-v0.24.2" \
+        "gitleaks:just install-tool ubi:gitleaks/gitleaks@v8.30.1"
+    do
+        cmd="${entry%%:*}"
+        hint="${entry#*:}"
+        require_cmd "$cmd" "$hint"
+    done
+    if ! [ -x .venv/bin/press ] && ! command -v press >/dev/null 2>&1 && ! command -v uv >/dev/null 2>&1; then
+        printf '[ci-local] MISSING press / uv -> install uv (https://docs.astral.sh/uv/) for press verify\n' >&2
+        missing=$((missing + 1))
+    fi
+    if git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null 2>&1; then
+        ahead=$(git rev-list --count "origin/main..HEAD")
+        if [ "${ahead}" -gt 0 ]; then
+            require_cmd committed "just install-tool committed@{{committed_version}}"
+        fi
+    fi
+    if has_openapi_changes; then
+        require_cmd oasdiff "install oasdiff {{oasdiff_version}} from https://github.com/oasdiff/oasdiff/releases/tag/{{oasdiff_version}}"
+    fi
+    if [ "$target_os" = "linux" ]; then
+        require_cmd cargo-hack "just install-tool cargo-hack@0.6.46"
+        require_cmd cargo-llvm-cov "just install-tool cargo-llvm-cov@0.9.1"
+        if semver_baseline_tag >/dev/null; then
+            require_cmd cargo-semver-checks "just install-tool cargo-semver-checks@0.51.0"
+        fi
+        if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+            printf '[ci-local] MISSING docker daemon -> install/start Docker for docker-web\n' >&2
+            missing=$((missing + 1))
+        fi
+    fi
+    if [ "$missing" -ne 0 ]; then
+        echo "[ci-local] Aborting: ${missing} required prerequisite(s) missing." >&2
+        exit 1
+    fi
+
+    just ci-hygiene
+    just check-lockfile
+    just check-large-files
+    just check-template-receipt
+    just press-verify
+    just check-gitleaks
+    just check-committed
+    just deny
+    just check-boundaries
+    just check-unused-deps
+    just lint
+    just typecheck
+    just test
+    just docs-api
+    just check-packaging
+    just lib-check
+    just install-check
+    just install-check web
+    if has_openapi_changes; then
+        just api-breaking
+    else
+        echo "[ci-local] SKIP (openapi unchanged): api-breaking"
+    fi
+    if [ "$target_os" = "linux" ]; then
+        just check-features
+        just msrv-check
+        if semver_tag=$(semver_baseline_tag); then
+            just semver-check "${semver_tag}"
+        else
+            echo "[ci-local] SKIP (no prior v* release tag): semver-check"
+        fi
+        just coverage
+        just docker-web {{app_name}}-serve:ci linux/amd64
+    else
+        echo "[ci-local] SKIP (Linux-only): check-features (ci.yml check runs cargo-hack on ubuntu-latest)"
+        echo "[ci-local] SKIP (Linux-only): msrv-check (ci.yml msrv-floor runs on ubuntu-latest)"
+        echo "[ci-local] SKIP (Linux-only): semver-check (ci.yml semver-checks runs on ubuntu-latest)"
+        echo "[ci-local] SKIP (Linux-only): coverage (ci.yml coverage runs on ubuntu-latest)"
+        echo "[ci-local] SKIP (Linux-only): docker-web (ci.yml docker-web builds linux/amd64 container on ubuntu-latest)"
+    fi
+    echo "[ci-local] All ${target_os} CI parity checks passed!"
+
 # Run all read-only workspace quality gates in parallel (py P11; format-check then check-files first per R27/R29)
 [group('test'), group('dev'), group('quick start')]
 [parallel]
@@ -1001,14 +1376,22 @@ alias client-rust := generate-client
 
 # Build the production multi-stage container image for rslbp-serve (R51; GHCR publish via owner 1a-A override in P11)
 [group('web'), group('build')]
-docker-web tag="rslbp-web:dev":
+docker-web tag="rslbp-web:dev" platform="":
     #!/usr/bin/env bash
     set -euo pipefail
     if ! command -v docker >/dev/null 2>&1; then
         echo "docker not found on PATH — install Docker or OrbStack/Colima to build {{tag}}" >&2
         exit 1
     fi
-    docker build -t "{{tag}}" .
+    if ! docker info >/dev/null 2>&1; then
+        echo "docker daemon is not running — start Docker/OrbStack/Colima to build {{tag}}" >&2
+        exit 1
+    fi
+    args=(-t "{{tag}}")
+    if [ -n "{{platform}}" ]; then
+        args=(--platform "{{platform}}" "${args[@]}")
+    fi
+    DOCKER_BUILDKIT=1 docker build "${args[@]}" .
 
 # ================================
 # BLAZE LOCAL ACCELERATOR (OPT-IN)
@@ -1142,10 +1525,18 @@ install-blaze mode="":
 # DOCUMENTATION & API DOCS (R81, R82)
 # ================================
 
-# Build the mdBook documentation site into book/ (R81)
+# Build the mdBook documentation site into book/ (or an explicit dest dir) (R81)
 [group('docs')]
-docs-build:
-    mdbook build
+[positional-arguments]
+docs-build *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest="${1:-}"
+    if [ -n "$dest" ]; then
+        mdbook build --dest-dir "$dest"
+    else
+        mdbook build
+    fi
 
 # Serve the mdBook documentation locally with live reload (R81 F351)
 [group('docs')]
