@@ -338,7 +338,7 @@ jobs:
         id: install-action-tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: dprint@0.57.4,typos@1.50.3,zizmor@1.30.1
+          tool: dprint@0.57.4,typos@1.50.3,zizmor@1.30.1,just@1.58.0
       - name: Install cached checksum-verified hygiene binaries
         id: tools
         uses: ./.github/actions/setup-ci-tools
@@ -346,41 +346,12 @@ jobs:
           tools: ast-grep ryl editorconfig-checker actionlint mdbook shellcheck
       - name: Rust formatting check (R27)
         id: rustfmt
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          rc=0
-          out=$(cargo fmt --all -- --check --verbose 2>&1) || rc=$?
-          grep -v -e '^Formatting ' -e '^Using rustfmt config file ' -e '^Spent ' <<<"$out" || true
-          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
-          if grep -q "can't set" <<<"$out"; then
-            echo "error: rustfmt.toml sets a key this toolchain ignores" >&2
-            exit 1
-          fi
-          root=$(pwd -P)
-          unreached=$(LC_ALL=C comm -23 \
-            <(git ls-files -- '*.rs' ':!research/' | LC_ALL=C sort) \
-            <(sed -n "s|^Formatting $root/||p" <<<"$out" | LC_ALL=C sort -u))
-          if [ -n "$unreached" ]; then
-            printf 'error: tracked .rs files that cargo fmt does not reach:\n%s\n' "$unreached" >&2
-            exit 1
-          fi
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.install-action-tools.outcome == 'success' }}
+        run: just format-check
       - name: Security rules self-test and scan (R31)
         id: security
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          ast-grep test --skip-snapshot-tests
-          summary=$(ast-grep scan --error --inspect summary 2>&1 >/dev/null) || { ast-grep scan --format=github --error; exit 1; }
-          files=$(printf '%s\n' "$summary" | sed -n 's/.*scannedFileCount=\([0-9]*\).*/\1/p')
-          rules=$(printf '%s\n' "$summary" | sed -n 's/.*effectiveRuleCount=\([0-9]*\).*/\1/p')
-          if [ "${files:-0}" -eq 0 ] || [ "${rules:-0}" -eq 0 ]; then
-            echo "security: scanned ${files:-0} files with ${rules:-0} rules" >&2
-            exit 1
-          fi
-          echo "security: ${files} files, ${rules} rules, 0 findings"
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && steps.install-action-tools.outcome == 'success' }}
+        run: just security
       - name: Zizmor static workflow security audit (R08, R20)
         id: zizmor
         if: ${{ !cancelled() && steps.install-action-tools.outcome == 'success' }}
@@ -412,19 +383,19 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           bash scripts/ci-run-parallel.sh "$RUNNER_TEMP/ci-results" -- \
-            "dprint|just check-files|dprint check" \
+            "dprint|just check-files|just check-files" \
             "editorconfig|just check-hygiene|editorconfig-checker" \
             "ryl|just check-hygiene|ryl ." \
             "typos|just check-hygiene|typos --format brief" \
-            "shellcheck|bash scripts/check-shell.sh|bash scripts/check-shell.sh && bash scripts/test-check-shell.sh" \
+            "shellcheck|just check-shell|just check-shell && bash scripts/test-check-shell.sh" \
             "ci-scripts-tests|python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v|python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v" \
             "chain-next-tests|bash scripts/test-chain-next.sh|[ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh" \
             "research-tree|bash scripts/check-research-tree.sh|[ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review" \
             "research-tree-tests|bash scripts/test-check-research-tree.sh|[ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh" \
             "workflow-permissions|bash scripts/check-workflow-permissions.sh|bash scripts/check-workflow-permissions.sh" \
             "action-pin-comments|bash scripts/check-action-pin-comments.sh|bash scripts/check-action-pin-comments.sh" \
-            "mdbook|just docs-build|mdbook build --dest-dir \"\${RUNNER_TEMP}/docs-book\"" \
-            "large-files|just check-large-files|sh scripts/check-large-files.sh --range \"\${BASE_SHA}\" HEAD"
+            "mdbook|just docs-build|just docs-build \"\${RUNNER_TEMP}/docs-book\" # mdbook build" \
+            "large-files|just check-large-files|just check-large-files --range \"\${BASE_SHA}\" HEAD # scripts/check-large-files.sh --range"
       - name: Commit lint (humans) (R38)
         id: commitlint_human
         if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' }}
@@ -543,7 +514,7 @@ jobs:
         id: tools
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: ${{ runner.os == 'Linux' && 'cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0,mold@3.0.0' || 'cargo-nextest@0.9.146' }}
+          tool: ${{ runner.os == 'Linux' && 'cargo-nextest@0.9.146,cargo-deny@0.20.2,cargo-hack@0.6.46,cargo-machete@0.10.1,just@1.58.0,mold@3.0.0' || 'cargo-nextest@0.9.146,just@1.58.0' }}
       # Rust-aware CI cache for $CARGO_HOME and target/ (R10).
       # env-vars ImageOS keys the cache to the runner image generation (Swatinem/rust-cache#341).
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
@@ -565,15 +536,15 @@ jobs:
       - name: Enforce workspace bans, advisories, licenses, and sources (R02)
         id: deny
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
-        run: cargo deny --workspace --all-features check
+        run: just deny
       - name: Detect unused direct dependencies (cargo-machete)
         id: machete
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
-        run: cargo machete --with-metadata --skip-target-dir --skip-patterns research --skip-patterns clients
+        run: just check-unused-deps
       - name: Feature-powerset check on standalone library crates (cargo-hack)
         id: hack
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
-        run: cargo hack check --locked --feature-powerset --depth 2 --lib --examples -p rs-launch-blueprint-core -p rs-launch-blueprint
+        run: just check-features
       - name: Clippy, default features (R28, R30, ubuntu-latest only)
         id: clippy_default
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
@@ -748,7 +719,7 @@ jobs:
         run: cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve
       - name: Rustdoc build (warnings denied) (R82, ubuntu-latest only)
         id: rustdoc
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' && steps.tools.outcome == 'success' }}
         shell: bash
         env:
           RUSTDOCFLAGS: -D warnings
@@ -757,15 +728,20 @@ jobs:
           SURF_WEB: ${{ needs.plan.outputs.web }}
         run: |
           set -euo pipefail
-          if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
-            cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
-            cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
-            cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
-          fi
-          if [ "${SURF_WEB}" = "true" ]; then
-            cargo doc --locked --workspace --no-deps --all-features --document-private-items
+          if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; }; then
+            # Full suite: cargo doc --locked --workspace --no-deps --all-features --document-private-items
+            just docs-api
           else
-            cargo doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --no-deps --all-features --document-private-items
+            if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
+              cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+              cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint
+              cargo doc --locked --no-deps -p rs-launch-blueprint-core -p rs-launch-blueprint --all-features
+            fi
+            if [ "${SURF_WEB}" = "true" ]; then
+              cargo doc --locked --workspace --no-deps --all-features --document-private-items
+            else
+              cargo doc --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --no-deps --all-features --document-private-items
+            fi
           fi
       - name: Write job summary
         if: ${{ !cancelled() }}
@@ -823,10 +799,10 @@ jobs:
           rustup toolchain install "$msrv" --profile minimal --no-self-update
           echo "version=${msrv}" >> "$GITHUB_OUTPUT"
           RUSTUP_TOOLCHAIN="$msrv" rustc --version
-      - name: Install mold fast linker
+      - name: Install mold fast linker and just
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: mold@3.0.0
+          tool: mold@3.0.0,just@1.58.0
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           env-vars: "ImageOS"
@@ -841,15 +817,19 @@ jobs:
           SURF_WEB: ${{ needs.plan.outputs.web }}
         run: |
           set -euo pipefail
-          if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
-            cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
-          fi
-          if [ "${SURF_WEB}" = "true" ]; then
-            cargo check --locked --workspace --all-targets
-            cargo check --locked --workspace --all-targets --all-features
+          if [ "${SURF_WEB}" = "true" ] && { [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; }; then
+            just msrv-check
           else
-            cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets
-            cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --all-features
+            if [ "${SURF_CORE}" = "true" ] || [ "${SURF_ROOT}" = "true" ]; then
+              cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint --no-default-features
+            fi
+            if [ "${SURF_WEB}" = "true" ]; then
+              cargo check --locked --workspace --all-targets
+              cargo check --locked --workspace --all-targets --all-features
+            else
+              cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets
+              cargo check --locked -p rs-launch-blueprint-core -p rs-launch-blueprint -p rs-launch-blueprint-cli --all-targets --all-features
+            fi
           fi
 
   # Tier 2 — PR-time SemVer API check across published library crates (R04, OV-18).
@@ -1063,14 +1043,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Install just
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: just@1.58.0
       - name: Build production rslbp-serve image with BuildKit
         shell: bash
         run: |
           set -euo pipefail
-          # Verified inputs: Dockerfile and .dockerignore (R51).
+          # Verified inputs: Dockerfile and .dockerignore (R51); DOCKER_BUILDKIT=1 --platform linux/amd64.
           test -f Dockerfile
           test -f .dockerignore
-          DOCKER_BUILDKIT=1 docker build --platform linux/amd64 -t rslbp-serve:ci .
+          just docker-web rslbp-serve:ci linux/amd64
       - name: Verify non-root user, healthcheck, /healthz, and SIGTERM exit 143
         shell: bash
         run: |
