@@ -1567,7 +1567,7 @@ fn ai_and_triage_workflows_use_positive_credential_preflight_and_guards() {
     );
 
     // Muse audit-triage (owner 1b-A): credential-preflight gated on META_MUSE_CI_API_KEY,
-    // muse-spark-1.3-contributor, classify_inline_comments: "false".
+    // muse-ember-1.1, classify_inline_comments: "false".
     let audit_triage = read_workflow(&root, "audit-triage.yml");
     for required in [
         "workflows: [weekly-audit]",
@@ -1587,7 +1587,7 @@ fn ai_and_triage_workflows_use_positive_credential_preflight_and_guards() {
         .expect("read muse policy.json");
     let policy_json: serde_json::Value =
         serde_json::from_str(&muse_policy).expect("valid muse policy.json");
-    assert_eq!(policy_json["model"], "muse-spark-1.3-contributor");
+    assert_eq!(policy_json["model"], "muse-ember-1.1");
     assert_eq!(policy_json["organization"], "smorinlabs");
 }
 
