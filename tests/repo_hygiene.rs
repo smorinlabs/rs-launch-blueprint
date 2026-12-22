@@ -300,6 +300,10 @@ patches="$(git log -p $range)" || exit 1
             .args(args)
             .current_dir(if repo.exists() { &repo } else { tmp.path() })
             .env("PATH", &path)
+            .env(
+                "SCAN_SCRIPT",
+                repo_root().join("scripts/scan-pushed-commits.sh"),
+            )
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         for role in ["AUTHOR", "COMMITTER"] {
@@ -321,10 +325,7 @@ patches="$(git log -p $range)" || exit 1
     assert!(git(&["remote", "add", "origin", "../remote.git"]));
     write_executable(
         repo.join(".git/hooks/pre-push"),
-        format!(
-            "#!/bin/sh\nexec bash '{}'\n",
-            repo_root().join("scripts/scan-pushed-commits.sh").display()
-        ),
+        "#!/bin/sh\nexec bash \"$SCAN_SCRIPT\" \"$1\"\n".to_owned(),
     );
     commit("base", "base\n");
     assert!(git(&["push", "origin", "main"]), "a clean first push");
@@ -356,6 +357,11 @@ patches="$(git log -p $range)" || exit 1
         !git(&["push", "../remote.git", "leaky"]),
         "a push to a URL must be scanned too"
     );
+    assert!(git(&["update-ref", "refs/remotes/fork/leaky", "leaky"]));
+    assert!(
+        !git(&["push", "origin", "leaky"]),
+        "a secret that only another remote has must still be blocked"
+    );
     assert!(git(&["push", "origin", ":clean"]), "deleting a branch");
 }
 
@@ -378,7 +384,7 @@ fn lefthook_config_satisfies_r37_and_f161() {
         "scripts/check-large-files.sh --staged",
         "scripts/check-cargo-lock.sh",
         "gitleaks git --pre-commit --staged --no-banner --redact --config .gitleaks.toml .",
-        "bash scripts/scan-pushed-commits.sh",
+        "bash scripts/scan-pushed-commits.sh {1}",
         "committed --fixup --wip --commit-file {1}",
         "editorconfig-checker",
         "ryl",

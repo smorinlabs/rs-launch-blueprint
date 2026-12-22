@@ -73,7 +73,7 @@ pre-push:
   jobs:
     - name: gitleaks
       use_stdin: true
-      run: bash scripts/scan-pushed-commits.sh
+      run: bash scripts/scan-pushed-commits.sh {1}
     - name: test
       run: |
         if [ "${RS_PROJECTS_PREPUSH_TESTS:-0}" = "1" ]; then
