@@ -121,6 +121,8 @@ fn justfile_lists_required_p04_recipes() {
         "deny",
         "check-shell",
         "debug-info",
+        "build",
+        "check-fast",
         "blaze-check",
         "blaze-test",
         "blaze-run",
@@ -520,5 +522,41 @@ fn justfile_boundary_stress_sync_and_doctor_contracts_hold() {
         "`RSLBP_CLIENT_SYNCED=1 just generate-client` failed: stdout={} stderr={}",
         String::from_utf8_lossy(&sync_skip.stdout),
         String::from_utf8_lossy(&sync_skip.stderr)
+    );
+}
+
+/// P14-TS02: `just build` picks a Cargo profile, `just check-fast` runs one lint and one test
+/// pass, and `just coverage` restores the line tables that `[profile.dev]` leaves out.
+#[test]
+fn justfile_build_check_fast_and_coverage_commands_hold() {
+    let dry_run = |args: &[&str]| {
+        let output = Command::new("just")
+            .arg("--dry-run")
+            .args(args)
+            .current_dir(repo_root())
+            .output()
+            .expect("just --dry-run must run");
+        // `just --dry-run` prints the commands to stderr.
+        let commands = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        assert!(
+            output.status.success(),
+            "just --dry-run {args:?} failed: {commands}"
+        );
+        commands
+    };
+
+    assert_eq!(dry_run(&["build"]), "cargo build --locked --profile dev");
+    assert_eq!(
+        dry_run(&["build", "debugging", "--workspace"]),
+        "cargo build --locked --profile debugging --workspace"
+    );
+    assert_eq!(
+        dry_run(&["check-fast"]),
+        "cargo clippy --workspace --all-targets --locked -- -D warnings\n\
+         cargo nextest run --locked --workspace"
+    );
+    assert!(
+        dry_run(&["coverage"]).contains("export CARGO_PROFILE_DEV_DEBUG=line-tables-only"),
+        "`just coverage` must set the debug level that ci.yml's coverage job uses (R35)"
     );
 }
