@@ -29,8 +29,9 @@ subcommands.
 
 ## Build Profiles
 
-`just build <profile>` builds the library, core, and CLI. Add `--workspace` to
-include the web service. Each profile writes to its own folder in `target/`.
+`just build <profile>` builds the library, core, and CLI. To include the web
+service, add `--workspace` after the profile, as in `just build dev --workspace`.
+Each profile writes to its own folder in `target/`.
 
 | Command                | Use it for                                | Output              |
 | ---------------------- | ----------------------------------------- | ------------------- |
