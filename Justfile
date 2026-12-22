@@ -388,7 +388,7 @@ doctor:
         )
     else:
         print(f"[ok]      target/debug is {debug_mib:,} MiB")
-    hook = output_of("git", "rev-parse", "--git-path", "hooks/post-checkout")
+    hook = output_of("git", "rev-parse", "--git-path", "hooks/post-merge")
     if hook and "lefthook" in read_if_exists(hook):
         print("[ok]      cleanup after a version change is installed")
     else:
@@ -709,7 +709,7 @@ check-fast:
 build profile="dev" *args:
     cargo build --locked --profile "$@"
 
-# Remove this workspace's own build output; compiled third-party packages stay
+# Remove this workspace's own build output and the check folders; everyday third-party packages stay
 [group('build'), group('dev')]
 clean:
     python3 scripts/clean_target.py workspace

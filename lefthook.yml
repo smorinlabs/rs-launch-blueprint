@@ -81,14 +81,10 @@ pre-push:
           echo "pre-push tests skipped (opt-in: RS_PROJECTS_PREPUSH_TESTS=1)"
         fi
 
-# When a pull, rebase, or branch switch changes the project version, remove this workspace's old
-# build output. `|| true` matters: Git reports a failed post-checkout hook as a failed checkout.
+# When a pull changes the project version, remove this workspace's old build output. Don't do this
+# after a checkout too: that hook runs the commands of the branch you switch to, so looking at an
+# untrusted branch would run its code.
 post-merge:
   jobs:
     - name: clean-old-version
-      run: python3 scripts/clean_target.py version ORIG_HEAD HEAD || true
-
-post-checkout:
-  jobs:
-    - name: clean-old-version
-      run: python3 scripts/clean_target.py version {1} {2} || true
+      run: python3 scripts/clean_target.py version ORIG_HEAD HEAD

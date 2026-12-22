@@ -30,7 +30,7 @@
 
 **Pull request 2: cleanup**
 - [x] [P14-TS04] Test the version-change hook, the cleanup commands, local CI's settings, and the worktree list
-- [x] [P14-T06] Remove old workspace output when a pull or branch switch changes the version
+- [x] [P14-T06] Remove old workspace output when a pull changes the version (not on a branch switch, which would run that branch's own hook commands)
 - [x] [P14-T07] Add `just clean` and `just clean-all`
 - [x] [P14-T08] Run `just ci-local` in its own `target/ci-local` folder, and delete it when the run passes
 - [x] [P14-T09] Show the size of `target/debug` and any leftover worktrees in `just doctor`

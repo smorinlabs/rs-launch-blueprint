@@ -64,9 +64,9 @@ platform (`--target`) alone; use `just clean-all` for those.
 `just clean` and `just clean-all` wait for a running build. Plain `cargo clean`
 does not, and can break one.
 
-- **After a version change:** once Git hooks are installed, a pull, rebase, or
-  branch switch that changes the project version removes this project's old
-  output. Compiled third-party packages stay.
+- **After a version change:** once Git hooks are installed, a pull that changes
+  the project version removes this project's old output. Compiled third-party
+  packages stay. After a rebase or a branch switch, run `just clean` yourself.
 - **Local CI:** `just ci-local` builds in `target/ci-local`. A pass deletes that
   folder. A failure keeps it, so a retry is fast.
 - **Worktrees:** each has its own `target/`. Don't share one between worktrees,
@@ -91,9 +91,10 @@ does not, and can break one.
   `just test` run when `RS_PROJECTS_PREPUSH_TESTS=1` is set (skipped by default
   so pushes remain fast; `cargo clippy` runs in `pre-commit` under
   `tags: [compiles]`).
-- **`post-merge` and `post-checkout`:** remove this project's old build output
-  when the project version changes (see [Disk Use](#disk-use)). They skip the
-  cleanup while a build is running, and never make a Git command fail.
+- **`post-merge`:** removes this project's old build output when a pull changes
+  the project version (see [Disk Use](#disk-use)). It skips the cleanup while a
+  build is running, and never makes a pull fail. There is no `post-checkout`
+  hook, because it would run the commands of any branch you switch to.
 
 Run the entire pre-commit suite across all tracked files at any time:
 

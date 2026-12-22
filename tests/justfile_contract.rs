@@ -705,7 +705,7 @@ fn commit_all(repo: &Path, message: &str) {
     git(repo, &["commit", "--quiet", "--message", message]);
 }
 
-/// What the Git hooks in `lefthook.yml` run after a pull, a rebase, or a branch switch.
+/// What the `post-merge` hook in `lefthook.yml` runs after a pull.
 fn clean_after_move(repo: &Path, old: &str, new: &str) -> String {
     run_ok(isolated_command("python3", repo).args(["scripts/clean_target.py", "version", old, new]))
 }
@@ -745,14 +745,6 @@ fn just_clean_and_the_version_hook_keep_outside_packages() {
     let text = clean_after_move(&repo, "HEAD~1", "HEAD");
     assert!(text.contains("version changed"), "{text}");
     assert_eq!(rebuilt(), [true, false], "new version: only `demo` goes");
-
-    let unknown_commit = "0".repeat(40);
-    clean_after_move(&repo, &unknown_commit, "HEAD");
-    assert_eq!(
-        rebuilt(),
-        [false, false],
-        "a new worktree has no old commit"
-    );
 
     let check_folders = ["lib-check", "install-check", "llvm-cov-target", "ci-local"];
     for folder in check_folders {

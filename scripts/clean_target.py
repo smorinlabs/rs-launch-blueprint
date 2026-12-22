@@ -7,10 +7,10 @@ It deletes only through `cargo clean`, and only in folders that Cargo made. Run 
 workspace root:
 
     clean_target.py workspace         Remove this workspace's own output in every profile,
-                                      plus the folders that single checks build in.
-                                      Compiled third-party packages stay.
+                                      plus the whole folders that single checks build in.
+                                      Third-party packages of everyday builds stay.
     clean_target.py all               Remove everything.
-    clean_target.py version OLD NEW   For git hooks. Remove this workspace's own output if the
+    clean_target.py version OLD NEW   For a git hook. Remove this workspace's own output if the
                                       project version differs between two commits. Skip it if
                                       a build is running, so git never waits.
 """

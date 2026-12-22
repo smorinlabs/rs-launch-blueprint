@@ -296,15 +296,17 @@ fn lefthook_config_satisfies_r37_and_f161() {
         "actionlint",
         "RS_PROJECTS_PREPUSH_TESTS",
         "post-merge:",
-        "python3 scripts/clean_target.py version ORIG_HEAD HEAD || true",
-        "post-checkout:",
-        "python3 scripts/clean_target.py version {1} {2} || true",
+        "python3 scripts/clean_target.py version ORIG_HEAD HEAD",
     ] {
         assert!(
             text.contains(required),
             "lefthook.yml missing required R37/R27/R28/R29/R31/R32/R38/R39/R40/R41/R14 entry `{required}`"
         );
     }
+    assert!(
+        !text.contains("post-checkout:"),
+        "switching to a branch must not run that branch's own commands"
+    );
 
     // Interim .githooks/pre-commit is replaced by lefthook.yml.
     assert!(
