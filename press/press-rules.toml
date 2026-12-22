@@ -16,9 +16,6 @@ keep_names = [
 # `<repo>-${ver}`), and UPPERCASE env prefixes.
 substring_rewrite_fields = ["app_name", "app_name_upper", "repo_name"]
 extra_exclude_files = [
-    # Stamped projects install ryl from the template's own public recipe, so its address must stay.
-    ".flox/env/manifest.toml",
-    ".flox/env/manifest.lock",
     "Cargo.lock",
     "README.md",
     "docs/POST_INIT.md",
@@ -75,10 +72,6 @@ reason = "template acceptance workflow; its test harness is removed in stamped p
 [[remove]]
 file = ".github/workflows/update-contributors.yml"
 reason = "secret-gated template maintenance workflow; stamped projects opt in via docs/PROJECT_SETUP.md"
-
-[[remove]]
-file = "nix/ryl/flake.nix"
-reason = "Flox recipe published by the template; stamped projects use it by address"
 
 [[remove]]
 file = ".contributors.yml"

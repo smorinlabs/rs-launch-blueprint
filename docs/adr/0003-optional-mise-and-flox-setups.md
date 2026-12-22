@@ -49,4 +49,7 @@ as `.tool-versions`, are still not allowed, because the check does not read them
   not support Intel Macs, because `ryl` has no release for them.
   `.editorconfig-checker.json` no longer names a version: Flox's build reports `4.0.2` and the
   official one `v4.0.2`, and the file accepts only one spelling.
+- **Projects made from this template:** Stamping rewrites the recipe's address to the new project,
+  which has no such commit yet. `flox activate` fails there until someone does the one-time step in
+  the Post-Initialization Notes. mise and the drift check work right away.
 - **Reversal:** Delete `mise.toml`, `.flox/`, `nix/`, the check, and its tests.

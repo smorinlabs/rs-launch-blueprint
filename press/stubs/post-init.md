@@ -15,3 +15,7 @@ Complete the remaining human-only repository configuration in
    with squash merges disabled (`allow_squash_merge=false`).
 5. Replace the starter `README.md`, `PROJECTS.md`, and `.github/SECURITY.md`
    with project-specific details.
+6. If you use Flox: after the first push, replace the commit in the `ryl.flake`
+   line of `.flox/env/manifest.toml` with one from this repository, run
+   `flox activate` once, and commit both files in `.flox/env/`. Until then,
+   `flox activate` cannot find the recipe for `ryl`.

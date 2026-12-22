@@ -21,7 +21,7 @@
 - [x] [P15-T01] Publish a Flox recipe for `ryl`, and install it by its GitHub address
 - [x] [P15-T02] Add `mise.toml` and the Flox environment
 - [x] [P15-T03] Add `just check-tool-drift`, and run it in `just check` and CI
-- [x] [P15-T04] Keep the recipe's address, and drop the recipe itself, in projects made from the template
+- [x] [P15-T04] Give projects made from the template their own recipe, and document the one step that Flox users need after the first push
 - [x] [P15-T05] Record the decision and document both setups
 - [ ] Regression Test Status
 

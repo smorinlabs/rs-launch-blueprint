@@ -53,7 +53,7 @@ To change a tool's version:
    neither mise nor Flox, and also runs in `just check` and CI.
 
 `ryl` isn't in Flox's catalog, so `.flox/env/manifest.toml` points to a small
-recipe, `nix/ryl/flake.nix` in the template repository, at a fixed commit. To
+recipe in this repository, `nix/ryl/flake.nix`, at a fixed commit. To
 update it, change the recipe, push it, and use the new commit in the manifest.
 
 ## Build Profiles
