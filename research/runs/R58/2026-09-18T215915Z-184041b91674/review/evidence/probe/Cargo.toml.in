@@ -6,8 +6,10 @@ rust-version = "1.96"
 publish = false
 
 [dependencies]
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+# Exact pins (DR-3): the build PASS line below labels these versions, so they
+# are asserted by construction, and probe/Cargo.lock pins the transitive tree.
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 log = "0.4"
 tracing-log = "0.2"
 secrecy = "0.10.3"

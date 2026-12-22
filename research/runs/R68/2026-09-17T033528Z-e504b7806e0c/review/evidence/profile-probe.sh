@@ -6,11 +6,28 @@
 # ${TMPDIR} and deletes on exit. It builds NOTHING inside the repository and
 # writes nothing outside its own temporary directory.
 #
-# Reproduction rule: every `SIZE`, `DELTA`, `BACKTRACE` and `ASSERT` line
-# reproduces byte-for-byte on a rerun at the same toolchain. Every `TIME` line
-# is wall-clock seconds on a shared machine and does NOT reproduce; the only
-# build-time claims DECISION.md makes from them are the two separations that
-# exceed the noise floor stated there.
+# Reproduction rule (revision 2, measured rather than assumed; DECISION.md,
+# `## Empirical check`, states the evidence). An independent rerun at the pinned
+# toolchain with the committed lockfile reproduces every `ASSERT` outcome
+# (ok / FAIL) and every `BACKTRACE` line exactly, and every `DELTA` to within
+# the tolerance DECISION.md states. It does NOT promise byte-identical `SIZE`
+# lines: sizes also depend on the toolchain's distribution (Homebrew and rustup
+# builds of one rustc version differ) and on the build's absolute paths. `ASSERT`
+# lines embed percentages, so compare their outcomes, not their text. Every
+# `TIME` line is wall-clock seconds on a shared machine and does NOT reproduce.
+#
+# Toolchain. The committed log was produced by the Homebrew build of the pinned
+# version (`brew install rust`). The script uses `rustc`/`cargo` from PATH, or,
+# when R68_TOOLCHAIN is set, `rustup run "$R68_TOOLCHAIN"` (install it first
+# with `rustup toolchain install <version>`). It refuses any other version
+# unless R68_TOOLCHAIN_OVERRIDE=1, which runs at whatever toolchain is selected
+# and labels the whole log as a NEW measurement rather than a comparison with
+# the committed log (DECISION.md re-verify trigger 4).
+#
+# Dependency graph. The whole graph is pinned by `profile-probe.Cargo.lock`
+# beside this script; every cargo call runs `--locked`. R68_REGENERATE_LOCK=1
+# re-resolves the graph from crates.io and rewrites that file instead of
+# reading it — a new graph, and therefore a new measurement.
 #
 # Needs: network once (`cargo fetch`), then every build runs `--offline`.
 # Needs no `.git`, so it runs from a clean `git archive HEAD` extraction.
@@ -21,30 +38,47 @@ GREP=/usr/bin/grep
 AWK=/usr/bin/awk
 STRIP=/usr/bin/strip
 STAT=/usr/bin/stat
+SHASUM=/usr/bin/shasum
 
-PINNED_RUSTC="rustc 1.98.0"
-PINNED_CARGO="cargo 1.98.0"
+PINNED_VERSION="1.98.1"
+PINNED_DIST="Homebrew"
+HERE=$(cd "$(dirname "$0")" && pwd)
+LOCKFILE="${HERE}/profile-probe.Cargo.lock"
+
+if [ -n "${R68_TOOLCHAIN:-}" ]; then
+  rustc() { rustup run "$R68_TOOLCHAIN" rustc "$@"; }
+  cargo() { rustup run "$R68_TOOLCHAIN" cargo "$@"; }
+  SELECTED="rustup run ${R68_TOOLCHAIN}"
+else
+  SELECTED="PATH ($(command -v rustc))"
+fi
 
 echo "=== R68 profile probe ==="
 echo "date(UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "toolchain selected by: ${SELECTED}"
 echo "rustc: $(rustc -V)"
 echo "cargo: $(cargo -V)"
+rustc -vV | "$GREP" -E '^(commit-hash|host|LLVM version):' | /usr/bin/sed 's/^/rustc -vV /'
 echo "os: $(sw_vers -productName) $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
 echo "arch: $(uname -m)"
 echo "cpu: $(sysctl -n machdep.cpu.brand_string)"
 echo
 
 # A check that cannot fail is not evidence: refuse to produce figures at a
-# toolchain other than the one the decision names.
-if ! rustc -V | "$GREP" -q -- "$PINNED_RUSTC"; then
-  echo "ASSERT FAIL: rustc is not ${PINNED_RUSTC}" >&2
+# toolchain other than the one the decision names, unless the run is labelled
+# as a new measurement.
+if rustc -V | "$GREP" -q -- "^rustc ${PINNED_VERSION} " &&
+  cargo -V | "$GREP" -q -- "^cargo ${PINNED_VERSION} "; then
+  echo "ASSERT ok   toolchain is the pinned rustc ${PINNED_VERSION} / cargo ${PINNED_VERSION}"
+  if ! rustc -V | "$GREP" -q -- "(${PINNED_DIST})"; then
+    echo "NOTE        distribution is not ${PINNED_DIST}, the committed log's; expect SIZE lines to differ, DELTA within tolerance"
+  fi
+elif [ "${R68_TOOLCHAIN_OVERRIDE:-0}" = "1" ]; then
+  echo "UNPINNED RERUN — rustc is not ${PINNED_VERSION}; this log is a NEW measurement, not a comparison with the committed log"
+else
+  echo "ASSERT FAIL: rustc/cargo is not ${PINNED_VERSION}. Install it with \`rustup toolchain install ${PINNED_VERSION}\` and rerun with R68_TOOLCHAIN=${PINNED_VERSION}, or set R68_TOOLCHAIN_OVERRIDE=1 to take a new, labelled measurement" >&2
   exit 1
 fi
-if ! cargo -V | "$GREP" -q -- "$PINNED_CARGO"; then
-  echo "ASSERT FAIL: cargo is not ${PINNED_CARGO}" >&2
-  exit 1
-fi
-echo "ASSERT ok   toolchain is the pinned ${PINNED_RUSTC} / ${PINNED_CARGO}"
 echo
 
 PROBE_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/r68-probe.XXXXXX")
@@ -211,11 +245,23 @@ RS
 
 cd "$PROBE_ROOT"
 
-echo "--- resolving and fetching the dependency tree (the only online step) ---"
-cargo generate-lockfile >/dev/null 2>&1
-cargo fetch --quiet
-DEPS_DEFAULT=$(cargo tree --edges normal --prefix none --offline 2>/dev/null | sort -u | "$GREP" -c .)
-DEPS_ALL=$(cargo tree --edges normal --prefix none --all-features --offline 2>/dev/null | sort -u | "$GREP" -c .)
+echo "--- fetching the pinned dependency tree (the only online step) ---"
+if [ "${R68_REGENERATE_LOCK:-0}" = "1" ]; then
+  cargo generate-lockfile >/dev/null 2>&1
+  cp Cargo.lock "$LOCKFILE"
+  echo "REGENERATED profile-probe.Cargo.lock from crates.io — a new graph, so this log is a NEW measurement"
+elif [ -f "$LOCKFILE" ]; then
+  cp "$LOCKFILE" Cargo.lock
+else
+  echo "ASSERT FAIL: ${LOCKFILE} is absent; restore it, or set R68_REGENERATE_LOCK=1 to take a new measurement" >&2
+  exit 1
+fi
+echo "lockfile: profile-probe.Cargo.lock sha256 $("$SHASUM" -a 256 Cargo.lock | cut -d " " -f 1)"
+cargo fetch --locked --quiet
+DEPS_DEFAULT=$(cargo tree --locked --edges normal --prefix none --offline 2>/dev/null | sort -u | "$GREP" -c .)
+DEPS_ALL=$(cargo tree --locked --edges normal --prefix none --all-features --offline 2>/dev/null | sort -u | "$GREP" -c .)
+LOCKED_PKGS=$("$GREP" -c '^name = ' Cargo.lock)
+echo "packages pinned in the lockfile (all features, all targets): ${LOCKED_PKGS}"
 echo "probe dependency tree, unique lines of cargo tree: default=${DEPS_DEFAULT} all-features=${DEPS_ALL}"
 echo "resolved versions of the named direct dependencies:"
 for c in anyhow clap serde serde_json thiserror tracing tracing-subscriber axum tokio; do
@@ -238,7 +284,7 @@ build_row() {
     args+=(--config "profile.release.${kv}")
   done
   s0=$SECONDS
-  CARGO_TARGET_DIR="$td" cargo build --release --offline --quiet --features web ${args[@]+"${args[@]}"}
+  CARGO_TARGET_DIR="$td" cargo build --release --locked --offline --quiet --features web ${args[@]+"${args[@]}"}
   clean=$((SECONDS - s0))
   size=$("$STAT" -f%z "${td}/release/rslbp")
   cp "${td}/release/rslbp" "${PROBE_ROOT}/strip_probe"
@@ -388,11 +434,11 @@ echo
 echo "--- incremental cost: touch src/main.rs, rebuild the two profiles that were kept ---"
 touch src/main.rs
 s0=$SECONDS
-CARGO_TARGET_DIR="${PROBE_ROOT}/t_baseline__release_defaults_" cargo build --release --offline --quiet --features web
+CARGO_TARGET_DIR="${PROBE_ROOT}/t_baseline__release_defaults_" cargo build --release --locked --offline --quiet --features web
 printf 'TIME %-38s %4s s bin-only rebuild (wall clock, does not reproduce)\n' 'baseline (release defaults)' "$((SECONDS - s0))"
 touch src/main.rs
 s0=$SECONDS
-CARGO_TARGET_DIR="${PROBE_ROOT}/t_fat_cu1__recommended_" cargo build --release --offline --quiet --features web \
+CARGO_TARGET_DIR="${PROBE_ROOT}/t_fat_cu1__recommended_" cargo build --release --locked --offline --quiet --features web \
   --config 'profile.release.lto="fat"' --config 'profile.release.codegen-units=1'
 printf 'TIME %-38s %4s s bin-only rebuild (wall clock, does not reproduce)\n' 'fat+cu1 (recommended)' "$((SECONDS - s0))"
 echo

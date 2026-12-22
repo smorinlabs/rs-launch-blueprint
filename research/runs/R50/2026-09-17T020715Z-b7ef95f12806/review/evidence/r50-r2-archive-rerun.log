@@ -9,6 +9,10 @@ PASS archive/extraction-has-no-git (no <SCRATCH>/tree/.git)
 PASS archive/inner-check-is-committed-and-executable (research/runs/R50/2026-09-17T020715Z-b7ef95f12806/review/evidence/r50-check.sh)
 INFO archive/inner-check-sha256 = bdd7bc3c3c0e7fb025b92382342403cd32250da074c150496537a90ad6d55a39
 PASS archive/inner-check-matches-the-working-tree
+INFO archive/just-direct-binary = /Users/stevemorin/bin/just
+PASS archive/just-direct-binary-resolves (/Users/stevemorin/bin/just)
+PASS archive/just-version-under-clean-home (exit 0)
+INFO archive/just-version = just 1.57.0
 
 --- running the archived check with $HOME pointed at an empty directory ---
 ==============================================================
@@ -16,8 +20,8 @@ R50 install-smoke-test — empirical check
 ==============================================================
 
 --- Phase A — toolchain and host identity -------------------
-cargo 1.98.0 (797e8a9bc 2026-08-05) (Homebrew)
-rustc 1.98.0 (88d9e12ae 2026-08-18) (Homebrew)
+cargo 1.98.1 (797e8a9bc 2026-08-05) (Homebrew)
+rustc 1.98.1 (48a229cea 2026-09-01) (Homebrew)
 just 1.57.0
 Darwin arm64
 ProductName:		macOS

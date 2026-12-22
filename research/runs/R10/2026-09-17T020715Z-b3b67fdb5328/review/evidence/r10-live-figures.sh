@@ -18,15 +18,24 @@
 # than as a defect. The three RustSec HTTP statuses and the crates.io
 # `yanked` field are the only values here expected to be stable.
 #
-# Retrieval date: 2026-09-17 (UTC). gh reads its own credential; no token value
-# is printed, echoed or written to any file.
+# Retrieval date: derived at execution from `date -u`, so every run — the log
+# line and every snapshot's `retrieved` field — carries the date its values were
+# actually fetched. A rerun therefore carries its own date; compare the
+# `retrieved` fields before comparing values. gh reads its own credential; no
+# token value is printed, echoed or written to any file.
 
 set -u
 set -o pipefail
 
 GREP=/usr/bin/grep
-RETRIEVED='2026-09-17 (UTC)'
-OUT=$(cd -- "$(dirname -- "$0")" && pwd)/figures
+RETRIEVED="$(date -u '+%Y-%m-%d (UTC)')"
+# Safe-rerun override (revision 3): reruns MUST NOT execute this script by its
+# real path with the default OUT, because that rewrites the committed 2026-09-17
+# snapshots in place. Either set R10_FIGURES_OUT to a scratch directory, or run
+# a copy of the whole evidence directory from /tmp (see the decision's
+# "Revision-3 rerun" paragraph). Confirm afterwards with
+# `git diff --stat -- <run>/review/evidence/figures/` that nothing changed.
+OUT="${R10_FIGURES_OUT:-$(cd -- "$(dirname -- "$0")" && pwd)/figures}"
 mkdir -p "$OUT"
 
 hr() { printf '\n===== %s =====\n' "$1"; }

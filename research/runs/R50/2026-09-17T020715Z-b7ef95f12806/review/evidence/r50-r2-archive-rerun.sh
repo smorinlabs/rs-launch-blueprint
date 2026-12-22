@@ -16,6 +16,14 @@
 # do; if the F222 ledger correction this decision proposes is ever applied, the
 # inner phase-D assertions change and this log is expected to change with them.
 #
+# Revision 3 (empirical finding E-1): the inner check's Phase A runs bare
+# `just --version`. Under the empty-$HOME run below, a version-manager shim
+# first on PATH refuses to run (untrusted per-user config) and prints error
+# lines the retained log does not have. The wrapper therefore resolves the
+# first `just` on PATH that answers `--version` under the empty HOME, asserts
+# it, and pins it at the head of the inner run's PATH. `r50-check.sh` itself
+# is untouched by this fix.
+#
 # Every assertion prints `PASS <name>` or `FAIL <name>`; the script exits
 # non-zero if any assertion failed.
 
@@ -97,9 +105,39 @@ else
   fail "archive/inner-check-matches-the-working-tree (archived ${inner_sha%% *}, working tree ${tree_sha%% *})"
 fi
 
+# E-1: resolve a `just` that works under the empty HOME the inner check runs
+# with. Every candidate on PATH is probed under exactly that condition, so no
+# tool-specific knowledge is baked in: a shim that needs per-user config trust
+# fails the probe and is skipped.
+JUST_BIN=""
+_ifs_save="$IFS"; IFS=:
+for _d in $PATH; do
+  IFS="$_ifs_save"
+  [ -z "$_d" ] && _d="."
+  if [ -x "$_d/just" ] && HOME="$SCRATCH/nohome" "$_d/just" --version >/dev/null 2>&1; then
+    JUST_BIN="$_d/just"
+    break
+  fi
+  IFS=:
+done
+IFS="$_ifs_save"
+printf 'INFO archive/just-direct-binary = %s\n' "${JUST_BIN:-<none found on PATH>}"
+if [ -n "$JUST_BIN" ]; then
+  printf 'PASS archive/just-direct-binary-resolves (%s)\n' "$JUST_BIN"
+  just_version="$(HOME="$SCRATCH/nohome" "$JUST_BIN" --version 2>&1)"
+  assert_status "archive/just-version-under-clean-home" 0 "$?"
+  printf 'INFO archive/just-version = %s\n' "$just_version"
+  mkdir -p "$SCRATCH/bin"
+  ln -s "$JUST_BIN" "$SCRATCH/bin/just"
+  INNER_PATH="$SCRATCH/bin:$PATH"
+else
+  fail "archive/just-direct-binary-resolves (no clean-HOME just on PATH)"
+  INNER_PATH="$PATH"
+fi
+
 echo
 echo "--- running the archived check with \$HOME pointed at an empty directory ---"
-HOME="$SCRATCH/nohome" "$SCRATCH/tree/$REL" > "$SCRATCH/out.txt" 2>&1
+PATH="$INNER_PATH" HOME="$SCRATCH/nohome" "$SCRATCH/tree/$REL" > "$SCRATCH/out.txt" 2>&1
 inner_status=$?
 norm < "$SCRATCH/out.txt"
 

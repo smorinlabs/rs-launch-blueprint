@@ -101,8 +101,25 @@ for v in d["versions"]:
 PY
 }
 
+# newest_asof FILE DATE -> "num created_at" of the newest non-yanked version whose
+# created_at date is on or before DATE (versions are listed newest first); prints
+# nothing when no version qualifies or the payload is paginated (truncated).
+newest_asof() {
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+if (d.get("meta") or {}).get("next_page") is None:
+    for v in d["versions"]:
+        if not v["yanked"] and v["created_at"][:10] <= sys.argv[2]:
+            print("%s %s" % (v["num"], v["created_at"]))
+            break
+PY
+}
+
 note "C0 environment"
 printf 'retrieval date for every figure below: %s\n' "$RETRIEVED"
+printf 'VOLATILE (not asserted): this run fetched its payloads on %s; the EF4 versions are asserted as of %s\n' \
+  "$(date -u +%Y-%m-%d)" "$RETRIEVED"
 curl --version | head -1
 python3 --version
 printf 'gh authenticated: '
@@ -214,10 +231,13 @@ for pair in "cargo_metadata:0.23.1" "cargo-depgraph-check:0.1.0" "dep_graph_rs:0
   name=${pair%%:*}
   want=${pair##*:}
   f=$(crate_snapshot "$name")
-  got=$(jget "$f" 'd["crate"]["newest_version"]')
-  eq "EF4-$name" "newest version of $name" "$got" "$want"
-  printf '  VOLATILE (not asserted), %s: %s recent_downloads=%s downloads=%s\n' \
-    "$RETRIEVED" "$name" \
+  fv=$(versions_snapshot "$name")
+  # Time-bound (revision 3, finding EA-3): the newest non-yanked version published
+  # on or before the retrieval date, so a later release cannot move the figure.
+  asof=$(newest_asof "$fv" "$RETRIEVED")
+  eq "EF4-$name" "newest non-yanked version of $name with created_at <= ${RETRIEVED}T23:59:59Z" "${asof%% *}" "$want"
+  printf '  VOLATILE (not asserted): %s newest version today=%s recent_downloads=%s downloads=%s\n' \
+    "$name" "$(jget "$f" 'd["crate"]["newest_version"]')" \
     "$(jget "$f" 'd["crate"]["recent_downloads"]')" \
     "$(jget "$f" 'd["crate"]["downloads"]')"
 done

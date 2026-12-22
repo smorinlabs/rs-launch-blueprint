@@ -40,6 +40,7 @@
 set -euo pipefail
 
 GREP=/usr/bin/grep
+ACTIONLINT=/opt/homebrew/bin/actionlint
 PASSED=0
 FAILURES=0
 SKIPPED=0
@@ -131,8 +132,8 @@ echo "evidence dir: $EVIDENCE_DIR"
 echo "binaries:"
 echo "  /usr/bin/grep: $("$GREP" --version | head -1)"
 echo "  python3: $(python3 --version 2>&1)"
-if command -v actionlint > /dev/null 2>&1; then
-  echo "  actionlint: $(command -v actionlint) version $(actionlint --version | head -1)"
+if [ -x "$ACTIONLINT" ]; then
+  echo "  actionlint: $ACTIONLINT version $("$ACTIONLINT" --version | head -1)"
 else
   echo "  actionlint: ABSENT"
 fi
@@ -472,7 +473,7 @@ assert_contains X15 "$WORK/connector.txt" 'Mention @codex in your pull request t
 # L — actionlint over the committed fixtures. The three controls are what make
 #     the two clean results evidence rather than decoration.
 # ---------------------------------------------------------------------------
-if command -v actionlint > /dev/null 2>&1; then
+if [ -x "$ACTIONLINT" ]; then
   LINTDIR="$WORK/.github/workflows"
   mkdir -p "$LINTDIR"
   cp "$EVIDENCE_DIR"/candidate-codex-code-review.yml \
@@ -482,7 +483,7 @@ if command -v actionlint > /dev/null 2>&1; then
     "$EVIDENCE_DIR"/control-misspelled-output.yml "$LINTDIR/"
   lint_one() { # lint_one <basename> <outfile> -> prints the exit status
     local rc=0
-    (cd "$WORK" && actionlint -no-color -oneline ".github/workflows/$1" > "$2" 2>&1) || rc=$?
+    (cd "$WORK" && "$ACTIONLINT" -no-color -oneline ".github/workflows/$1" > "$2" 2>&1) || rc=$?
     echo "$rc"
   }
 

@@ -146,10 +146,11 @@ PASS entries under .devcontainer in the ts pinned tree (expected 0, got 0; count
 ========== 8 · Practice: how many well-regarded Rust projects ship a devcontainer ==========
 
 --- 8a · .devcontainer directory presence, one HTTP status per repository ---
+BurntSushi/ripgrep 404
+SeaQL/sea-orm 404
 astral-sh/ruff 200
 astral-sh/uv 404
 biomejs/biome 200
-BurntSushi/ripgrep 404
 bytecodealliance/wasmtime 404
 clap-rs/clap 404
 denoland/deno 200
@@ -167,7 +168,6 @@ rust-lang/rust-analyzer 404
 rust-lang/rustlings 404
 rust-lang/rustup 404
 rustdesk/rustdesk 404
-SeaQL/sea-orm 404
 serde-rs/serde 404
 sharkdp/bat 404
 starship/starship 404

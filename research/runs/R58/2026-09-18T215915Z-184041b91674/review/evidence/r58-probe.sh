@@ -4,8 +4,11 @@
 #
 # The probe is built under a directory this script creates inside $TMPDIR and
 # deletes on exit, so no target/ tree and no nested git repository is ever
-# written into this repository. probe/main.rs and probe/Cargo.toml.in are the
-# committed inputs; nothing here builds any part of the recommended template.
+# written into this repository. probe/main.rs, probe/Cargo.toml.in and
+# probe/Cargo.lock are the committed inputs; nothing here builds any part of
+# the recommended template. CARGO_TARGET_DIR is pinned to the scratch
+# directory (EC-2) so a machine-wide setting cannot move the binary out from
+# under the hardcoded run path.
 set -euo pipefail
 
 GREP=/usr/bin/grep
@@ -40,14 +43,16 @@ if ! command -v cargo > /dev/null 2>&1; then
 fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/r58probe.XXXXXX")"
+export CARGO_TARGET_DIR="$WORK/target"
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 mkdir -p "$WORK/src"
 cp "$HERE/probe/Cargo.toml.in" "$WORK/Cargo.toml"
+cp "$HERE/probe/Cargo.lock" "$WORK/Cargo.lock"
 cp "$HERE/probe/main.rs" "$WORK/src/main.rs"
 
 echo "== build =="
-if ! ( cd "$WORK" && cargo build --quiet ); then
+if ! ( cd "$WORK" && cargo build --locked --quiet ); then
   bad "probe builds on this toolchain"
   echo; echo "PASS=$PASS FAIL=$FAIL SKIP=$SKIP TOTAL=$((PASS+FAIL+SKIP))"
   exit 1
@@ -55,7 +60,10 @@ fi
 ok "probe builds on this toolchain (tracing 0.1.44 + tracing-subscriber 0.3.23, edition 2024, rust-version 1.96)"
 BIN="$WORK/target/debug/r58probe"
 OUT="$WORK/out"; mkdir -p "$OUT"
-run() { "$BIN" "$1" > "$OUT/$1.stdout" 2> "$OUT/$1.stderr"; }
+# A scenario binary that cannot run records a FAIL and the run continues, so
+# the summary line is always printed (EC-2). The || guard also keeps set -e
+# from aborting the script before the accounting below.
+run() { "$BIN" "$1" > "$OUT/$1.stdout" 2> "$OUT/$1.stderr" || bad "$1: binary did not run (exit $?)"; }
 
 echo
 echo "== S1  stock Format<Json> vs a redacting FormatFields =="
@@ -99,6 +107,15 @@ cat "$OUT/second-init.stdout"
 assert_has   "S4a the first try_init() succeeds" "$OUT/second-init.stdout" 'FIRST_IS_OK=true'
 assert_has   "S4b the second try_init() is Err, not a panic and not a takeover" \
              "$OUT/second-init.stdout" 'SECOND_IS_ERR=true'
+
+echo
+echo "== S4b a host that installed only a log logger (partial install) =="
+run partial-host
+cat "$OUT/partial-host.stdout"
+assert_has   "S4c try_init() is Err when the log bridge is already owned" \
+             "$OUT/partial-host.stdout" 'TRY_INIT_IS_ERR=true'
+assert_has   "S4d the dispatcher is installed anyway, so Err alone cannot mean HostOwned" \
+             "$OUT/partial-host.stdout" 'PARTIAL-HOST-EVENT'
 
 echo
 echo "== S5  reload::Layer swaps the filter after installation =="
@@ -165,13 +182,13 @@ tree_count() { # $1 = label, $2 = dependency block
   ( cd "$d" && cargo tree -e normal --prefix none --quiet ) \
     | sed 's/ (\*)$//' | sort -u | "$GREP" -vc "^t_$1 " || true
 }
-CORE=$(tree_count core 'tracing = { version = "0.1.44", default-features = false, features = ["std"] }')
-FACADE=$(tree_count facade 'tracing = "0.1.44"')
-ROOT=$(tree_count root 'tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+CORE=$(tree_count core 'tracing = { version = "=0.1.44", default-features = false, features = ["std"] }')
+FACADE=$(tree_count facade 'tracing = "=0.1.44"')
+ROOT=$(tree_count root 'tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 serde_json = "1"')
-ROOTJSON=$(tree_count rootjson 'tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+ROOTJSON=$(tree_count rootjson 'tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 serde_json = "1"')
 echo "core=$CORE facade=$FACADE root=$ROOT root_with_json=$ROOTJSON"
 expect_count() { # $1 = label, $2 = observed, $3 = expected

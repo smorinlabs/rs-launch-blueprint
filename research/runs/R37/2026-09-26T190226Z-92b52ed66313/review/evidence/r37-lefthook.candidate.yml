@@ -1,0 +1,14 @@
+# lefthook.yml — R37 revision 1 candidate (manager settings and stage skeleton only).
+# Job bodies other than the two shown belong to R27/R28/R30/R32/R38/R39/R40/R41.
+min_version: 2.1.14
+assert_lefthook_installed: true
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: fmt
+      glob: "*.rs"
+      run: cargo fmt --all --check
+    - name: clippy
+      tags: [compiles]
+      run: cargo clippy --workspace --all-targets --locked -- -D warnings

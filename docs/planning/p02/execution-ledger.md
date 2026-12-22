@@ -1532,3 +1532,11 @@ Revisit when: any touch-up reports the r11 value breaks (not renames) a claim.
   `R53/R55`, `R67`, `R72`), verified `P02-TS01` (85/85) and `P02-TS02` (85/85, 0 `COMMON → OVERRIDE` ledger rows, all `OV-01`..`OV-17`
   audited), and repaired offline fixture isolation in `scripts/test-research-runner.py` and `scripts/test-research-package.py`.
 - Full closeout tables and hashes recorded in `docs/planning/p02/closeout-verification.md`.
+
+## 2026-12-22 — Missing evidence published for 24 decisions (no decision text changed)
+- Published 90 files that accepted decisions already cite. `main` lacked 69 of them: 68 evidence files and R71's Gemini report
+  (`raw/doxa-gemini.normalized.md`). It held the other 21 in an older version. Source: the uncommitted `p02-plan` worktree.
+- KNOWN GAPS: seven cited scripts (four in R39, one in R50, two in R51) are not published yet, because ShellCheck 0.11.0 flags them.
+  R22 (7 files) and R58 (4 files) also have newer versions, held back because they only match newer snapshots that are not
+  published either. Other cited scripts and some script inputs are still missing, for example in R11, R13, R32, R39, R40, R59
+  and R72, so not every published script can be rerun from this repository alone.
