@@ -850,11 +850,13 @@ fn cleanup_does_not_break_a_running_build() {
     let mut clean = just_in(&repo)
         .arg("clean-all")
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("start just clean-all");
+    // Keep this open to the end: a build has several locks, so a second message can follow.
+    let mut messages = BufReader::new(clean.stdout.take().expect("piped stdout"));
     let mut line = String::new();
-    BufReader::new(clean.stdout.take().expect("piped stdout"))
+    messages
         .read_line(&mut line)
         .expect("read from just clean-all");
     assert!(line.contains("Waiting for a running build"), "{line}");
@@ -867,7 +869,13 @@ fn cleanup_does_not_break_a_running_build() {
         "the build must finish: {}",
         String::from_utf8_lossy(&build.stderr)
     );
-    assert!(clean.wait().expect("wait for just clean-all").success());
+    let clean = clean.wait_with_output().expect("wait for just clean-all");
+    drop(messages);
+    assert!(
+        clean.status.success(),
+        "`just clean-all` must succeed: {}",
+        String::from_utf8_lossy(&clean.stderr)
+    );
     assert!(!repo.join("target").exists(), "`just clean-all` removes it");
 }
 
