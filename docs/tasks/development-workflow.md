@@ -16,8 +16,8 @@ subcommands.
    just check
    ```
    `just check` executes `format-check`, `check-files`, `security`,
-   `check-hygiene`, `check-shell`, `lint`, `typecheck`, `test`, and `deny`
-   without modifying any file.
+   `check-hygiene`, `check-shell`, `check-tool-drift`, `lint`, `typecheck`,
+   `test`, and `deny` without modifying any file.
 3. **Optional fast local loops:**
    - `just check-fast` runs Clippy and the tests once, with default features.
      Run `just check` before you commit.
@@ -26,6 +26,35 @@ subcommands.
      [Blaze Local Accelerator](../tools/blaze.md).
    - Web service hot reload with `bacon` (`just serve`) or foreground runs
      (`just serve-once`).
+
+## Optional: Tools from mise or Flox
+
+`just setup` installs every development tool. If you already use
+[mise](https://mise.jdx.dev) or [Flox](https://flox.dev), you can get the same
+versions from it instead:
+
+| Tool manager | Command         | What it does                                                                   |
+| ------------ | --------------- | ------------------------------------------------------------------------------ |
+| mise         | `mise install`  | Installs the versions in `mise.toml`.                                          |
+| Flox         | `flox activate` | Opens a shell with the tools in `.flox/env/manifest.toml`. Not for Intel Macs. |
+
+Both are optional. Rust itself always comes from `rustup`, and `just setup` still
+adds the Rust components and Git hooks.
+
+If mise already manages your shell, it reads `mise.toml` as soon as you enter the
+folder, and it can download a listed tool the first time you run it.
+
+To change a tool's version:
+
+1. Change it in `Justfile`, `mise.toml`, and `.flox/env/manifest.toml`. CI pins
+   some tools too.
+2. Run `flox activate` once, which updates `.flox/env/manifest.lock`.
+3. Run `just check-tool-drift`, which names any file that still differs. It needs
+   neither mise nor Flox, and also runs in `just check` and CI.
+
+`ryl` isn't in Flox's catalog, so `.flox/env/manifest.toml` points to a small
+recipe, `nix/ryl/flake.nix` in the template repository, at a fixed commit. To
+update it, change the recipe, push it, and use the new commit in the manifest.
 
 ## Build Profiles
 

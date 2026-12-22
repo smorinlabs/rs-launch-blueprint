@@ -9,7 +9,8 @@ app_name := "rslbp"
 
 # Single authoritative declared dev-tool table (R42).
 # Format: <executable>:<install-tool spec>
-# Adding a tool edits this list only; `check-deps` and `setup` read it directly.
+# `check-deps` and `setup` read this list directly. mise.toml and .flox/env/manifest.toml repeat it
+# for people who use mise or Flox, and `just check-tool-drift` fails when they differ (ADR 0003).
 cargo_binstall_version := "1.23.0"
 ubi_cli_version := "0.12.0"
 lefthook_version := "2.1.14"
@@ -1077,6 +1078,12 @@ audit:
 check-shell:
     bash scripts/check-shell.sh
 
+# Check that mise.toml, the Flox environment, and the other version pins agree (ADR 0003)
+[group('dev')]
+check-tool-drift:
+    python3 -m unittest discover -s scripts -p 'test_tool_drift.py'
+    python3 scripts/check_tool_drift.py
+
 # Validate GitHub Actions workflows with actionlint, zizmor, R08 permissions, and R20 SHA-pin comments
 [group('dev')]
 check-workflows:
@@ -1087,7 +1094,7 @@ check-workflows:
 
 # Run all non-compiling CI hygiene gates (formatting, ast-grep security, workflows, shell, mdBook, lychee)
 [group('dev')]
-ci-hygiene: format-check check-files security check-hygiene check-shell check-workflows
+ci-hygiene: format-check check-files security check-hygiene check-shell check-tool-drift check-workflows
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
@@ -1333,7 +1340,7 @@ ci-local *args:
 # Run all read-only workspace quality gates in parallel (py P11; format-check then check-files first per R27/R29)
 [group('test'), group('dev'), group('quick start')]
 [parallel]
-@check: format-check check-files security check-hygiene check-shell check-unused-deps check-features lint typecheck test deny
+@check: format-check check-files security check-hygiene check-shell check-tool-drift check-unused-deps check-features lint typecheck test deny
     echo "All checks passed!"
 
 alias ca := check

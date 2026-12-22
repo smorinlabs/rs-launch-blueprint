@@ -7,6 +7,7 @@ ignore-hidden = false
 extend-exclude = [
     ".git/",
     "book/",
+    ".flox/env/manifest.lock",
     "research/",
     "docs/planning/p02/",
     "docs/port/",

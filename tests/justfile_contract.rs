@@ -174,7 +174,7 @@ fn justfile_uses_parallel_check_and_respects_r42_invocation_rules() {
         "Justfile [parallel] attribute must sit directly above the `check:` recipe"
     );
 
-    // R42: no provisioner prefixes in Justfile recipes and no declarative provisioner manifests.
+    // R42: no provisioner prefixes in Justfile recipes.
     // Trailing space on `cargo bin ` distinguishes the `cargo-run-bin` wrapper from `cargo binstall`.
     for forbidden in [
         "mise exec ",
@@ -189,12 +189,24 @@ fn justfile_uses_parallel_check_and_respects_r42_invocation_rules() {
         );
     }
 
-    for absent_manifest in ["mise.toml", ".mise.toml", ".tool-versions", ".flox"] {
+    // ADR 0003: mise.toml and .flox/ are optional, and `just check` compares their versions with
+    // the tool table. Other version files would not be compared, so they stay forbidden.
+    for absent_manifest in [".mise.toml", ".tool-versions"] {
         assert!(
             !root.join(absent_manifest).exists(),
-            "R42 forbids declarative provisioner manifest `{absent_manifest}`"
+            "R42 forbids provisioner manifest `{absent_manifest}`"
         );
     }
+    let check = lines
+        .iter()
+        .find(|line| line.starts_with("@check:"))
+        .expect("Justfile declares @check");
+    assert!(
+        check
+            .split_whitespace()
+            .any(|recipe| recipe == "check-tool-drift"),
+        "`just check` must run check-tool-drift (ADR 0003)"
+    );
 
     let cargo_config = root.join(".cargo/config.toml");
     if cargo_config.exists() {
