@@ -53,8 +53,8 @@ cleanly and report success:
   `file:line` panic locations via `#[track_caller]` while shrinking
   `target/debug/deps` (measured `-34.5%` in multi-crate workspaces) and Cargo
   caches (`-18%`). `[profile.dev]` in the root `Cargo.toml` sets the same
-  `debug = 0` for local builds. Only the `coverage` job and `just coverage`
-  override it, with `CARGO_PROFILE_DEV_DEBUG=line-tables-only`.
+  `debug = 0` for local builds. Coverage uses it too: line counts come from
+  separate instrumentation, so debug info only makes that build larger.
 - **Linux `mold` fast linker (and when to add `sccache`):** Linux compile/test
   jobs (`check` on Linux, `install-smoke`, `msrv-floor`, and
   `bootstrap-acceptance`) use `mold` (`-C linker=clang -C link-arg=-fuse-ld=mold`)
@@ -162,6 +162,9 @@ For the **10–30 crate scaling tier**, two cache mechanics bridge the gap betwe
   `editorconfig-checker`, `lefthook`, `zizmor`, `dprint`, `typos`, `lychee`,
   `cargo-nextest`, `cargo-deny`) against the versions pinned in CI workflows and
   `.github/actions/setup-ci-tools/action.yml`, surfacing drift before pushing.
+  It also reports build output size and leftover worktrees.
+- **Local CI run (`just ci-local`):** Runs the CI steps with the same
+  `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0`, in `target/ci-local`.
 - **Completion-record telemetry template:** Record before/after measurements on
   CI optimization PRs using a compact table so wall-clock regressions and
   per-minute billing cliffs remain visible:

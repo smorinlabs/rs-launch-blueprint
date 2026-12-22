@@ -17,6 +17,9 @@ Read, in order: `README.md`, `docs/port/README.md` (verdict vocabulary),
   `**Argument:**` and `**Options:**`; agreement alone is not evidence of fitness.
 - Never assign a verdict from memory; cite the files in both source repos.
 - Work in a worktree branched from `origin/main`; never commit to `main`.
+- Remove your worktree once its pull request has merged: with `brot object clean`
+  if [`brot`](https://github.com/smorinlabs/bitrot-sanitation) is installed,
+  otherwise with `git worktree remove`. Never share one `target/` between worktrees.
 - Returning to P01/P02 research maintenance after an interruption, start with
   `uv run --offline --no-project --no-python-downloads --no-cache python3 scripts/research_scan.py --todo`.
   Run `bash scripts/check-research-tree.sh --require-owner-review` before opening a PR.
@@ -31,6 +34,11 @@ Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
 - `just setup` — activate pinned toolchain, install declared dev tools, wire `lefthook` hooks, and configure `.gitmessage`
 - `just check-deps` — verify all pinned dev tools and `rustup` components
 - `just check` — run all read-only quality gates in parallel (`format-check`, `check-files`, `security`, `check-hygiene`, `check-shell`, `lint`, `typecheck`, `test`, `deny`)
+- `just build [profile]` — build with the everyday `dev` profile, or with `debugging` (full debug info), `profiling`, `release`, or `dist`
+- `just check-fast` — run Clippy and the tests once while editing
+- `just clean` / `just clean-all` — remove this project's own build output / remove all of it (never run plain `cargo clean`: it can break a running build)
+- `just ci-local` — run the CI steps locally in `target/ci-local`, which is deleted after a pass
+- `just doctor` — report tool version drift, build output size, and leftover worktrees
 - `just format` / `just format-files` — format Rust (`cargo fmt`) and non-code files (`dprint fmt`)
 - `just security` — run `ast-grep` security rule self-tests and full-tree scan (`R31`)
 - `just check-hygiene` — run `editorconfig-checker`, `ryl`, `typos`, and `actionlint` (`R40`)

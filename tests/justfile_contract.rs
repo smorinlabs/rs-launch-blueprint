@@ -754,14 +754,45 @@ fn just_clean_and_the_version_hook_keep_outside_packages() {
         "a new worktree has no old commit"
     );
 
-    for folder in ["lib-check", "install-check", "llvm-cov-target", "ci-local"] {
-        fs::create_dir_all(repo.join("target").join(folder)).expect("create check folder");
+    let check_folders = ["lib-check", "install-check", "llvm-cov-target", "ci-local"];
+    for folder in check_folders {
+        let folder = repo.join("target").join(folder);
+        fs::create_dir_all(&folder).expect("create check folder");
+        fs::copy(
+            repo.join("target/CACHEDIR.TAG"),
+            folder.join("CACHEDIR.TAG"),
+        )
+        .expect("tag check folder");
     }
     run_ok(just_in(&repo).arg("clean"));
-    for folder in ["lib-check", "install-check", "llvm-cov-target", "ci-local"] {
+    for folder in check_folders {
         assert!(!repo.join("target").join(folder).exists(), "{folder} stays");
     }
     assert_eq!(rebuilt(), [true, false], "`just clean`: only `demo` goes");
+}
+
+/// P14-TS04: the cleanup only touches folders that Cargo made. Pointed at anything else, it
+/// changes nothing and fails.
+#[test]
+fn cleanup_refuses_a_folder_that_cargo_did_not_make() {
+    let tmp = TempDir::new("rslbp-clean-guard").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    let notes = tmp.path().join("notes");
+    fs::create_dir_all(notes.join("debug")).expect("create notes folder");
+    fs::write(notes.join("debug/keep.md"), "").expect("write note");
+
+    for recipe in ["clean", "clean-all"] {
+        let output = just_in(&repo)
+            .arg(recipe)
+            .env("CARGO_TARGET_DIR", &notes)
+            .output()
+            .expect("run just");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "`just {recipe}` must fail");
+        assert!(stderr.contains("CACHEDIR.TAG"), "{stderr}");
+        assert!(notes.join("debug/keep.md").exists(), "{recipe} kept it");
+    }
+    assert!(repo.join("target/debug").exists(), "the real one stays too");
 }
 
 /// P14-TS04: `cargo clean` breaks a build that is running. `just clean-all` waits for it, and the
@@ -827,13 +858,18 @@ fn cleanup_does_not_break_a_running_build() {
 #[test]
 fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
     let tmp = TempDir::new("rslbp-ci-local").expect("create temp dir");
-    let repo = tmp.path().join("repo");
+    let repo = cleanup_workspace(&tmp);
     // `just ci-local` looks for its tools here first.
     let bin = tmp.path().join("home/.local/bin");
     fs::create_dir_all(&bin).expect("create stub folder");
-    fs::create_dir_all(repo.join("target/debug")).expect("create target folder");
+    // The last step removes the folder with the real Cargo, which needs `rustc` beside it.
+    for tool in ["cargo", "rustc"] {
+        let real = Path::new(env!("CARGO")).with_file_name(tool);
+        std::os::unix::fs::symlink(real, bin.join(tool)).expect("symlink toolchain program");
+    }
+    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    std::os::unix::fs::symlink(python_bin, bin.join("python3")).expect("symlink python3");
     for tool in [
-        "cargo",
         "cargo-nextest",
         "cargo-deny",
         "cargo-machete",
@@ -862,11 +898,14 @@ fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
         "#!/bin/sh\n\
          echo \"$1|$CARGO_TARGET_DIR|$CARGO_INCREMENTAL|$CARGO_PROFILE_DEV_DEBUG\" >> \"$TEST_LOG\"\n\
          mkdir -p \"$CARGO_TARGET_DIR\"\n\
+         cp target/CACHEDIR.TAG \"$CARGO_TARGET_DIR\"\n\
          [ \"$1\" != \"$TEST_FAILING_STEP\" ]\n",
     )
     .expect("write stub just");
 
     let log_file = tmp.path().join("steps.log");
+    // macOS reports its temp folder `/var` as `/private/var`.
+    let repo = fs::canonicalize(repo).expect("resolve fixture folder");
     let own_folder = repo.join("target/ci-local");
     let run = |failing_step: &str| {
         let _ = fs::remove_file(&log_file);
@@ -880,16 +919,13 @@ fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
             .env("TEST_FAILING_STEP", failing_step)
             .output()
             .expect("run just ci-local");
-        let steps = fs::read_to_string(&log_file).unwrap_or_else(|err| {
-            panic!(
-                "just ci-local ran no step ({err}): {}",
-                String::from_utf8_lossy(&output.stderr)
-            )
-        });
-        (output.status.success(), steps)
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        let steps = fs::read_to_string(&log_file)
+            .unwrap_or_else(|err| panic!("just ci-local ran no step ({err}): {stderr}"));
+        (output.status.success(), steps, stderr)
     };
 
-    let (passed, steps) = run("test");
+    let (passed, steps, _) = run("test");
     assert!(!passed, "a failing step must fail the run");
     assert!(
         own_folder.is_dir(),
@@ -897,8 +933,8 @@ fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
     );
     assert!(steps.lines().any(|step| step.starts_with("lint|")));
 
-    let (passed, steps) = run("");
-    assert!(passed, "every step passed:\n{steps}");
+    let (passed, steps, stderr) = run("");
+    assert!(passed, "every step passed, so the run must too:\n{stderr}");
     assert!(!own_folder.exists(), "a pass removes the folder");
     assert!(repo.join("target/debug").is_dir(), "everyday builds stay");
     let settings = format!("|{}|0|0", own_folder.display());
@@ -944,6 +980,14 @@ fn just_doctor_reports_disk_use_and_leftover_worktrees() {
             .env("HOME", tmp.path())
             .env("CARGO_HOME", tmp.path().join("cargo"))
             .env("PATH", format!("{}:/usr/bin:/bin", bin.display())),
+    );
+
+    let from_worktree = run_ok(just_in(&tmp.path().join("edited")).arg("doctor"));
+    assert!(
+        from_worktree
+            .lines()
+            .all(|line| !(line.contains("/repo") && line.contains("looks finished"))),
+        "the main checkout is not a leftover:\n{from_worktree}"
     );
 
     let line_with = |parts: &[&str]| {
