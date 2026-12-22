@@ -525,10 +525,10 @@ fn justfile_boundary_stress_sync_and_doctor_contracts_hold() {
     );
 }
 
-/// P14-TS02: `just build` picks a Cargo profile, `just check-fast` runs one lint and one test
-/// pass, and `just coverage` restores the line tables that `[profile.dev]` leaves out.
+/// P14-TS02: `just check-fast` runs one lint and one test pass, and `just coverage` restores the
+/// line tables that `[profile.dev]` leaves out.
 #[test]
-fn justfile_build_check_fast_and_coverage_commands_hold() {
+fn justfile_check_fast_and_coverage_commands_hold() {
     let dry_run = |args: &[&str]| {
         let output = Command::new("just")
             .arg("--dry-run")
@@ -545,11 +545,6 @@ fn justfile_build_check_fast_and_coverage_commands_hold() {
         commands
     };
 
-    assert_eq!(dry_run(&["build"]), "cargo build --locked --profile dev");
-    assert_eq!(
-        dry_run(&["build", "debugging", "--workspace"]),
-        "cargo build --locked --profile debugging --workspace"
-    );
     assert_eq!(
         dry_run(&["check-fast"]),
         "cargo clippy --workspace --all-targets --locked -- -D warnings\n\
@@ -559,4 +554,50 @@ fn justfile_build_check_fast_and_coverage_commands_hold() {
         dry_run(&["coverage"]).contains("export CARGO_PROFILE_DEV_DEBUG=line-tables-only"),
         "`just coverage` must set the debug level that ci.yml's coverage job uses (R35)"
     );
+}
+
+/// P14-TS02: `just build` defaults to the everyday profile and hands every other argument to
+/// Cargo unchanged, including one that contains a space.
+#[test]
+fn justfile_build_passes_its_profile_and_arguments_to_cargo() {
+    let just_bin = find_executable_on_path("just").expect("just must be installed");
+    let tmp = TempDir::new("rslbp-build-contract").expect("create temp dir");
+    let log_file = tmp.path().join("arguments.log");
+    write_executable(
+        &tmp.path().join("cargo"),
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$TEST_LOG\"\n",
+    )
+    .expect("write stub cargo");
+
+    for (args, expected) in [
+        (&[][..], &["dev"][..]),
+        (
+            &["debugging", "--workspace"][..],
+            &["debugging", "--workspace"][..],
+        ),
+        (
+            &["dev", "--target-dir", "/tmp/profile output"][..],
+            &["dev", "--target-dir", "/tmp/profile output"][..],
+        ),
+    ] {
+        let output = Command::new(&just_bin)
+            .arg("build")
+            .args(args)
+            .current_dir(repo_root())
+            .env("PATH", format!("{}:/usr/bin:/bin", tmp.path().display()))
+            .env("TEST_LOG", &log_file)
+            .output()
+            .expect("run just build");
+        assert!(
+            output.status.success(),
+            "`just build {args:?}` failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let log = fs::read_to_string(&log_file).expect("read recorded arguments");
+        let received: Vec<&str> = log.lines().collect();
+        assert_eq!(
+            received,
+            [&["build", "--locked", "--profile"][..], expected].concat()
+        );
+    }
 }

@@ -643,8 +643,9 @@ check-fast:
 
 # Build with a Cargo profile: dev, debugging, profiling, release, or dist (e.g. `just build debugging --workspace`)
 [group('build'), group('dev')]
+[positional-arguments]
 build profile="dev" *args:
-    cargo build --locked --profile {{profile}} {{args}}
+    cargo build --locked --profile "$@"
 
 # Type-check every target in default, --no-default-features library, and --all-features configurations; warnings fail (R30, OV-18)
 [group('dev')]
