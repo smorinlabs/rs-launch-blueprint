@@ -23,7 +23,8 @@
 - [x] [P15-T03] Add `just check-tool-drift`, and run it in `just check` and CI
 - [x] [P15-T04] Give projects made from the template their own recipe, and document the one step that Flox users need after the first push
 - [x] [P15-T05] Record the decision and document both setups
-- [ ] Regression Test Status
+- [x] Regression Test Status
+      2026-12-22, macOS arm64: `just check`, `just ci-hygiene`, and `just press-verify` pass. In a copy of the environment, the step after the first push updated the lock file and `ryl` ran. The Flox environment has not been run on Linux.
 
 ### Deliverable
 ```bash
