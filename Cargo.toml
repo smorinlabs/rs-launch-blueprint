@@ -171,6 +171,30 @@ toml.workspace = true
 [lints]
 workspace = true
 
+# Everyday dev and test builds carry no debug info, which keeps `target/` small. A panic
+# still reports its file and line; other backtrace frames show only function names.
+[profile.dev]
+debug = 0
+
+# Full debug info for workspace crates, for a debugger or complete backtraces:
+# `just build debugging`. `packed` keeps macOS from leaving a set of object files behind
+# for every build.
+[profile.debugging]
+inherits = "dev"
+debug = "full"
+split-debuginfo = "packed"
+
+[profile.debugging.package."*"]
+debug = false
+
+# Optimized code with the line tables a profiler needs: `just build profiling`. Skips
+# `[profile.release]`'s link-time optimization, so it builds faster than a release.
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+lto = "off"
+split-debuginfo = "packed"
+
 # Release build profile (R68 Subject B): write exactly `lto` and `codegen-units`;
 # deliberately leave `opt-level` (3), `strip` ("none", preserving panic backtraces),
 # `panic` ("unwind", preserving R67 exit/flush semantics), and `debug` (false) at

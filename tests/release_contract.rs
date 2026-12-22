@@ -335,6 +335,48 @@ fn workspace_manifests_and_release_manifest_versions_stay_consistent_f133_r22_r2
     }
 }
 
+/// P14-TS01: everyday builds carry no debug info, `debugging` has full debug info for workspace
+/// crates only, and `profiling` is `release` with line tables and no link-time optimization.
+#[test]
+fn local_build_profiles_match_p14() {
+    let root = repo_root();
+    let root_manifest: toml::Value =
+        toml::from_str(&read_repo_file(&root, "Cargo.toml")).expect("parse root Cargo.toml");
+    let profile = |name: &str| {
+        root_manifest
+            .get("profile")
+            .and_then(|profiles| profiles.get(name))
+            .cloned()
+    };
+    let expected = |text: &str| {
+        Some(toml::from_str::<toml::Value>(text).expect("expected profile must parse"))
+    };
+
+    assert_eq!(profile("dev"), expected("debug = 0"));
+    assert_eq!(
+        profile("debugging"),
+        expected(
+            r#"
+            inherits = "dev"
+            debug = "full"
+            split-debuginfo = "packed"
+            package."*".debug = false
+            "#
+        )
+    );
+    assert_eq!(
+        profile("profiling"),
+        expected(
+            r#"
+            inherits = "release"
+            debug = "line-tables-only"
+            lto = "off"
+            split-debuginfo = "packed"
+            "#
+        )
+    );
+}
+
 #[test]
 fn release_profile_and_dist_workspace_match_r68() {
     let root = repo_root();

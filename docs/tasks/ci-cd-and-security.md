@@ -52,9 +52,9 @@ cleanly and report success:
   `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0`, retaining full Rust
   `file:line` panic locations via `#[track_caller]` while shrinking
   `target/debug/deps` (measured `-34.5%` in multi-crate workspaces) and Cargo
-  caches (`-18%`). Only the `coverage` job overrides
-  `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, which `cargo-llvm-cov` requires for
-  source-line mapping.
+  caches (`-18%`). `[profile.dev]` in the root `Cargo.toml` sets the same
+  `debug = 0` for local builds. Only the `coverage` job and `just coverage`
+  override it, with `CARGO_PROFILE_DEV_DEBUG=line-tables-only`.
 - **Linux `mold` fast linker (and when to add `sccache`):** Linux compile/test
   jobs (`check` on Linux, `install-smoke`, `msrv-floor`, and
   `bootstrap-acceptance`) use `mold` (`-C linker=clang -C link-arg=-fuse-ld=mold`)

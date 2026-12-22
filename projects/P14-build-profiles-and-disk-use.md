@@ -1,0 +1,57 @@
+# P14 — Build profiles and disk use
+
+**References**
+- **Trunk:** [PROJECTS.md](../PROJECTS.md)
+- **Depends on:** P04
+- **Prior art:** [R68 release binary artifacts](../research/topics/68-release-binary-artifacts/DECISION.md)
+
+**Status:** `[~]` in progress. The first of three pull requests covers profiles and commands.
+
+**Goal/Requirement**: Keep `target/` small in everyday work, and give each kind of build one named command.
+- Everyday builds carry no debug info, as in GitHub CI. A separate `debugging` profile has full debug info for workspace crates.
+- `release`, `dist`, and CI's environment variables stay as they are, because `tests/release_contract.rs` and `tests/workflows_contract.rs` lock them.
+- Projects made from the template get the same profiles, commands, and editor targets.
+
+**Out of Scope**
+- Merging the 16 root test programs. CI selects tests by those names, so that is a separate project.
+- `cargo-sweep`, `cargo-hakari`, `sccache`, and thin link-time optimization for `release`
+
+### Tests & Tasks
+
+**Pull request 1: profiles and commands**
+- [x] [P14-TS01] Test that `dev`, `debugging`, and `profiling` match their intended settings (`tests/release_contract.rs`)
+- [x] [P14-TS02] Test the commands behind `just build`, `just check-fast`, and `just coverage` (`tests/justfile_contract.rs`)
+- [x] [P14-TS03] Test that each VS Code launch target names a real package and program, and uses `debugging` (`tests/repo_hygiene.rs`)
+- [x] [P14-T01] Add the `dev`, `debugging`, and `profiling` profiles to the root `Cargo.toml`
+- [x] [P14-T02] Add `just build [profile]` and `just check-fast`
+- [x] [P14-T03] Give `just coverage` the debug level that CI's coverage job uses
+- [x] [P14-T04] Fix the VS Code launch targets, which named a package that contains no programs
+- [x] [P14-T05] Check `debugging` on Linux with `gdb`, `lldb`, and a panic
+
+**Pull request 2: cleanup**
+- [ ] [P14-TS04] Test the version-change hook, the cleanup commands, local CI's settings, and the worktree list
+- [ ] [P14-T06] Remove old workspace output when a pull or branch switch changes the version
+- [ ] [P14-T07] Add `just clean` and `just clean-all`
+- [ ] [P14-T08] Run `just ci-local` in its own `target/ci-local` folder, and delete it when the run passes
+- [ ] [P14-T09] Show the size of `target/debug` and any leftover worktrees in `just doctor`
+- [ ] [P14-T10] Document profiles, commands, and disk use in the docs and `AGENTS.md`
+
+**Pull request 3: faster new worktrees**
+- [ ] [P14-TS05] Test that `just seed-target` refuses while a build is running, or when `target/` already exists
+- [ ] [P14-T11] Add `just seed-target <checkout>`, which copies compiled third-party packages from another checkout
+
+- [ ] Regression Test Status
+
+### Deliverable
+```bash
+just build              # everyday build
+just build debugging    # full debug info for a debugger
+just check-fast         # Clippy and tests once, default features
+```
+
+### Automated Verification
+- `just check`, `just press-verify`, and `just check-packaging` pass
+- `cargo nextest run --test release_contract --test justfile_contract --test repo_hygiene` passes
+
+### Manual Verification
+- In VS Code, start "CLI: Launch" and confirm that a breakpoint in `crates/cli/src/main.rs` stops the program
