@@ -635,6 +635,17 @@ alias l := lint
 lint-fix:
     cargo clippy --fix --workspace --all-targets
 
+# Quick check while editing: Clippy and nextest once, with default features (`just check` stays the full gate)
+[group('dev'), group('quick start')]
+check-fast:
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo nextest run --locked --workspace
+
+# Build with a Cargo profile: dev, debugging, profiling, release, or dist (e.g. `just build debugging --workspace`)
+[group('build'), group('dev')]
+build profile="dev" *args:
+    cargo build --locked --profile {{profile}} {{args}}
+
 # Type-check every target in default, --no-default-features library, and --all-features configurations; warnings fail (R30, OV-18)
 [group('dev')]
 typecheck:
@@ -740,10 +751,12 @@ test-stress count="3":
 # NEXTEST_PROFILE=ci-code runs code tests in parallel via nextest (skipping feature-invariant
 # repo-contract subprocess tests that add 0 lines of src/ coverage).
 # Pass `just coverage non-web` to measure core/root/cli without compiling the web crate.
+# Sets the debug level that ci.yml's coverage job uses, because `[profile.dev]` turns it off.
 [group('test'), group('dev')]
 coverage scope="all":
     #!/usr/bin/env bash
     set -euo pipefail
+    export CARGO_PROFILE_DEV_DEBUG=line-tables-only
     cargo llvm-cov clean --workspace
     if [ "{{scope}}" = "non-web" ]; then
         NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --exclude rs-launch-blueprint-web --all-features

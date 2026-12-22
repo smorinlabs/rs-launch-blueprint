@@ -19,11 +19,30 @@ subcommands.
    `check-hygiene`, `check-shell`, `lint`, `typecheck`, `test`, and `deny`
    without modifying any file.
 3. **Optional fast local loops:**
+   - `just check-fast` runs Clippy and the tests once, with default features.
+     Run `just check` before you commit.
    - Core/CLI iteration with opt-in Blaze (`just blaze-status`,
      `blaze test -p rs-launch-blueprint-core`, `just blaze-check`). See
      [Blaze Local Accelerator](../tools/blaze.md).
    - Web service hot reload with `bacon` (`just serve`) or foreground runs
      (`just serve-once`).
+
+## Build Profiles
+
+`just build <profile>` builds the library, core, and CLI. Add `--workspace` to
+include the web service. Each profile writes to its own folder in `target/`.
+
+| Command                | Use it for                                | Output              |
+| ---------------------- | ----------------------------------------- | ------------------- |
+| `just build`           | Everyday builds, with no debug info       | `target/debug/`     |
+| `just build debugging` | A debugger, or complete backtraces        | `target/debugging/` |
+| `just build profiling` | A profiler: optimized, with line tables   | `target/profiling/` |
+| `just build release`   | The optimized program                     | `target/release/`   |
+| `just build dist`      | The build `cargo-dist` uses for a release | `target/dist/`      |
+
+In everyday builds, a panic still reports its file and line, but the other
+backtrace frames show only function names. To run the tests with full debug
+info, use `just test --cargo-profile debugging`.
 
 ## Git Hooks (`lefthook`, `R37`–`R41`)
 
@@ -58,8 +77,9 @@ just hook-check        # Report-only readiness check for hook binaries
   runs `.devcontainer/post-create.sh` (`rustup toolchain install`,
   `make bootstrap`, `just setup`).
 - `.vscode/` configures `rust-analyzer` with Clippy as its check command,
-  recommends `rust-lang.rust-analyzer` and `vadimcn.vscode-lldb`, and provides a
-  ready-to-run LLDB launch profile for `rslbp`.
+  recommends `rust-lang.rust-analyzer` and `vadimcn.vscode-lldb`, and provides
+  ready-to-run LLDB launch targets for `rslbp` and `rslbp-serve`, built with the
+  `debugging` profile.
 
 ## Updating Dependencies & Packaging Checks
 

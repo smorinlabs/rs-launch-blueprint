@@ -8,8 +8,10 @@
       "cargo": {
         "args": [
           "build",
+          "--profile",
+          "debugging",
           "--package",
-          "rs-launch-blueprint",
+          "rs-launch-blueprint-cli",
           "--bin",
           "rslbp"
         ]
@@ -24,8 +26,10 @@
       "cargo": {
         "args": [
           "build",
+          "--profile",
+          "debugging",
           "--package",
-          "rs-launch-blueprint",
+          "rs-launch-blueprint-cli",
           "--bin",
           "rslbp"
         ]
@@ -41,10 +45,10 @@
       "cargo": {
         "args": [
           "build",
+          "--profile",
+          "debugging",
           "--package",
-          "rs-launch-blueprint",
-          "--features",
-          "web",
+          "rs-launch-blueprint-web",
           "--bin",
           "rslbp-serve"
         ]
