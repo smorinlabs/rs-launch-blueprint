@@ -70,8 +70,8 @@ check-deps:
     done
     if command -v lefthook >/dev/null 2>&1; then
         got_lh=$(lefthook version 2>/dev/null || true)
-        if [ "$got_lh" != "{{lefthook_version}}" ]; then
-            printf 'PIN MISMATCH lefthook (got %s, want %s) -> RUN just install-tool ubi:evilmartians/lefthook@v%s\n' "$got_lh" "{{lefthook_version}}" "{{lefthook_version}}"
+        if ! bash scripts/lefthook-is-current.sh "{{lefthook_version}}"; then
+            printf 'TOO OLD lefthook (got %s, need %s or newer) -> RUN just install-tool ubi:evilmartians/lefthook@v%s\n' "$got_lh" "{{lefthook_version}}" "{{lefthook_version}}"
             missing=$((missing + 1))
         fi
     fi
@@ -120,19 +120,19 @@ install-tool spec:
             ;;
     esac
 
-# Assert the pinned lefthook version is on PATH before writing any git hook (R37)
-_lefthook-pin:
+# Assert that lefthook is the pinned version or newer before writing any git hook (R37)
+_lefthook-minimum:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-    if ! command -v lefthook >/dev/null 2>&1 || [ "$(lefthook version 2>/dev/null || true)" != "{{lefthook_version}}" ]; then
-        echo "lefthook {{lefthook_version}} required; run: just install-tool ubi:evilmartians/lefthook@v{{lefthook_version}}" >&2
+    if ! bash scripts/lefthook-is-current.sh "{{lefthook_version}}"; then
+        echo "lefthook {{lefthook_version}} or newer required; run: just install-tool ubi:evilmartians/lefthook@v{{lefthook_version}}" >&2
         exit 1
     fi
 
 # Re-wire git hooks via lefthook and set the Conventional Commits template (F145, F159, R37)
 [group('setup')]
-hooks-install: _lefthook-pin
+hooks-install: _lefthook-minimum
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
@@ -440,7 +440,7 @@ setup:
         need_install=0
         if ! command -v "$tool" >/dev/null 2>&1; then
             need_install=1
-        elif [ "$tool" = "lefthook" ] && [ "$(lefthook version 2>/dev/null || true)" != "{{lefthook_version}}" ]; then
+        elif [ "$tool" = "lefthook" ] && ! bash scripts/lefthook-is-current.sh "{{lefthook_version}}"; then
             need_install=1
         elif [ "$tool" = "committed" ] && [ "$(committed --version 2>/dev/null | awk '{print $2}' || true)" != "{{committed_version}}" ]; then
             need_install=1
