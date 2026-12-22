@@ -1868,15 +1868,16 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         "ci.yml install-smoke job must not enable GHA sccache over sub-second builds"
     );
 
-    // `coverage` explicitly retains line-tables-only and disables RUSTC_WRAPPER (RP-01, RP-02).
+    // `coverage` inherits CARGO_PROFILE_DEV_DEBUG="0" (P14: coverage counts lines without debug
+    // info) and disables RUSTC_WRAPPER (RP-01, RP-02).
     let coverage_section = ci_yml
         .split("\n  coverage:")
         .nth(1)
         .and_then(|s| s.split("\n  docker-web:").next())
         .expect("coverage job section in ci.yml");
     assert!(
-        coverage_section.contains("CARGO_PROFILE_DEV_DEBUG: line-tables-only"),
-        "ci.yml coverage job must explicitly set CARGO_PROFILE_DEV_DEBUG: line-tables-only for cargo-llvm-cov (RP-01)"
+        !coverage_section.contains("CARGO_PROFILE_DEV_DEBUG"),
+        "ci.yml coverage job must inherit workflow-level CARGO_PROFILE_DEV_DEBUG=0 (RP-01, P14)"
     );
     assert!(
         coverage_section.contains("RUSTC_WRAPPER: \"\""),

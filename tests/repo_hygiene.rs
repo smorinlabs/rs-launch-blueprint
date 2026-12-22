@@ -295,6 +295,10 @@ fn lefthook_config_satisfies_r37_and_f161() {
         "typos --force-exclude",
         "actionlint",
         "RS_PROJECTS_PREPUSH_TESTS",
+        "post-merge:",
+        "python3 scripts/clean_target.py version ORIG_HEAD HEAD || true",
+        "post-checkout:",
+        "python3 scripts/clean_target.py version {1} {2} || true",
     ] {
         assert!(
             text.contains(required),
