@@ -24,6 +24,10 @@ ubi_tools := "lefthook:ubi:evilmartians/lefthook@v2.1.14 gitleaks:ubi:gitleaks/g
 # Coverage floors (LLVM metrics). The ONLY place the threshold values live (R35).
 coverage_fail_under := "--fail-under-lines 95 --fail-under-functions 95 --fail-under-regions 90"
 
+# `just doctor` warns when `target/debug` is larger than this. A clean `just check` leaves about
+# 3,350 MiB, so a larger folder holds output from older versions.
+debug_size_limit_mib := "4096"
+
 # List all available recipes
 [group('help')]
 @default:
@@ -163,16 +167,17 @@ hook-check:
         done
     fi
 
-# Advisory toolchain & CI-pin version-drift doctor (RP-15)
+# Advisory doctor: toolchain & CI-pin version drift (RP-15), build output size, and leftover worktrees
 [group('setup'), group('debug')]
 doctor:
     #!/usr/bin/env bash
     set -euo pipefail
+    plain_cargo=$(command -v cargo || true)
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-    python3 - "{{cargo_tools}}" "{{ubi_tools}}" "{{openapi_to_rust_version}}" <<'PY'
-    import pathlib, re, shutil, subprocess, sys
+    python3 - "{{cargo_tools}}" "{{ubi_tools}}" "{{openapi_to_rust_version}}" "$plain_cargo" "{{debug_size_limit_mib}}" <<'PY'
+    import os, pathlib, re, shutil, subprocess, sys
 
-    cargo_tools_spec, ubi_tools_spec, openapi_to_rust_pin = sys.argv[1:4]
+    cargo_tools_spec, ubi_tools_spec, openapi_to_rust_pin, plain_cargo, size_limit = sys.argv[1:6]
     semver_re = re.compile(r"(?<![0-9.])v?(\d+\.\d+\.\d+)\b")
 
     def read_if_exists(rel: str) -> str:
@@ -351,6 +356,63 @@ doctor:
         f"Doctor summary: {ok_count} ok, {drift_count} version drift warning(s), "
         f"{missing_count} missing required tool(s) (advisory)."
     )
+
+    def output_of(*cmd: str) -> str:
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        except OSError:
+            return ""
+        return proc.stdout.strip()
+
+    def folder_mib(path: str) -> int:
+        fields = output_of("du", "-sk", path).split()
+        return int(fields[0]) // 1024 if fields else 0
+
+    print("")
+    print("=== Build Output ===")
+    rust_pin = re.search(r'^channel = "([^"]+)"', read_if_exists("rust-toolchain.toml"), re.M)
+    plain = semver_re.search(output_of(plain_cargo, "--version")) if plain_cargo else None
+    if rust_pin and plain:
+        if plain.group(1) == rust_pin.group(1):
+            print(f"[ok]      plain `cargo` is the pinned {rust_pin.group(1)}")
+        else:
+            print(
+                f"[warn]    plain `cargo` is {plain.group(1)}, not the pinned "
+                f"{rust_pin.group(1)}: {plain_cargo}"
+            )
+    debug_mib = folder_mib("target/debug")
+    if debug_mib > int(size_limit):
+        print(
+            f"[warn]    target/debug is {debug_mib:,} MiB, over {int(size_limit):,}: "
+            "run `just clean`"
+        )
+    else:
+        print(f"[ok]      target/debug is {debug_mib:,} MiB")
+    hook = output_of("git", "rev-parse", "--git-path", "hooks/post-merge")
+    if hook and "lefthook" in read_if_exists(hook):
+        print("[ok]      cleanup after a version change is installed")
+    else:
+        print("[missing] cleanup after a version change (run `just hooks-install`)")
+
+    print("")
+    print("=== Worktrees (size of target/) ===")
+    total_mib = 0
+    listing = output_of("git", "worktree", "list", "--porcelain").splitlines()
+    worktrees = [line.removeprefix("worktree ") for line in listing if line.startswith("worktree ")]
+    for index, path in enumerate(worktrees):
+        target_mib = folder_mib(f"{path}/target")
+        total_mib += target_mib
+        # Git lists the main checkout first, and that one is never a leftover. For the others this
+        # is only a hint: a worktree that was just created looks the same as a finished one.
+        looks_finished = (
+            index > 0
+            and os.path.realpath(path) != os.path.realpath(".")
+            and output_of("git", "-C", path, "rev-list", "--count", "origin/main..HEAD") == "0"
+            and not output_of("git", "-C", path, "status", "--porcelain")
+        )
+        note = "  looks finished: nothing uncommitted or unmerged" if looks_finished else ""
+        print(f"{target_mib:>7,} MiB  {path}{note}")
+    print(f"{total_mib:>7,} MiB  total")
     PY
 
 # Level 2 project setup — verify base toolchain, install pinned dev tools, and wire git hooks
@@ -647,6 +709,16 @@ check-fast:
 build profile="dev" *args:
     cargo build --locked --profile "$@"
 
+# Remove this workspace's own build output and the check folders; everyday third-party packages stay
+[group('build'), group('dev')]
+clean:
+    python3 scripts/clean_target.py workspace
+
+# Remove all build output, including compiled third-party packages
+[group('build')]
+clean-all:
+    python3 scripts/clean_target.py all
+
 # Type-check every target in default, --no-default-features library, and --all-features configurations; warnings fail (R30, OV-18)
 [group('dev')]
 typecheck:
@@ -757,17 +829,16 @@ test-stress count="3":
 coverage scope="all":
     #!/usr/bin/env bash
     set -euo pipefail
-    export CARGO_PROFILE_DEV_DEBUG=line-tables-only
     cargo llvm-cov clean --workspace
     if [ "{{scope}}" = "non-web" ]; then
         NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --exclude rs-launch-blueprint-web --all-features
         cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --html
-        cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --lcov --output-path target/llvm-cov/lcov.info
+        cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --lcov --output-path "${CARGO_TARGET_DIR:-target}/llvm-cov/lcov.info"
         cargo llvm-cov report --workspace --ignore-filename-regex 'crates/web/' --show-missing-lines {{coverage_fail_under}}
     elif [ "{{scope}}" = "all" ]; then
         NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --all-features
         cargo llvm-cov report --workspace --html
-        cargo llvm-cov report --workspace --lcov --output-path target/llvm-cov/lcov.info
+        cargo llvm-cov report --workspace --lcov --output-path "${CARGO_TARGET_DIR:-target}/llvm-cov/lcov.info"
         cargo llvm-cov report --workspace --show-missing-lines {{coverage_fail_under}}
     else
         echo "error: unknown coverage scope '{{scope}}' (expected 'all' or 'non-web')" >&2
@@ -1211,6 +1282,10 @@ ci-local *args:
         exit 1
     fi
 
+    # Build with ci.yml's settings in a separate folder. A pass cleans that folder. A failure keeps
+    # it, so that a retry is fast.
+    export CARGO_TARGET_DIR="${PWD}/target/ci-local" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+
     just ci-hygiene
     just check-lockfile
     just check-large-files
@@ -1251,6 +1326,8 @@ ci-local *args:
         echo "[ci-local] SKIP (Linux-only): coverage (ci.yml coverage runs on ubuntu-latest)"
         echo "[ci-local] SKIP (Linux-only): docker-web (ci.yml docker-web builds linux/amd64 container on ubuntu-latest)"
     fi
+    # CARGO_TARGET_DIR limits this to `target/ci-local`.
+    python3 scripts/clean_target.py all
     echo "[ci-local] All ${target_os} CI parity checks passed!"
 
 # Run all read-only workspace quality gates in parallel (py P11; format-check then check-files first per R27/R29)

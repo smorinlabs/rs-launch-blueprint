@@ -45,6 +45,34 @@ In everyday builds, a panic still reports its file and line, but the other
 backtrace frames show only function names. To run the tests with full debug
 info, use `just test --cargo-profile debugging`.
 
+## Disk Use
+
+Everything in `target/` is a cache that Cargo can rebuild. Cargo never removes
+output from older versions of this project, so the folder grows.
+
+| Command          | What it removes                                                              |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `just clean`     | This project's own output, and the local check folders described below.      |
+| `just clean-all` | Everything. The next build starts from nothing.                              |
+| `just doctor`    | Nothing. It reports the size of `target/debug` and of each worktree's cache. |
+
+`just clean` keeps the third-party packages compiled for everyday builds. It
+removes the separate folders of `just lib-check`, `just install-check`,
+`just coverage`, and `just ci-local` whole. It leaves builds for another
+platform (`--target`) alone; use `just clean-all` for those.
+
+`just clean` and `just clean-all` wait for a running build. Plain `cargo clean`
+does not, and can break one.
+
+- **After a version change:** once Git hooks are installed, a pull that changes
+  the project version removes this project's old output. Compiled third-party
+  packages stay. After a rebase or a branch switch, run `just clean` yourself.
+- **Local CI:** `just ci-local` builds in `target/ci-local`. A pass deletes that
+  folder. A failure keeps it, so a retry is fast.
+- **Worktrees:** each has its own `target/`. Don't share one between worktrees,
+  because their builds would wait for each other. When a worktree's pull request
+  has merged, remove the worktree.
+
 ## Git Hooks (`lefthook`, `R37`–`R41`)
 
 `just setup` wires `lefthook.yml` and sets `git config commit.template .gitmessage`:
@@ -63,6 +91,10 @@ info, use `just test --cargo-profile debugging`.
   `just test` run when `RS_PROJECTS_PREPUSH_TESTS=1` is set (skipped by default
   so pushes remain fast; `cargo clippy` runs in `pre-commit` under
   `tags: [compiles]`).
+- **`post-merge`:** removes this project's old build output when a pull changes
+  the project version (see [Disk Use](#disk-use)). It skips the cleanup while a
+  build is running, and never makes a pull fail. There is no `post-checkout`
+  hook, because it would run the commands of any branch you switch to.
 
 Run the entire pre-commit suite across all tracked files at any time:
 

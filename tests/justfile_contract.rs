@@ -1,11 +1,13 @@
 //! Contract tests for `Makefile`, `Justfile`, R42 invocation discipline, and Blaze fallback.
 
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Command, Stdio};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 struct TempDir {
     path: PathBuf,
@@ -123,6 +125,9 @@ fn justfile_lists_required_p04_recipes() {
         "debug-info",
         "build",
         "check-fast",
+        "clean",
+        "clean-all",
+        "ci-local",
         "blaze-check",
         "blaze-test",
         "blaze-run",
@@ -525,8 +530,8 @@ fn justfile_boundary_stress_sync_and_doctor_contracts_hold() {
     );
 }
 
-/// P14-TS02: `just check-fast` runs one lint and one test pass, and `just coverage` restores the
-/// line tables that `[profile.dev]` leaves out.
+/// P14-TS02: `just check-fast` runs one lint and one test pass, and `just coverage` builds with
+/// the everyday settings, as ci.yml's coverage job does.
 #[test]
 fn justfile_check_fast_and_coverage_commands_hold() {
     let dry_run = |args: &[&str]| {
@@ -551,8 +556,8 @@ fn justfile_check_fast_and_coverage_commands_hold() {
          cargo nextest run --locked --workspace"
     );
     assert!(
-        dry_run(&["coverage"]).contains("export CARGO_PROFILE_DEV_DEBUG=line-tables-only"),
-        "`just coverage` must set the debug level that ci.yml's coverage job uses (R35)"
+        !dry_run(&["coverage"]).contains("CARGO_PROFILE_DEV_DEBUG"),
+        "`just coverage` must not add debug info: it doubles the build and changes no line count"
     );
 }
 
@@ -599,5 +604,434 @@ fn justfile_build_passes_its_profile_and_arguments_to_cargo() {
             received,
             [&["build", "--locked", "--profile"][..], expected].concat()
         );
+    }
+}
+
+/// A command that runs in `dir`, free of the settings that `just ci-local` and Git hooks export.
+/// Without this, a test started from a Git hook would act on the real repository.
+fn isolated_command(program: impl AsRef<OsStr>, dir: &Path) -> Command {
+    let mut command = Command::new(program);
+    command.current_dir(dir);
+    for name in [
+        "CARGO_TARGET_DIR",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+    ] {
+        command.env_remove(name);
+    }
+    command
+}
+
+/// Run a command to its end, require success, and return what it printed.
+fn run_ok(command: &mut Command) -> String {
+    let output = command.output().expect("command must start");
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.status.success(), "{command:?} failed:\n{text}");
+    text
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let identity = [
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+    ];
+    run_ok(isolated_command("git", dir).args(identity).args(args))
+}
+
+/// This repository's `Justfile`, run in another folder.
+fn just_in(dir: &Path) -> Command {
+    let just_bin = find_executable_on_path("just").expect("just must be installed");
+    let mut command = isolated_command(just_bin, dir);
+    command
+        .arg("--justfile")
+        .arg(repo_root().join("Justfile"))
+        .arg("--working-directory")
+        .arg(dir);
+    command
+}
+
+/// A committed workspace with one package, `demo`, which depends on `outside`, a package that
+/// isn't part of the workspace. Returns the workspace folder.
+fn cleanup_workspace(tmp: &TempDir) -> PathBuf {
+    let repo = tmp.path().join("repo");
+    for dir in ["repo/src", "repo/scripts", "outside/src"] {
+        fs::create_dir_all(tmp.path().join(dir)).expect("create fixture folder");
+    }
+    let write = |path: &str, text: &str| {
+        fs::write(tmp.path().join(path), text).expect("write fixture file");
+    };
+    write(
+        "outside/Cargo.toml",
+        "[package]\nname = \"outside\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    write("outside/src/lib.rs", "");
+    write(
+        "repo/Cargo.toml",
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+         [dependencies]\noutside = { path = \"../outside\" }\n\n[workspace]\n",
+    );
+    write("repo/src/main.rs", "fn main() {}\n");
+    write("repo/.gitignore", "/target\n/started\n/go\n");
+    fs::copy(
+        repo_root().join("scripts/clean_target.py"),
+        repo.join("scripts/clean_target.py"),
+    )
+    .expect("copy the cleanup script");
+    git(&repo, &["init", "--quiet"]);
+    run_ok(&mut cargo_build(&repo));
+    commit_all(&repo, "first");
+    repo
+}
+
+fn cargo_build(repo: &Path) -> Command {
+    let mut command = isolated_command(option_env!("CARGO").unwrap_or("cargo"), repo);
+    command.args(["build", "--offline"]);
+    command
+}
+
+fn commit_all(repo: &Path, message: &str) {
+    git(repo, &["add", "--all"]);
+    git(repo, &["commit", "--quiet", "--message", message]);
+}
+
+/// What the `post-merge` hook in `lefthook.yml` runs after a pull.
+fn clean_after_move(repo: &Path, old: &str, new: &str) -> String {
+    run_ok(isolated_command("python3", repo).args(["scripts/clean_target.py", "version", old, new]))
+}
+
+fn set_demo_version(repo: &Path, old: &str, new: &str) {
+    let manifest = repo.join("Cargo.toml");
+    let text = fs::read_to_string(&manifest).expect("read fixture manifest");
+    fs::write(
+        &manifest,
+        text.replace(
+            &format!("version = \"{old}\""),
+            &format!("version = \"{new}\""),
+        ),
+    )
+    .expect("write fixture manifest");
+}
+
+/// P14-TS04: `just clean` and the version-change hook remove this workspace's own output and keep
+/// compiled packages from outside it. The hook does nothing while the version stays the same.
+#[test]
+fn just_clean_and_the_version_hook_keep_outside_packages() {
+    let tmp = TempDir::new("rslbp-clean").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    let rebuilt = || {
+        let text = run_ok(&mut cargo_build(&repo));
+        ["demo", "outside"].map(|name| text.contains(&format!("Compiling {name} ")))
+    };
+
+    fs::write(repo.join("notes.md"), "").expect("write notes");
+    commit_all(&repo, "same version");
+    clean_after_move(&repo, "HEAD~1", "HEAD");
+    assert_eq!(rebuilt(), [false, false], "same version: nothing to clean");
+
+    set_demo_version(&repo, "0.1.0", "0.2.0");
+    run_ok(&mut cargo_build(&repo));
+    commit_all(&repo, "new version");
+    let text = clean_after_move(&repo, "HEAD~1", "HEAD");
+    assert!(text.contains("version changed"), "{text}");
+    assert_eq!(rebuilt(), [true, false], "new version: only `demo` goes");
+
+    let check_folders = ["lib-check", "install-check", "llvm-cov-target", "ci-local"];
+    for folder in check_folders {
+        let folder = repo.join("target").join(folder);
+        fs::create_dir_all(&folder).expect("create check folder");
+        fs::copy(
+            repo.join("target/CACHEDIR.TAG"),
+            folder.join("CACHEDIR.TAG"),
+        )
+        .expect("tag check folder");
+    }
+    run_ok(just_in(&repo).arg("clean"));
+    for folder in check_folders {
+        assert!(!repo.join("target").join(folder).exists(), "{folder} stays");
+    }
+    assert_eq!(rebuilt(), [true, false], "`just clean`: only `demo` goes");
+}
+
+/// P14-TS04: the cleanup only touches folders that Cargo made. Pointed at anything else, it
+/// changes nothing and fails.
+#[test]
+fn cleanup_refuses_a_folder_that_cargo_did_not_make() {
+    let tmp = TempDir::new("rslbp-clean-guard").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    let notes = tmp.path().join("notes");
+    fs::create_dir_all(notes.join("debug")).expect("create notes folder");
+    fs::write(notes.join("debug/keep.md"), "").expect("write note");
+
+    for recipe in ["clean", "clean-all"] {
+        let output = just_in(&repo)
+            .arg(recipe)
+            .env("CARGO_TARGET_DIR", &notes)
+            .output()
+            .expect("run just");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "`just {recipe}` must fail");
+        assert!(stderr.contains("CACHEDIR.TAG"), "{stderr}");
+        assert!(notes.join("debug/keep.md").exists(), "{recipe} kept it");
+    }
+    assert!(repo.join("target/debug").exists(), "the real one stays too");
+
+    let untagged = repo.join("target/lib-check");
+    fs::create_dir_all(&untagged).expect("create untagged folder");
+    let printed = run_ok(just_in(&repo).arg("clean"));
+    assert!(untagged.exists(), "an untagged check folder stays");
+    assert!(
+        printed.contains("target/lib-check: it has no CACHEDIR.TAG"),
+        "{printed}"
+    );
+
+    // Cargo's own configuration can move the folder. The check must follow it.
+    fs::create_dir_all(repo.join(".cargo")).expect("create config folder");
+    fs::write(
+        repo.join(".cargo/config.toml"),
+        format!("[build]\ntarget-dir = {:?}\n", notes),
+    )
+    .expect("write config");
+    for recipe in ["clean", "clean-all"] {
+        let output = just_in(&repo).arg(recipe).output().expect("run just");
+        assert!(!output.status.success(), "`just {recipe}` must fail");
+    }
+    let left: Vec<_> = fs::read_dir(notes.join("debug"))
+        .expect("read notes")
+        .map(|entry| entry.expect("read entry").file_name())
+        .collect();
+    assert_eq!(left, ["keep.md"], "Cargo never touched the other folder");
+}
+
+/// P14-TS04: `cargo clean` breaks a build that is running. `just clean-all` waits for it, and the
+/// version-change hook leaves everything alone.
+#[test]
+fn cleanup_does_not_break_a_running_build() {
+    let tmp = TempDir::new("rslbp-clean-all").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    set_demo_version(&repo, "0.1.0", "0.2.0");
+    // This build script holds the build open until the test writes `go`, for 30 s at most.
+    fs::write(
+        repo.join("build.rs"),
+        "fn main() {\n    std::fs::write(\"started\", \"\").unwrap();\n    \
+         for _ in 0..600 {\n        if std::path::Path::new(\"go\").exists() { return; }\n        \
+         std::thread::sleep(std::time::Duration::from_millis(50));\n    }\n    \
+         panic!(\"never released\");\n}\n",
+    )
+    .expect("write build script");
+    commit_all(&repo, "new version");
+
+    let build = cargo_build(&repo)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start cargo build");
+    for _ in 0..400 {
+        if repo.join("started").exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(repo.join("started").exists(), "the build must have started");
+
+    let text = clean_after_move(&repo, "HEAD~1", "HEAD");
+    assert!(text.contains("a build is running"), "{text}");
+
+    let mut clean = just_in(&repo)
+        .arg("clean-all")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start just clean-all");
+    // Keep this open to the end: a build has several locks, so a second message can follow.
+    let mut messages = BufReader::new(clean.stdout.take().expect("piped stdout"));
+    let mut line = String::new();
+    messages
+        .read_line(&mut line)
+        .expect("read from just clean-all");
+    assert!(line.contains("Waiting for a running build"), "{line}");
+    assert!(repo.join("target/debug").exists(), "nothing removed yet");
+
+    fs::write(repo.join("go"), "").expect("release the build");
+    let build = build.wait_with_output().expect("wait for cargo build");
+    assert!(
+        build.status.success(),
+        "the build must finish: {}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let clean = clean.wait_with_output().expect("wait for just clean-all");
+    drop(messages);
+    assert!(
+        clean.status.success(),
+        "`just clean-all` must succeed: {}",
+        String::from_utf8_lossy(&clean.stderr)
+    );
+    assert!(!repo.join("target").exists(), "`just clean-all` removes it");
+}
+
+/// P14-TS04: every step of `just ci-local` uses GitHub CI's build settings and its own folder,
+/// which is removed after a pass and kept after a failure.
+#[test]
+fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
+    let tmp = TempDir::new("rslbp-ci-local").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    // `just ci-local` looks for its tools here first.
+    let bin = tmp.path().join("home/.local/bin");
+    fs::create_dir_all(&bin).expect("create stub folder");
+    // The last step removes the folder with the real Cargo, which needs `rustc` beside it.
+    for tool in ["cargo", "rustc"] {
+        let real = Path::new(env!("CARGO")).with_file_name(tool);
+        std::os::unix::fs::symlink(real, bin.join(tool)).expect("symlink toolchain program");
+    }
+    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    std::os::unix::fs::symlink(python_bin, bin.join("python3")).expect("symlink python3");
+    for tool in [
+        "cargo-nextest",
+        "cargo-deny",
+        "cargo-machete",
+        "dprint",
+        "ast-grep",
+        "editorconfig-checker",
+        "ryl",
+        "typos",
+        "actionlint",
+        "zizmor",
+        "shellcheck",
+        "mdbook",
+        "lychee",
+        "gitleaks",
+        "uv",
+    ] {
+        write_executable(&bin.join(tool), "#!/bin/sh\n").expect("write stub tool");
+    }
+    write_executable(
+        &bin.join("rustup"),
+        "#!/bin/sh\necho rustfmt-stub\necho clippy-stub\n",
+    )
+    .expect("write stub rustup");
+    write_executable(
+        &bin.join("just"),
+        "#!/bin/sh\n\
+         echo \"$1|$CARGO_TARGET_DIR|$CARGO_INCREMENTAL|$CARGO_PROFILE_DEV_DEBUG\" >> \"$TEST_LOG\"\n\
+         mkdir -p \"$CARGO_TARGET_DIR\"\n\
+         cp target/CACHEDIR.TAG \"$CARGO_TARGET_DIR\"\n\
+         [ \"$1\" != \"$TEST_FAILING_STEP\" ]\n",
+    )
+    .expect("write stub just");
+
+    let log_file = tmp.path().join("steps.log");
+    // macOS reports its temp folder `/var` as `/private/var`.
+    let repo = fs::canonicalize(repo).expect("resolve fixture folder");
+    let own_folder = repo.join("target/ci-local");
+    let run = |failing_step: &str| {
+        let _ = fs::remove_file(&log_file);
+        let output = just_in(&repo)
+            .arg("ci-local")
+            .env("HOME", tmp.path().join("home"))
+            .env("CARGO_HOME", tmp.path().join("home/cargo"))
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            // A compiler wrapper from the caller, such as `sccache`, isn't in the stub folder.
+            .env("RUSTC_WRAPPER", "")
+            .env("LOCAL_CI_OS_OVERRIDE", "macos")
+            .env("TEST_LOG", &log_file)
+            .env("TEST_FAILING_STEP", failing_step)
+            .output()
+            .expect("run just ci-local");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        let steps = fs::read_to_string(&log_file)
+            .unwrap_or_else(|err| panic!("just ci-local ran no step ({err}): {stderr}"));
+        (output.status.success(), steps, stderr)
+    };
+
+    let (passed, steps, _) = run("test");
+    assert!(!passed, "a failing step must fail the run");
+    assert!(
+        own_folder.is_dir(),
+        "a failure keeps the folder for a retry"
+    );
+    assert!(steps.lines().any(|step| step.starts_with("lint|")));
+
+    let (passed, steps, stderr) = run("");
+    assert!(passed, "every step passed, so the run must too:\n{stderr}");
+    assert!(!own_folder.exists(), "a pass removes the folder");
+    assert!(repo.join("target/debug").is_dir(), "everyday builds stay");
+    let settings = format!("|{}|0|0", own_folder.display());
+    for step in steps.lines() {
+        assert!(step.ends_with(&settings), "{step} must end with {settings}");
+    }
+}
+
+/// P14-TS04: `just doctor` reports the size of `target/debug`, a plain `cargo` that isn't the
+/// pinned version, a missing version-change hook, and worktrees that look finished.
+#[test]
+fn just_doctor_reports_disk_use_and_leftover_worktrees() {
+    let tmp = TempDir::new("rslbp-doctor-disk").expect("create temp dir");
+    let repo = tmp.path().join("repo");
+    let bin = tmp.path().join("bin");
+    fs::create_dir_all(&bin).expect("create stub folder");
+    fs::create_dir_all(repo.join("target/debug")).expect("create target folder");
+    fs::write(repo.join("target/debug/program"), vec![1_u8; 3 << 20]).expect("write 3 MiB");
+    fs::write(repo.join(".gitignore"), "/target\n").expect("write .gitignore");
+    fs::write(
+        repo.join("rust-toolchain.toml"),
+        "[toolchain]\nchannel = \"1.100.1\"\n",
+    )
+    .expect("write toolchain pin");
+    git(&repo, &["init", "--quiet"]);
+    commit_all(&repo, "first");
+    git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    for name in ["finished", "edited", "unmerged"] {
+        let path = format!("../{name}");
+        git(&repo, &["worktree", "add", "--quiet", "-b", name, &path]);
+    }
+    fs::write(tmp.path().join("edited/draft.md"), "").expect("write draft");
+    fs::write(tmp.path().join("unmerged/work.md"), "").expect("write work");
+    commit_all(&tmp.path().join("unmerged"), "work");
+
+    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    std::os::unix::fs::symlink(python_bin, bin.join("python3")).expect("symlink python3");
+    write_executable(&bin.join("cargo"), "#!/bin/sh\necho 'cargo 1.90.0'\n")
+        .expect("write stub cargo");
+    let report = run_ok(
+        just_in(&repo)
+            .args(["--set", "debug_size_limit_mib", "2", "doctor"])
+            .env("HOME", tmp.path())
+            .env("CARGO_HOME", tmp.path().join("cargo"))
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display())),
+    );
+
+    let from_worktree = run_ok(just_in(&tmp.path().join("edited")).arg("doctor"));
+    assert!(
+        from_worktree
+            .lines()
+            .all(|line| !(line.contains("/repo") && line.contains("looks finished"))),
+        "the main checkout is not a leftover:\n{from_worktree}"
+    );
+
+    let line_with = |parts: &[&str]| {
+        report
+            .lines()
+            .any(|line| parts.iter().all(|part| line.contains(part)))
+    };
+    assert!(
+        line_with(&["[warn]", "target/debug", "just clean"]),
+        "{report}"
+    );
+    assert!(line_with(&["[warn]", "1.90.0", "1.100.1"]), "{report}");
+    assert!(line_with(&["[missing]", "just hooks-install"]), "{report}");
+    assert!(line_with(&["/finished", "looks finished"]), "{report}");
+    for name in ["/repo", "/edited", "/unmerged"] {
+        assert!(line_with(&[name]), "{name} must be listed:\n{report}");
+        assert!(!line_with(&[name, "looks finished"]), "{name}:\n{report}");
     }
 }

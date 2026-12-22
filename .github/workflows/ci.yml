@@ -989,7 +989,6 @@ jobs:
       contents: read
     env:
       CARGO_LLVM_COV_SETUP: "no"
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
       RUSTC_WRAPPER: ""
     steps:
       - uses: actions/checkout@v7
