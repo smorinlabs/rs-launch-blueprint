@@ -37,6 +37,12 @@
 - [x] [P14-T10] Document profiles, commands, and disk use in the docs and `AGENTS.md`
 - [x] [P14-T12] Build coverage without debug info, locally and in CI: on Linux, an identical report from about half the disk space
 
+**Follow-up: the hook tool check**
+- [x] [P14-TS06] Test the `lefthook` version check with older, equal, newer, and unreadable versions
+- [x] [P14-T13] Accept the pinned `lefthook` version or newer in `just check-deps`, `just setup`, `just hooks-install`, and `make hook-check`
+- [x] [P14-TS07] Test that the `pre-push` secret scan checks every pushed branch and tag, and ignores local branches that are not pushed
+- [x] [P14-T14] Scan only the pushed commits, so a finding in another local branch cannot block a push
+
 **Pull request 3: faster new worktrees**
 - [ ] [P14-TS05] Test that `just seed-target` refuses while a build is running, or when `target/` already exists
 - [ ] [P14-T11] Add `just seed-target <checkout>`, which copies compiled third-party packages from another checkout

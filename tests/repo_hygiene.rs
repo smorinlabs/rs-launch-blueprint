@@ -270,6 +270,102 @@ fn committed_configs_and_gitmessage_share_one_convention_f160() {
 }
 
 #[test]
+fn pre_push_scan_covers_exactly_the_pushed_commits() {
+    let tmp = tempfile::tempdir().expect("create a temporary folder");
+    let repo = tmp.path().join("repo");
+    let bin = tmp.path().join("bin");
+    fs::create_dir(&bin).expect("create the stub folder");
+    let write_executable = |path: PathBuf, text: String| {
+        fs::write(&path, text).expect("write a script");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("make it executable");
+    };
+    // Stand in for gitleaks: report a leak when a commit in the requested range adds "SECRET".
+    write_executable(
+        bin.join("gitleaks"),
+        r#"#!/usr/bin/env bash
+for arg in "$@"; do case "$arg" in --log-opts=*) range="${arg#--log-opts=}" ;; esac; done
+patches="$(git log -p $range)" || exit 1
+! grep -q '^+SECRET' <<<"$patches"
+"#
+        .to_owned(),
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        env::var("PATH").expect("PATH is set")
+    );
+    let git = |args: &[&str]| {
+        let mut cmd = Command::new("git");
+        cmd.args(["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"])
+            .args(args)
+            .current_dir(if repo.exists() { &repo } else { tmp.path() })
+            .env("PATH", &path)
+            .env(
+                "SCAN_SCRIPT",
+                repo_root().join("scripts/scan-pushed-commits.sh"),
+            )
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        for role in ["AUTHOR", "COMMITTER"] {
+            cmd.env(format!("GIT_{role}_NAME"), "Test User")
+                .env(format!("GIT_{role}_EMAIL"), "test@example.com");
+        }
+        for var in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
+            cmd.env_remove(var);
+        }
+        cmd.output().expect("run git").status.success()
+    };
+    let commit = |file: &str, text: &str| {
+        fs::write(repo.join(file), text).expect("write a file");
+        assert!(git(&["add", file]) && git(&["commit", "-qm", "change"]));
+    };
+
+    assert!(git(&["init", "-q", "--bare", "-b", "main", "remote.git"]));
+    assert!(git(&["init", "-q", "-b", "main", "repo"]));
+    assert!(git(&["remote", "add", "origin", "../remote.git"]));
+    write_executable(
+        repo.join(".git/hooks/pre-push"),
+        "#!/bin/sh\nexec bash \"$SCAN_SCRIPT\" \"$1\"\n".to_owned(),
+    );
+    commit("base", "base\n");
+    assert!(git(&["push", "origin", "main"]), "a clean first push");
+
+    assert!(git(&["switch", "-qc", "leaky"]));
+    commit("key", "SECRET\n");
+    assert!(git(&["tag", "v1"]));
+    assert!(git(&["switch", "-qc", "removed-later"]));
+    commit("key", "gone\n");
+    assert!(git(&["switch", "-qc", "clean", "main"]));
+    commit("other", "fine\n");
+
+    assert!(
+        git(&["push", "origin", "clean"]),
+        "a secret in a branch that is not pushed must not block this push"
+    );
+    commit("other", "still fine\n");
+    for refs in [
+        &["leaky"][..],
+        &["clean", "leaky"],
+        &["leaky", "clean"],
+        &["removed-later"],
+        &["v1"],
+    ] {
+        let push = [&["push", "origin"], refs].concat();
+        assert!(!git(&push), "pushing {refs:?} must be blocked");
+    }
+    assert!(
+        !git(&["push", "../remote.git", "leaky"]),
+        "a push to a URL must be scanned too"
+    );
+    assert!(git(&["update-ref", "refs/remotes/fork/leaky", "leaky"]));
+    assert!(
+        !git(&["push", "origin", "leaky"]),
+        "a secret that only another remote has must still be blocked"
+    );
+    assert!(git(&["push", "origin", ":clean"]), "deleting a branch");
+}
+
+#[test]
 fn lefthook_config_satisfies_r37_and_f161() {
     let root = repo_root();
     let text = fs::read_to_string(root.join("lefthook.yml")).expect("read lefthook.yml");
@@ -288,7 +384,7 @@ fn lefthook_config_satisfies_r37_and_f161() {
         "scripts/check-large-files.sh --staged",
         "scripts/check-cargo-lock.sh",
         "gitleaks git --pre-commit --staged --no-banner --redact --config .gitleaks.toml .",
-        "gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts=\"--branches --tags HEAD --not --remotes\" .",
+        "bash scripts/scan-pushed-commits.sh {1}",
         "committed --fixup --wip --commit-file {1}",
         "editorconfig-checker",
         "ryl",

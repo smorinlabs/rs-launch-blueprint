@@ -1035,3 +1035,42 @@ fn just_doctor_reports_disk_use_and_leftover_worktrees() {
         assert!(!line_with(&[name, "looks finished"]), "{name}:\n{report}");
     }
 }
+
+/// P14-TS06: a `lefthook` newer than the pin is fine. An older or unreadable one is not, and the
+/// message says how to install the right one.
+#[test]
+fn hook_checks_accept_the_pinned_lefthook_or_newer() {
+    let tmp = TempDir::new("rslbp-lefthook").expect("create temp dir");
+    // The recipe looks for its tools here first.
+    let bin = tmp.path().join(".local/bin");
+    fs::create_dir_all(&bin).expect("create bin dir");
+    let just_bin = find_executable_on_path("just").expect("just must be installed");
+
+    for (version, accepted) in [
+        ("2.1.14", true),
+        ("2.1.15", true),
+        ("2.3.3", true),
+        ("10.0.0", true),
+        ("2.1.9", false),
+        ("1.99.99", false),
+        ("unknown", false),
+    ] {
+        write_executable(
+            &bin.join("lefthook"),
+            &format!("#!/bin/sh\necho '{version}'\n"),
+        )
+        .expect("write stub lefthook");
+        let output = Command::new(&just_bin)
+            .arg("_lefthook-minimum")
+            .current_dir(repo_root())
+            .env("HOME", tmp.path())
+            .output()
+            .expect("run just");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.success(), accepted, "{version}: {stderr}");
+        assert!(
+            accepted || stderr.contains("just install-tool"),
+            "{version}: {stderr}"
+        );
+    }
+}

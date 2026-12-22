@@ -14,12 +14,12 @@ If `just check` or a git hook fails because a tool is missing or pinned to a
 different version:
 
 ```bash
-just check-deps                 # Checks PATH presence for all tools and exact pins for lefthook/committed
+just check-deps                 # Checks that all tools are on PATH, plus the lefthook and committed versions
 just setup                      # Installs missing pinned tools and re-wires lefthook hooks
 ```
 
-`just check-deps` enforces exact version pins for `lefthook` and `committed` and
-checks `PATH` presence for the rest of the declared tool table. If another tool
+`just check-deps` accepts the pinned `lefthook` version or newer, requires the
+exact `committed` version, and checks `PATH` presence for the rest of the declared tool table. If another tool
 (such as `dprint`, `typos`, `ryl`, `mdbook`, or `lychee`) is already on `PATH`
 with a mismatched version, compare `just debug-info` against the pinned specs at
 the top of `Justfile` and reinstall it explicitly with

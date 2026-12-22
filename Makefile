@@ -80,14 +80,14 @@ hook-check: ## F186 — report-only readiness doctor for git-hook toolchain (R37
 	@echo "Checking git-hook toolchain..."
 	@echo "=== Hook Toolchain Status ==="
 	@PATH="$(HOME)/.local/bin:$(HOME)/.cargo/bin:$$PATH"; \
-	LEFTHOOK_PIN="2.1.14"; \
+	LEFTHOOK_MIN="2.1.14"; \
 	ISSUES=0; \
 	if command -v lefthook >/dev/null 2>&1; then \
 		LH_VER=$$(lefthook version 2>/dev/null || true); \
-		if [ "$$LH_VER" = "$$LEFTHOOK_PIN" ]; then \
+		if bash scripts/lefthook-is-current.sh "$$LEFTHOOK_MIN"; then \
 			printf "[$(CHECK)] lefthook (%s)\n" "$$LH_VER"; \
 		else \
-			printf "[$(CROSS)] lefthook version mismatch (got %s, want %s — $(CYAN)just install-tool ubi:evilmartians/lefthook@v%s$(NC))\n" "$$LH_VER" "$$LEFTHOOK_PIN" "$$LEFTHOOK_PIN"; \
+			printf "[$(CROSS)] lefthook is too old (got %s, need %s or newer — $(CYAN)just install-tool ubi:evilmartians/lefthook@v%s$(NC))\n" "$$LH_VER" "$$LEFTHOOK_MIN" "$$LEFTHOOK_MIN"; \
 			ISSUES=$$((ISSUES + 1)); \
 		fi; \
 		if lefthook check-install >/dev/null 2>&1; then \
@@ -97,7 +97,7 @@ hook-check: ## F186 — report-only readiness doctor for git-hook toolchain (R37
 			ISSUES=$$((ISSUES + 1)); \
 		fi; \
 	else \
-		printf "[$(CROSS)] lefthook ($(CYAN)just install-tool ubi:evilmartians/lefthook@v%s$(NC))\n" "$$LEFTHOOK_PIN"; \
+		printf "[$(CROSS)] lefthook ($(CYAN)just install-tool ubi:evilmartians/lefthook@v%s$(NC))\n" "$$LEFTHOOK_MIN"; \
 		ISSUES=$$((ISSUES + 1)); \
 	fi; \
 	for TOOL in dprint ast-grep committed gitleaks editorconfig-checker ryl typos actionlint shellcheck; do \
