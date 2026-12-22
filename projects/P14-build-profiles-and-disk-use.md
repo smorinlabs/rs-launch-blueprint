@@ -35,7 +35,7 @@
 - [x] [P14-T08] Run `just ci-local` in its own `target/ci-local` folder, and delete it when the run passes
 - [x] [P14-T09] Show the size of `target/debug` and any leftover worktrees in `just doctor`
 - [x] [P14-T10] Document profiles, commands, and disk use in the docs and `AGENTS.md`
-- [x] [P14-T12] Build coverage without debug info, locally and in CI: the same lines count as covered, in about half the disk space
+- [x] [P14-T12] Build coverage without debug info, locally and in CI: on Linux, an identical report from about half the disk space
 
 **Pull request 3: faster new worktrees**
 - [ ] [P14-TS05] Test that `just seed-target` refuses while a build is running, or when `target/` already exists
@@ -48,7 +48,7 @@
 just build              # everyday build
 just build debugging    # full debug info for a debugger
 just check-fast         # Clippy and tests once, default features
-just clean              # remove our own output, keep third-party packages
+just clean              # remove our own output, keep everyday third-party packages
 ```
 
 ### Automated Verification

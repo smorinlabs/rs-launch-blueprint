@@ -18,6 +18,7 @@ workspace root:
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import re
 import subprocess
@@ -39,8 +40,19 @@ CHECK_FOLDERS = ("lib-check", "install-check", "llvm-cov-target", "ci-local")
 
 def made_by_cargo(folder: Path) -> bool:
     """Whether this is a Cargo target folder: it has Cargo's tag, or it is the default one."""
-    is_default = folder == Path("target") and Path("Cargo.toml").is_file()
+    is_default = os.path.realpath(folder) == os.path.realpath("target")
     return is_default or (folder / "CACHEDIR.TAG").is_file()
+
+
+def target_folder() -> Path:
+    """The target folder that Cargo really uses. Its configuration can move it."""
+    metadata = subprocess.run(
+        ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    return Path(json.loads(metadata.stdout)["target_directory"])
 
 
 def try_locks(folder: Path) -> tuple[list[IO[str]], IO[str] | None]:
@@ -105,7 +117,11 @@ def clean_workspace(target: Path) -> None:
     """Remove the workspace's own packages. Cargo waits for a running build by itself here."""
     for profile, folder in PROFILES.items():
         if (target / folder).is_dir():
-            subprocess.run(["cargo", "clean", "--workspace", "--profile", profile], check=True)
+            subprocess.run(
+                ["cargo", "clean", "--workspace", "--profile", profile]
+                + ["--target-dir", str(target)],
+                check=True,
+            )
 
 
 def main(args: list[str]) -> int:
@@ -114,17 +130,20 @@ def main(args: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
 
-    target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
-    if not target.is_dir() or (mode == "version" and not version_changed(*args[1:])):
+    if mode == "version" and not version_changed(*args[1:]):
+        return 0
+
+    # The pinned toolchain comes first, as in the Justfile.
+    cargo_home = os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
+    os.environ["PATH"] = f"{cargo_home}/bin:{os.environ['PATH']}"
+
+    target = target_folder()
+    if not target.is_dir():
         return 0
     if not made_by_cargo(target):
         reason = f"{target} has no CACHEDIR.TAG, so Cargo didn't make it"
         print(f"Nothing removed: {reason}.", file=sys.stderr)
         return 1
-
-    # The pinned toolchain comes first, as in the Justfile.
-    cargo_home = os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
-    os.environ["PATH"] = f"{cargo_home}/bin:{os.environ['PATH']}"
 
     if mode == "all":
         clean_folder(target)

@@ -798,7 +798,27 @@ fn cleanup_refuses_a_folder_that_cargo_did_not_make() {
     fs::create_dir_all(&untagged).expect("create untagged folder");
     let printed = run_ok(just_in(&repo).arg("clean"));
     assert!(untagged.exists(), "an untagged check folder stays");
-    assert!(printed.contains("Kept target/lib-check"), "{printed}");
+    assert!(
+        printed.contains("target/lib-check: it has no CACHEDIR.TAG"),
+        "{printed}"
+    );
+
+    // Cargo's own configuration can move the folder. The check must follow it.
+    fs::create_dir_all(repo.join(".cargo")).expect("create config folder");
+    fs::write(
+        repo.join(".cargo/config.toml"),
+        format!("[build]\ntarget-dir = {:?}\n", notes),
+    )
+    .expect("write config");
+    for recipe in ["clean", "clean-all"] {
+        let output = just_in(&repo).arg(recipe).output().expect("run just");
+        assert!(!output.status.success(), "`just {recipe}` must fail");
+    }
+    let left: Vec<_> = fs::read_dir(notes.join("debug"))
+        .expect("read notes")
+        .map(|entry| entry.expect("read entry").file_name())
+        .collect();
+    assert_eq!(left, ["keep.md"], "Cargo never touched the other folder");
 }
 
 /// P14-TS04: `cargo clean` breaks a build that is running. `just clean-all` waits for it, and the

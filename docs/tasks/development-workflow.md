@@ -52,9 +52,14 @@ output from older versions of this project, so the folder grows.
 
 | Command          | What it removes                                                              |
 | ---------------- | ---------------------------------------------------------------------------- |
-| `just clean`     | This project's own output. Compiled third-party packages stay.               |
+| `just clean`     | This project's own output, and the local check folders described below.      |
 | `just clean-all` | Everything. The next build starts from nothing.                              |
 | `just doctor`    | Nothing. It reports the size of `target/debug` and of each worktree's cache. |
+
+`just clean` keeps the third-party packages compiled for everyday builds. It
+removes the separate folders of `just lib-check`, `just install-check`,
+`just coverage`, and `just ci-local` whole. It leaves builds for another
+platform (`--target`) alone; use `just clean-all` for those.
 
 `just clean` and `just clean-all` wait for a running build. Plain `cargo clean`
 does not, and can break one.
