@@ -1,0 +1,14 @@
+# One-off state observation for R11 revision 2 (not a rerunnable check: the scan reads live repository state).
+# command: uv run --offline --no-project --no-python-downloads --no-cache python3 scripts/research_scan.py --todo
+# cwd: repository root; captured 2026-09-22T20:18:25Z; rows for the items this decision reads, filtered with /usr/bin/grep -E
+R02   deep     open         2    1  collect in-flight: muse (submitting)
+R05   deep     open         3    2  empirical audit
+R10   focused  open         1    0  revise (round 1): empirical rejected
+R11   deep     open         1    0  empirical audit
+R12   focused  open                 not admitted: run prepare
+R13   focused  open                 not admitted: run prepare
+R44   focused  open         1    0  revise (round 1): empirical rejected
+R50   focused  open         2    1  revise (round 2): empirical rejected
+R68   deep     open         1    0  empirical audit
+R69   deep     resolved    10    0  REOPENED: run is at revision 10, published copy differs
+R86   deep     open         1    0  collect in-flight: muse (submitting)

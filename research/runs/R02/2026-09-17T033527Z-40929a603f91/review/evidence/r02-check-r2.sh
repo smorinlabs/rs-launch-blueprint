@@ -99,7 +99,7 @@ lines() {
 }
 
 sha_is() {
-  local name="$1" file="$2" want="$3" got
+  local name="$1" file="$2" want="$3" rev="${4:-revision-1}" got
   CHECKS=$((CHECKS + 1))
   if [ ! -f "$file" ]; then
     printf 'FAIL %s: %s is absent\n' "$name" "$(basename "$file")"
@@ -108,7 +108,7 @@ sha_is() {
   fi
   got=$(shasum -a 256 "$file" | awk '{print $1}')
   if [ "$got" = "$want" ]; then
-    printf 'PASS %s: %s is byte-identical to its revision-1 sha256 %s\n' "$name" "$(basename "$file")" "$got"
+    printf 'PASS %s: %s is byte-identical to its %s sha256 %s\n' "$name" "$(basename "$file")" "$rev" "$got"
   else
     printf 'FAIL %s: %s changed -- wanted %s, got %s\n' "$name" "$(basename "$file")" "$want" "$got"
     FAILURES=$((FAILURES + 1))
@@ -332,13 +332,13 @@ fi
 ############################################################################
 # R2-7  Every revision-1 artifact is byte-identical
 ############################################################################
-note "R2-7 revision 1's scripts and logs are untouched"
-sha_is R2-7a "$HERE/r02-workspace-probe.sh"   c5f882ed90ef7c07ca03a4611362a8ce27a35c1bf662666344efb8f55e34c9de
-sha_is R2-7b "$HERE/r02-ecosystem-figures.sh" fb92a60043b3826902653ce734c3f4449faa915d17ac489d8d3616a39abdf0cf
+note "R2-7 every carried script and log is the pinned revision-1 or revision-3 artifact"
+sha_is R2-7a "$HERE/r02-workspace-probe.sh"   c9e9e6aad39851b326a3579df9eea9f4be4fb3c182a7f3205ff06d3c2250e239 revision-3
+sha_is R2-7b "$HERE/r02-ecosystem-figures.sh" cafb5b92cc8cd5fe979a9f0a3cf5aad12f1a89d17f918890de111808ce2e0399 revision-3
 sha_is R2-7c "$HERE/r02-cargo-deny-bans.sh"   3cd76a5cd7218f69d76bc513a269de7bda426a8317c37513c6237eae75eaff66
 sha_is R2-7d "$HERE/r02-decision-shape.sh"    bca478e952639861b8eb201b5d362689983e9c08984dbb1854ee37f90f142917
-sha_is R2-7e "$HERE/r02-workspace-probe.log"   50aad59e823a2d6d540f0515e54e5a43a52f97363311b50d55e700bc79363ad3
-sha_is R2-7f "$HERE/r02-ecosystem-figures.log" ad970dde3151d4a4f389b5e45bdfe9587c2da8a884a7d2b9ada9228f63b0e834
+sha_is R2-7e "$HERE/r02-workspace-probe.log"   21a99b149784f849d9b24272884f2897ab8dcd91e0ffd5cfa1a1dd713208d042 revision-3
+sha_is R2-7f "$HERE/r02-ecosystem-figures.log" 6115171152b59436afadcb3199a373f747493f31a1bd17067a9713bd0526a31a revision-3
 sha_is R2-7g "$HERE/r02-cargo-deny-bans.log"   2b89762979cc3711b128f763596e573e256685c8bf2d075990a1491c2f7d0b86
 sha_is R2-7h "$HERE/r02-decision-shape.log"    a0ea7fde4c8ad33cfba87f250168cf01fb041ffe20011987d89f3f61e595961d
 if [ ! -f "$HERE/r02-decision-shape.sh" ]; then
@@ -356,8 +356,8 @@ note "R2-8 revision-2 shape"
 if [ ! -f "$DECISION" ]; then
   skip R2-8 "DECISION.md is absent from this extraction"
 else
-  eq R2-8a "title line, date first, revision 2" "$(head -1 "$DECISION")" \
-    "# 2026-09-18 — R02 — crate-boundary-enforcement (bundle, Deep) — decision (revision 2)"
+  eq R2-8a "title line, date first, revision 3" "$(head -1 "$DECISION")" \
+    "# 2026-09-27 — R02 — crate-boundary-enforcement (bundle, Deep) — decision (revision 3)"
   "$GREP" '^## ' "$DECISION" | cut -d: -f1- > "$HERE/snapshots/r2-decision-h2.txt"
   eq R2-8b "the H2 set is unchanged, in order, and nothing else" \
     "$(tr '\n' '|' < "$HERE/snapshots/r2-decision-h2.txt")" \
@@ -408,9 +408,36 @@ else
     done
   } | sed "s|^$REPO_ROOT/||" | sort > "$HERE/snapshots/r2-ov03-references.txt"
   cat "$HERE/snapshots/r2-ov03-references.txt"
-  eq R2-9a "OV-03 is now named outside this item, where revision 1's check EF6a required zero" \
-    "$(wc -l < "$HERE/snapshots/r2-ov03-references.txt" | tr -d ' ')" "2"
-  ok R2-9b "and both files are owner records under docs/port/, not competing decisions" \
+  # Revision 3 (finding EA-1): classify every hit rather than pin a count that
+  # other items can change. A hit is allowed when it is (a) an owner record under
+  # docs/port/, or (b) a decision whose every OV-03 line also names R02 or says
+  # OV-03 is taken, with no heading line naming OV-03. Anything else fails.
+  CHECKS=$((CHECKS + 1))
+  bad=0 total=0
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    total=$((total + 1))
+    f="$REPO_ROOT/$rel"
+    case "$rel" in
+      docs/port/*) printf '  %s -- owner record under docs/port/\n' "$rel" ;;
+      *)
+        heads=$("$GREP" -cE '^#+ .*OV-03' "$f" || true)
+        other=$("$GREP" -F -- 'OV-03' "$f" | "$GREP" -cvE 'R02|taken' || true)
+        if [ "$heads" = "0" ] && [ "$other" = "0" ]; then
+          printf '  %s -- acknowledgement: every OV-03 line names R02 or says it is taken, no heading declares it\n' "$rel"
+        else
+          printf '  %s -- UNCLASSIFIED: %s heading line(s), %s line(s) naming neither R02 nor taken\n' "$rel" "$heads" "$other"
+          bad=$((bad + 1))
+        fi ;;
+    esac
+  done < "$HERE/snapshots/r2-ov03-references.txt"
+  if [ "$total" -ge 1 ] && [ "$bad" -eq 0 ]; then
+    printf 'PASS R2-9a: every file outside this item naming OV-03 (%s) is an owner record or a decision acknowledging that R02 holds it\n' "$total"
+  else
+    printf 'FAIL R2-9a: %s of %s file(s) naming OV-03 outside this item are neither an owner record nor an acknowledgement of R02\n' "$bad" "$total"
+    FAILURES=$((FAILURES + 1))
+  fi
+  ok R2-9b "and the owner records among them are the ones under docs/port/, not competing decisions" \
     "$HERE/snapshots/r2-ov03-references.txt" \
     "docs/port/OWNER-ACCEPTANCES.md" "docs/port/OWNER-REVIEW.md"
   ok R2-9c "the OWNER-REVIEW hit is this item's own acceptance record, naming R02 and F021" \
@@ -421,14 +448,14 @@ else
   for f in "$REPO_ROOT"/research/topics/*/DECISION.md "$REPO_ROOT"/research/runs/*/*/review/DECISION.md; do
     [ -f "$f" ] || continue
     case "$f" in *"/R02/"*) continue ;; esac
-    if "$GREP" -q '^### OVERRIDE (OV-03)' "$f"; then n=$((n + 1)); fi
+    if "$GREP" -qE '^#+ .*OVERRIDE \(OV-03\)' "$f"; then n=$((n + 1)); fi
   done
   eq R2-9d "no decision outside this item DECLARES an override numbered OV-03" "$n" "0"
   m=0
   for f in "$REPO_ROOT"/research/topics/*/DECISION.md "$REPO_ROOT"/research/runs/*/*/review/DECISION.md; do
     [ -f "$f" ] || continue
     case "$f" in *"/R02/"*) continue ;; esac
-    if "$GREP" -q '^### OVERRIDE (OV-02)' "$f"; then m=$((m + 1)); fi
+    if "$GREP" -qE '^#+ .*OVERRIDE \(OV-02\)' "$f"; then m=$((m + 1)); fi
   done
   CHECKS=$((CHECKS + 1))
   if [ "$m" -ge 1 ]; then

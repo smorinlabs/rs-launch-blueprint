@@ -58,7 +58,54 @@ N=$("$GREP" -c '^### Principles and implementation$' "$DECISION" || true)
 assert "$(has "$N")" "the required H3 'Principles and implementation' is present"
 N=$("$GREP" -c '^## Supersedes' "$DECISION" || true)
 assert "$(if [ "$N" -eq 0 ]; then echo 1; else echo 0; fi)" \
-  "no '## Supersedes' section is present, this being revision 1"
+  "no '## Supersedes' section is present: no revision of this item has been published, so no revision reverses a published entry"
+N=$(head -1 "$DECISION" | "$GREP" -c ' — decision (revision 6)$' || true)
+assert "$(has "$N")" "the title line names revision 6"
+SNAP="${REVIEW}/R68-r1-snapshot.md"
+if [ -f "$SNAP" ]; then
+  SNAP_SHA=$(/usr/bin/shasum -a 256 "$SNAP" | cut -d ' ' -f 1)
+else
+  SNAP_SHA=absent
+fi
+echo "R68-r1-snapshot.md sha256 = ${SNAP_SHA}"
+assert "$(if [ "$SNAP_SHA" = "070b7ae10b4a3de48d8b1a1d7cb4799c18d4bfec92713f7d30776128e4578fd7" ]; then echo 1; else echo 0; fi)" \
+  "the revision-1 snapshot is byte-identical to the audited revision 1"
+SNAP2="${REVIEW}/R68-r2-snapshot.md"
+if [ -f "$SNAP2" ]; then
+  SNAP2_SHA=$(/usr/bin/shasum -a 256 "$SNAP2" | cut -d ' ' -f 1)
+else
+  SNAP2_SHA=absent
+fi
+echo "R68-r2-snapshot.md sha256 = ${SNAP2_SHA}"
+assert "$(if [ "$SNAP2_SHA" = "72bd7972c748e529a1b226db5940e7ade4b5a2adf8e98588b137479bb6d3c5c8" ]; then echo 1; else echo 0; fi)" \
+  "the revision-2 snapshot is byte-identical to the audited revision 2"
+SNAP3="${REVIEW}/R68-r3-snapshot.md"
+if [ -f "$SNAP3" ]; then
+  SNAP3_SHA=$(/usr/bin/shasum -a 256 "$SNAP3" | cut -d ' ' -f 1)
+else
+  SNAP3_SHA=absent
+fi
+echo "R68-r3-snapshot.md sha256 = ${SNAP3_SHA}"
+assert "$(if [ "$SNAP3_SHA" = "bb55cf4acbc9ce3ab4fb9ea7b0d969c2a86a77253640b52df1690a792155d4c2" ]; then echo 1; else echo 0; fi)" \
+  "the revision-3 snapshot is byte-identical to the audited revision 3"
+SNAP4="${REVIEW}/R68-r4-snapshot.md"
+if [ -f "$SNAP4" ]; then
+  SNAP4_SHA=$(/usr/bin/shasum -a 256 "$SNAP4" | cut -d ' ' -f 1)
+else
+  SNAP4_SHA=absent
+fi
+echo "R68-r4-snapshot.md sha256 = ${SNAP4_SHA}"
+assert "$(if [ "$SNAP4_SHA" = "d07d74abb54cc9fe516b41edbc3e5b163e467808fb6314740537cf9c0f017da8" ]; then echo 1; else echo 0; fi)" \
+  "the revision-4 snapshot is byte-identical to the audited revision 4"
+SNAP5="${REVIEW}/R68-r5-snapshot.md"
+if [ -f "$SNAP5" ]; then
+  SNAP5_SHA=$(/usr/bin/shasum -a 256 "$SNAP5" | cut -d ' ' -f 1)
+else
+  SNAP5_SHA=absent
+fi
+echo "R68-r5-snapshot.md sha256 = ${SNAP5_SHA}"
+assert "$(if [ "$SNAP5_SHA" = "10a6a71bda644a93a8aa667e34a90b11b5c4f890b40366ba23b464ead0010b41" ]; then echo 1; else echo 0; fi)" \
+  "the revision-5 snapshot is byte-identical to the audited revision 5"
 N=$("$GREP" -c '^re-verify: ' "$DECISION" || true)
 assert "$(has "$N")" "a 're-verify:' line is present"
 echo
@@ -170,7 +217,23 @@ N=$("$GREP" -c 'distroless/cc-debian12' "$REFERENCE" || true)
 assert "$(has "$N")" "the container rows this decision hands to R51 are in the reference's C15 section"
 echo
 
-# --- 6. no personal email anywhere in what this item publishes ---------------
+# --- 6. the probe log binds to the committed lockfile -------------------------
+echo "--- 6. profile-probe.r2.log against profile-probe.Cargo.lock ---"
+LOCK="${HERE}/profile-probe.Cargo.lock"
+PLOG="${HERE}/profile-probe.r2.log"
+if [ -f "$LOCK" ] && [ -f "$PLOG" ]; then
+  LOCK_SHA=$(/usr/bin/shasum -a 256 "$LOCK" | cut -d ' ' -f 1)
+  echo "profile-probe.Cargo.lock sha256 = ${LOCK_SHA}"
+  N=$("$GREP" -c -F "lockfile: profile-probe.Cargo.lock sha256 ${LOCK_SHA}" "$PLOG" || true)
+  assert "$(has "$N")" "profile-probe.r2.log was produced from the committed lockfile (its printed sha256 matches)"
+  N=$("$GREP" -c '^RESULT: PASS' "$PLOG" || true)
+  assert "$(has "$N")" "profile-probe.r2.log ends RESULT: PASS"
+else
+  assert 0 "profile-probe.Cargo.lock and profile-probe.r2.log are both present"
+fi
+echo
+
+# --- 7. no personal email anywhere in what this item publishes ---------------
 echo "--- 6. privacy ---"
 EMAILS=$(mktemp "${TMPDIR:-/tmp}/r68-emails.XXXXXX")
 trap 'rm -f "$EMAILS"' EXIT

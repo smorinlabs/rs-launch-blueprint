@@ -1,0 +1,18 @@
+# actionlint <= 1.7.12 bundles pre-v3 metadata for
+# actions/create-github-app-token, so the client-id form trips two false
+# positives (rhysd/actionlint#648, #669; fixes #652, #668 unmerged).
+# Scope rule (R09): one paths: entry per workflow file that invokes the
+# action -- keep the keys equal to
+# `grep -l 'uses: actions/create-github-app-token@' .github/workflows/*.yml`.
+# Delete this block on the first actionlint release whose bundled metadata
+# accepts client-id. No self-hosted-runner or config-variables key: every
+# runs-on is a GitHub-hosted label (F031 rejected, ts's shape).
+paths:
+  .github/workflows/release-please.yml:
+    ignore:
+      - >-
+        input "client-id" is not defined in action
+        "actions/create-github-app-token@v3"
+      - >-
+        missing input "app-id" which is required by action
+        "actions/create-github-app-token@v3"

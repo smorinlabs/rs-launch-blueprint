@@ -1,0 +1,5 @@
+R72 api-pagination — snapshot provenance
+retrieved (UTC): 2026-09-21T23:16:25Z
+user-agent: rs-launch-blueprint-research (steve@smorin.com)
+endpoints answered: 59
+endpoints that did not answer: 0

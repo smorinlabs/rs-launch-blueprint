@@ -64,7 +64,7 @@ quote_at() {
 
 echo "== the org CLI Design Standard v1.4.14, blob $CLI_BLOB =="
 if [ ! -d "$CLI_REPO" ]; then
-  skip "cli-standards clone absent at $CLI_REPO - eight CLI rule quotations skipped"
+  skip "cli-standards clone absent at $CLI_REPO - thirteen CLI rule quotations skipped"
 else
   if git -C "$CLI_REPO" cat-file -e "$CLI_BLOB" 2>/dev/null &&
      git -C "$CLI_REPO" show "$CLI_BLOB" > "$WORK/cli.md"; then
@@ -77,6 +77,14 @@ else
       "$WORK/cli.md" 266 'These three controls **MUST NOT** overlap ambiguously — define one ladder.'
     quote_at "R4.4 (MUST) --debug overrides --quiet" \
       "$WORK/cli.md" 266 'an explicit `--debug`, however, **MUST** override `--quiet`'
+    quote_at "R5.1 (MUST) is the precedence-chain rule" \
+      "$WORK/cli.md" 287 '**R5.1 — Precedence chain. (MUST)**'
+    quote_at "R5.1 (MUST) configuration resolves in this order, highest priority first" \
+      "$WORK/cli.md" 288 'Configuration **MUST** resolve in this order, highest priority first'
+    quote_at "R5.1 tier 1 is command-line flags" \
+      "$WORK/cli.md" 290 '1. Command-line flags'
+    quote_at "R5.1 tier 2 is TOOL_* environment variables, below every flag" \
+      "$WORK/cli.md" 291 '2. Environment variables (`TOOL_*`)'
     quote_at "R5.4 (MUST) deterministic flag-to-environment mapping" \
       "$WORK/cli.md" 322 'Environment variables **MUST** use the uppercase `TOOL_*` prefix with a deterministic mapping'
     quote_at "R5.6 (MUST) secret masking reaches --debug/request logs" \
@@ -95,7 +103,7 @@ fi
 echo
 echo "== the org REST API Design Standard v2.0.0, blob $REST_BLOB =="
 if [ ! -d "$REST_REPO" ]; then
-  skip "rest-standards clone absent at $REST_REPO - seven REST rule quotations skipped"
+  skip "rest-standards clone absent at $REST_REPO - nine REST rule quotations skipped"
 else
   if git -C "$REST_REPO" cat-file -e "$REST_BLOB" 2>/dev/null &&
      git -C "$REST_REPO" show "$REST_BLOB" > "$WORK/rest.md"; then
@@ -126,7 +134,7 @@ fi
 echo
 echo "== tracing-subscriber 0.3.23 source, read in the local Cargo registry =="
 if [ ! -d "$TS" ]; then
-  skip "tracing-subscriber-0.3.23 not vendored at $TS - nine source assertions skipped"
+  skip "tracing-subscriber-0.3.23 not vendored at $TS - fifteen source assertions skipped"
 else
   ok "tracing-subscriber-0.3.23 source present at $TS"
   quote_at "Format<Json> parses span fields as JSON and panics on failure" \
@@ -205,6 +213,39 @@ else
     bad "the '- owns' value contains a backtick or a pipe, which publication rejects"
   else
     ok "the '- owns' value carries no backtick and no pipe"
+  fi
+
+  # The revision rules of 2026-09-13 bind four further properties of this file.
+  head -1 "$DEC" > "$WORK/h1.txt"
+  if "$GREP" -qxF \
+    '# 2026-09-27 — R58 — logging-pipeline-architecture (bundle, Deep) — decision (revision 2)' \
+    "$WORK/h1.txt"; then
+    ok "the H1 is the date-first title the revision rules require"
+  else
+    bad "the H1 is not the required date-first title: $(cat "$WORK/h1.txt")"
+  fi
+
+  if "$GREP" -qx '## Supersedes' "$DEC"; then
+    bad "'## Supersedes' is present, and this revision reverses nothing, so it must not carry it"
+  else
+    ok "no '## Supersedes' section, correct since RUNBOOK allows it only for a reversal"
+  fi
+
+  n_rev=$("$GREP" -c '^re-verify: ' "$DEC" || true)
+  if [ "$n_rev" = "1" ]; then
+    ok "exactly one 're-verify:' line"
+  else
+    bad "expected exactly 1 're-verify:' line, found $n_rev"
+  fi
+
+  # Gate 1 must be RECORDED with the ruling's exact wording, never deleted. The
+  # decision wraps it across lines for readability, so the file is compared with
+  # whitespace normalised.
+  n_gate1=$(python3 "$HERE/r58-gate1-wording.py" "$DEC")
+  if [ "$n_gate1" -ge 1 ]; then
+    ok "fitness gate 1 is recorded with the owner ruling's exact wording ($n_gate1 places)"
+  else
+    bad "the owner ruling's exact gate-1 wording appears nowhere in the decision"
   fi
 fi
 

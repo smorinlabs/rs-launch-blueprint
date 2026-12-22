@@ -1,4 +1,4 @@
-charliermarsh.ruff
 EditorConfig.EditorConfig
+charliermarsh.ruff
 ms-python.python
 tamasfe.even-better-toml

@@ -1,0 +1,1 @@
+['async-trait', 'axum', 'form_urlencoded', 'http', 'paginator-rs', 'paginator-utils', 'serde', 'serde_json', 'tokio']

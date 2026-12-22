@@ -1,6 +1,6 @@
 == toolchain ==
-rustc 1.98.0 (88d9e12ae 2026-08-18) (Homebrew)
-cargo 1.98.0 (797e8a9bc 2026-08-05) (Homebrew)
+rustc 1.98.1 (48a229cea 2026-09-01) (Homebrew)
+cargo 1.98.1 (797e8a9bc 2026-08-05) (Homebrew)
 Darwin arm64
 /usr/bin/grep version: grep (BSD grep, GNU compatible) 2.6.0-FreeBSD
 
@@ -32,6 +32,12 @@ S4:FIRST_IS_OK=true
 S4:SECOND_IS_ERR=true
 PASS  S4a the first try_init() succeeds
 PASS  S4b the second try_init() is Err, not a panic and not a takeover
+
+== S4b a host that installed only a log logger (partial install) ==
+S4B:TRY_INIT_IS_ERR=true
+S4B:  INFO r58probe: S4B:PARTIAL-HOST-EVENT
+PASS  S4c try_init() is Err when the log bridge is already owned
+PASS  S4d the dispatcher is installed anyway, so Err alone cannot mean HostOwned
 
 == S5  reload::Layer swaps the filter after installation ==
 S5:  INFO r58probe: AFTER-SWAP-INFO
@@ -79,4 +85,4 @@ PASS  S11b tracing default features resolve to 9 crates
 PASS  S11c recommended root line resolves to 26 crates
 PASS  S11d the json feature adds exactly 2 crates
 
-PASS=31 FAIL=0 SKIP=0 TOTAL=31
+PASS=33 FAIL=0 SKIP=0 TOTAL=33

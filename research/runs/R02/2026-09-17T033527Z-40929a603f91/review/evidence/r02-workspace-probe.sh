@@ -16,6 +16,10 @@ set -euo pipefail
 set -o pipefail
 
 GREP=/usr/bin/grep
+# The B4 listing reads $W/target/debug, so a CARGO_TARGET_DIR inherited from the
+# caller would move the artifacts elsewhere and empty that listing (revision 3,
+# finding EA-4). Every build below uses its own workspace's target/.
+unset CARGO_TARGET_DIR
 CHECKS=0
 FAILURES=0
 
@@ -40,11 +44,15 @@ ok() {
   fi
 }
 
-# absent NAME EXPECTATION FILE PATTERN -- the pattern must NOT be present
+# absent NAME EXPECTATION FILE PATTERN -- the pattern must NOT be present.
+# An empty input proves nothing, so it FAILS rather than passing vacuously.
 absent() {
   local name="$1" what="$2" file="$3" pat="$4"
   CHECKS=$((CHECKS + 1))
-  if "$GREP" -qF -- "$pat" "$file"; then
+  if [ ! -s "$file" ]; then
+    printf 'FAIL %s: %s -- input is empty, so absence of %s proves nothing\n' "$name" "$what" "$pat"
+    FAILURES=$((FAILURES + 1))
+  elif "$GREP" -qF -- "$pat" "$file"; then
     printf 'FAIL %s: %s -- unexpected substring present: %s\n' "$name" "$what" "$pat"
     FAILURES=$((FAILURES + 1))
   else
@@ -68,9 +76,9 @@ count() {
 
 note "C0 toolchain"
 command -v cargo >/dev/null || { echo "FATAL: no cargo on PATH"; exit 2; }
-cargo --version
-rustc --version
-cargo clippy --version
+printf 'VOLATILE (not asserted): %s\n' "$(cargo --version)"
+printf 'VOLATILE (not asserted): %s\n' "$(rustc --version)"
+printf 'VOLATILE (not asserted): %s\n' "$(cargo clippy --version)"
 uname -sm
 printf 'sw_vers: %s %s\n' "$(sw_vers -productName 2>/dev/null || echo unknown)" \
   "$(sw_vers -productVersion 2>/dev/null || echo unknown)"
@@ -282,11 +290,20 @@ ok B3 "workspace membership, not the root feature, decides that crates/web is bu
 note "B4 binary targets actually produced by the default build"
 ( cd "$W" && cargo clean --offline >/dev/null 2>&1 || true )
 ( cd "$W" && cargo build --offline ) > /dev/null 2>&1 || true
-ls "$W/target/debug" > "$LOGD/b4.log" 2>&1 || true
-cat "$LOGD/b4.log"
+b4_ls=0
+ls "$W/target/debug" > "$LOGD/b4.log" 2> "$LOGD/b4.err" || b4_ls=$?
+cat "$LOGD/b4.log" "$LOGD/b4.err"
 ok B4 "the rslbp binary is built by default" "$LOGD/b4.log" "rslbp"
-absent B4 "the feature-gated serve binary is skipped by default (required-features)" \
-  "$LOGD/b4.log" "rslbp-serve"
+# The absence half is only evidence when the listing itself is real: ls succeeded
+# and the default binary is in it. Otherwise it fails instead of passing vacuously.
+if [ "$b4_ls" -ne 0 ] || ! "$GREP" -qxF -- "rslbp" "$LOGD/b4.log"; then
+  CHECKS=$((CHECKS + 1))
+  printf 'FAIL B4: the feature-gated serve binary is skipped by default (required-features) -- the listing is not usable (ls exit %s, rslbp listed: no), so absence proves nothing\n' "$b4_ls"
+  FAILURES=$((FAILURES + 1))
+else
+  absent B4 "the feature-gated serve binary is skipped by default (required-features)" \
+    "$LOGD/b4.log" "rslbp-serve"
+fi
 
 ############################################################################
 # C. The four boundary violations

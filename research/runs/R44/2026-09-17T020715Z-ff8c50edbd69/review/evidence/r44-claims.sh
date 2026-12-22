@@ -26,17 +26,28 @@
 #     recorded in snap/RETRIEVED.txt), never at a branch tip, except where the
 #     check is explicitly about a repository's current state.
 #   * No machine-dependent text reaches stdout: the host toolchain and platform
-#     go to ./toolchain.txt. So on a rerun with ./snap/ present,
+#     go to ./toolchain.txt, and the script exports LC_ALL=C so `sort`/`comm`
+#     collate identically on every host. So on a rerun with ./snap/ present,
 #     `bash r44-claims.sh > /tmp/out && diff /tmp/out r44-claims.log` is empty.
 #   * The script reads repository files relative to its own location, so it runs
 #     unchanged inside a `git archive HEAD` extraction. Anything outside that
 #     extraction — this repository's .git, the sibling py/ts checkouts, a local
 #     rustup, the network with no snapshot — prints `SKIP <name> — <reason>`
 #     by name instead of failing silently.
+#   * A copy of evidence/ alone, detached from the repository, still runs
+#     section 9: each in-place run refreshes byte copies of the four
+#     repository files section 9 reads into ./snap/repo/, and a run that
+#     cannot reach those files reads the copies instead. A detached run
+#     therefore verifies them as of the last in-place run, not live.
 #
 # Usage: bash r44-claims.sh          (run from anywhere)
 
 set -uo pipefail
+
+# Byte-identity requires a fixed collation: the audit of revision 1 showed the
+# unqualified `sort` in section 8 emits a different order under LC_ALL=C.UTF-8
+# than under en_US.UTF-8. Export C for every ordering operation below.
+export LC_ALL=C
 
 GREP=/usr/bin/grep
 WC=/usr/bin/wc
@@ -572,9 +583,24 @@ fi
 section '9 · Repository-local facts the decision depends on'
 ###############################################################################
 
+# repo_input <live-path> <snapshot-name> — prints the path section 9 reads.
+# Live file present: refresh its byte copy in snap/repo/ and read it live.
+# Live file absent (a detached copy of evidence/): read the copy.
+mkdir -p "$SNAP/repo"
+repo_input() {
+  if [ -f "$1" ]; then
+    cp -- "$1" "$SNAP/repo/$2"
+    printf '%s\n' "$1"
+  else
+    printf '%s\n' "$SNAP/repo/$2"
+  fi
+}
+reg=$(repo_input "$REPO/docs/port/PARAMETERS.md" docs-port-PARAMETERS.md)
+inp=$(repo_input "$RUNDIR/inputs/PARAMETERS.md" run-inputs-PARAMETERS.md)
+prereq=$(repo_input "$RUNDIR/inputs/prerequisites.json" run-inputs-prerequisites.json)
+r42=$(repo_input "$REPO/research/topics/42-dev-toolchain-provisioning/DECISION.md" R42-DECISION.md)
+
 claim '9a · the four fixed registry rows are byte-identical to this run inputs'
-reg="$REPO/docs/port/PARAMETERS.md"
-inp="$RUNDIR/inputs/PARAMETERS.md"
 if [ ! -f "$reg" ] || [ ! -f "$inp" ]; then
   skip '9a parameter rows' 'registry or run inputs not present in this extraction'
 else
@@ -596,8 +622,6 @@ else
 fi
 
 claim '9c · the prerequisite decision this run was given is the published one'
-prereq="$RUNDIR/inputs/prerequisites.json"
-r42="$REPO/research/topics/42-dev-toolchain-provisioning/DECISION.md"
 if [ ! -f "$prereq" ] || [ ! -f "$r42" ] || [ "$have_jq" = 0 ]; then
   skip '9c prerequisite hash' 'prerequisites.json, R42 DECISION.md or jq absent'
 else

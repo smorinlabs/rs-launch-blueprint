@@ -227,6 +227,30 @@ fn main() {
             drop(_g);
             dump("S3:", &buf);
         }
+        // S4b: a host that installed only a `log` logger. `try_init` installs
+        // the dispatcher anyway and still returns Err, so Err alone cannot
+        // mean "a host already owns diagnostics".
+        "partial-host" => {
+            struct Dummy;
+            impl log::Log for Dummy {
+                fn enabled(&self, _: &log::Metadata) -> bool {
+                    false
+                }
+                fn log(&self, _: &log::Record) {}
+                fn flush(&self) {}
+            }
+            static DUMMY: Dummy = Dummy;
+            log::set_logger(&DUMMY).expect("host installs a log logger");
+            let buf = Buf::default();
+            let r = tracing_subscriber::fmt()
+                .with_timer(())
+                .with_ansi(false)
+                .with_writer(buf.clone())
+                .try_init();
+            println!("S4B:TRY_INIT_IS_ERR={}", r.is_err());
+            info!("S4B:PARTIAL-HOST-EVENT");
+            dump("S4B:", &buf);
+        }
         // S4: the global dispatcher can be installed once.
         "second-init" => {
             let first = tracing_subscriber::fmt().with_writer(std::io::stderr).try_init();

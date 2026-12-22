@@ -51,7 +51,7 @@ printf '\n== stable assertions ==\n'
 if ! curl -sS -f -o "$WORK/search-schemathesis.json" \
       -H "User-Agent: $UA" \
       'https://crates.io/api/v1/crates?q=schemathesis&per_page=12' 2>"$WORK/curl.err"; then
-  skip 'B1..B9 (every crates.io check)' 'crates.io could not be reached'
+  skip 'B1..B9, B27 (every crates.io check)' 'crates.io could not be reached'
 else
   TOTAL_SCHEMATHESIS=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["meta"]["total"])' "$WORK/search-schemathesis.json")
   printf 'GET https://crates.io/api/v1/crates?q=schemathesis&per_page=12 -> meta.total=%s\n' "$TOTAL_SCHEMATHESIS"
@@ -96,12 +96,19 @@ PY
   printf 'proptest newest non-yanked: num=%s created_at=%s rust_version=%s\n' "$PT_NUM" "$PT_DATE" "$PT_MSRV"
   expect_eq 'B8 proptest newest non-yanked version is 1.11.0 (the version R33 published)' '1.11.0' "$PT_NUM"
   expect_eq 'B9 proptest 1.11.0 declares rust-version 1.85' '1.85' "$PT_MSRV"
+
+  # The load-bearing half of "why oas3 and not openapiv3": the far more downloaded
+  # parser declares no MSRV, so under the strict gate-2 reading it cannot be this
+  # item's parser. Verified rather than carried from the raw report.
+  IFS='|' read -r OV3_NUM OV3_DATE OV3_MSRV <<<"$(newest openapiv3)"
+  printf 'openapiv3 newest non-yanked: num=%s created_at=%s rust_version=%s\n' "$OV3_NUM" "$OV3_DATE" "$OV3_MSRV"
+  expect_eq 'B27 openapiv3 declares no rust-version (fitness gate 2 FAIL)' 'None' "$OV3_MSRV"
 fi
 
 # ------------------------------------------------------------------ RustSec ----------
 for crate in oas3 proptest openapi-fuzzer; do
   code=$(curl -sS -o /dev/null -w '%{http_code}' -H "User-Agent: $UA" \
-    "https://rustsec.org/packages/$crate.html" || echo 000)
+    "https://rustsec.org/packages/$crate.html" || true)  # curl itself prints 000 when unreachable
   printf 'GET https://rustsec.org/packages/%s.html -> %s\n' "$crate" "$code"
   case "$code" in
     404) ok "B10.$crate no RustSec advisory page exists for $crate (fitness gate 3)" ;;
@@ -112,7 +119,7 @@ done
 
 # --------------------------------------------- the REST API Design Standard ----------
 if [ ! -e "$STANDARD_REPO/.git" ]; then
-  skip 'B11..B22 (every standard quote and the Spectral cross-check)' "no clone of rest-standards at $STANDARD_REPO"
+  skip 'B11..B22, B25, B26 (every standard quote and the Spectral cross-check)' "no clone of rest-standards at $STANDARD_REPO"
 else
   HEAD_COMMIT=$(git -C "$STANDARD_REPO" rev-parse HEAD)
   printf 'rest-standards HEAD: %s\n' "$HEAD_COMMIT"
@@ -151,6 +158,10 @@ else
     '**R5.1** The status code MUST match the registered semantics of the'
   quote 'B20 R5.12 is quoted at its line (problem+json capability)' 1019 \
     '**R5.12** Every API MUST be capable of returning every error response the'
+  quote 'B25 R4.2 is quoted at its line (the document is authoritative and its changes gated)' 754 \
+    '**R4.2** The description document is authoritative: changes to it MUST be'
+  quote 'B26 R5.13 is quoted at its line (the required problem-document members)' 1049 \
+    '**R5.13** Every problem document **carried in an HTTP response** MUST carry'
 
   # What the static linter in the standard's own conformance/ directory covers, which is
   # the complement of what a runtime fuzz harness can carry.
