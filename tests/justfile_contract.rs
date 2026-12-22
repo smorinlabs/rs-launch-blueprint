@@ -793,6 +793,12 @@ fn cleanup_refuses_a_folder_that_cargo_did_not_make() {
         assert!(notes.join("debug/keep.md").exists(), "{recipe} kept it");
     }
     assert!(repo.join("target/debug").exists(), "the real one stays too");
+
+    let untagged = repo.join("target/lib-check");
+    fs::create_dir_all(&untagged).expect("create untagged folder");
+    let printed = run_ok(just_in(&repo).arg("clean"));
+    assert!(untagged.exists(), "an untagged check folder stays");
+    assert!(printed.contains("Kept target/lib-check"), "{printed}");
 }
 
 /// P14-TS04: `cargo clean` breaks a build that is running. `just clean-all` waits for it, and the
@@ -914,6 +920,8 @@ fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
             .env("HOME", tmp.path().join("home"))
             .env("CARGO_HOME", tmp.path().join("home/cargo"))
             .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            // A compiler wrapper from the caller, such as `sccache`, isn't in the stub folder.
+            .env("RUSTC_WRAPPER", "")
             .env("LOCAL_CI_OS_OVERRIDE", "macos")
             .env("TEST_LOG", &log_file)
             .env("TEST_FAILING_STEP", failing_step)

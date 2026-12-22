@@ -144,8 +144,12 @@ def main(args: list[str]) -> int:
     clean_workspace(target)
     for name in CHECK_FOLDERS:
         folder = target / name
-        if folder.is_dir() and made_by_cargo(folder):
+        if not folder.is_dir():
+            continue
+        if made_by_cargo(folder):
             clean_folder(folder)
+        else:
+            print(f"Kept {folder}: it has no CACHEDIR.TAG, so Cargo didn't make it.")
     return 0
 
 
