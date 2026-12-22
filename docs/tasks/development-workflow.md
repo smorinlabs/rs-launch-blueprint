@@ -87,7 +87,8 @@ does not, and can break one.
   schemas to verify `openapi/openapi.json` has not drifted.
 - **`commit-msg`:** `committed --fixup --wip --commit-file {1}` enforcing
   Conventional Commits (11 allowed types, 50/72/72 soft-line caps).
-- **`pre-push`:** `gitleaks` unpushed commit-range scan, plus an opt-in
+- **`pre-push`:** `gitleaks` scan of the commits being pushed, not of other
+  local branches (`scripts/scan-pushed-commits.sh`), plus an opt-in
   `just test` run when `RS_PROJECTS_PREPUSH_TESTS=1` is set (skipped by default
   so pushes remain fast; `cargo clippy` runs in `pre-commit` under
   `tags: [compiles]`).

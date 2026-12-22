@@ -72,7 +72,8 @@ pre-push:
   parallel: true
   jobs:
     - name: gitleaks
-      run: gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts="--branches --tags HEAD --not --remotes" .
+      use_stdin: true
+      run: bash scripts/scan-pushed-commits.sh
     - name: test
       run: |
         if [ "${RS_PROJECTS_PREPUSH_TESTS:-0}" = "1" ]; then
