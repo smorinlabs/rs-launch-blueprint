@@ -191,7 +191,8 @@ For the **10–30 crate scaling tier**, two cache mechanics bridge the gap betwe
 - **`dependency-review.yml` (`F046`):** blocks PRs introducing vulnerable Cargo
   dependencies on public repositories.
 - **`codeql.yml` (`R16`):** Rust CodeQL (`build-mode: none`, `security-extended`
-  via `.github/codeql/codeql-config.yml`), gated on `ubuntu-slim` preflight so
+  via `.github/codeql/codeql-config.yml`, which skips tests, benches, fuzz
+  targets, and the archived `research/` evidence), gated on `ubuntu-slim` preflight so
   private repos spend zero PR minutes and repos with default setup skip cleanly.
 - **`secret-scan.yml` (`R17`):** full-history cosign-verified TruffleHog OSS CLI
   (`--only-verified --fail --fail-on-scan-errors`).

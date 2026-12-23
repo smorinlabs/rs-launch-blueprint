@@ -18,9 +18,11 @@ queries:
 # enables cfg(test) by default), and it deliberately keeps examples/ in scope
 # (template users copy examples). docs/ and target/ are not listed: Markdown
 # is never extracted, a .rs file under docs/ is copy-able example code (and is
-# extracted), and target/ is git-ignored. An entry for an absent directory is
-# inert.
+# extracted), and target/ is git-ignored. research/ is archived evidence that
+# never ships, including deliberately unsafe fixtures. An entry for an absent
+# directory is inert.
 paths-ignore:
   - "**/tests/**"
   - "**/benches/**"
   - "**/fuzz/**"
+  - "research/**"

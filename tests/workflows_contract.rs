@@ -1630,6 +1630,7 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         "**/tests/**",
         "**/benches/**",
         "**/fuzz/**",
+        "- \"research/**\"",
     ] {
         assert!(
             codeql_cfg.contains(required),
