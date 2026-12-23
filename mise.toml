@@ -1,6 +1,6 @@
 # Optional: `mise install` installs this repository's development tools at these versions.
 # .flox/env/manifest.toml lists the same tools for Flox. `just check-tool-drift` compares the two.
-# Rust isn't listed, because rustup manages it.
+# Rust isn't listed, because rustup manages it. `ryl` has no release for Intel Macs.
 [tools]
 actionlint = "1.7.12"
 ast-grep = "0.45.3"

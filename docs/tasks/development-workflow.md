@@ -35,7 +35,7 @@ versions from it instead:
 
 | Tool manager | Command         | What it does                                                                   |
 | ------------ | --------------- | ------------------------------------------------------------------------------ |
-| mise         | `mise install`  | Installs the versions in `mise.toml`.                                          |
+| mise         | `mise install`  | Installs the versions in `mise.toml`. On Intel Macs, `ryl` has no release.     |
 | Flox         | `flox activate` | Opens a shell with the tools in `.flox/env/manifest.toml`. Not for Intel Macs. |
 
 Both are optional. Rust itself always comes from `rustup`, and `just setup` still
