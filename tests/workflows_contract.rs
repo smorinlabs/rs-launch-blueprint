@@ -1796,6 +1796,39 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
     );
 }
 
+/// Without `timeout-minutes`, GitHub lets a stuck job run for 6 hours.
+#[test]
+fn every_workflow_job_has_a_time_limit() {
+    let mut missing = Vec::new();
+    for entry in fs::read_dir(repo_root().join(".github/workflows")).expect("list workflows") {
+        let path = entry.expect("read entry").path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        // This file must stay identical to its upstream copy (F062).
+        if file == "difftree-pr-comment.yml" {
+            continue;
+        }
+        let yaml = fs::read_to_string(&path).expect("read workflow");
+        for job in parse_job_ids(&yaml) {
+            let limited = yaml
+                .lines()
+                .skip_while(|line| line.trim_end() != "jobs:")
+                .skip_while(|line| !line.starts_with(&format!("  {job}:")))
+                .skip(1)
+                .take_while(|line| {
+                    !line.starts_with("  ") || line.starts_with("   ") || line.starts_with("  #")
+                })
+                .any(|line| line.starts_with("    timeout-minutes: "));
+            if !limited {
+                missing.push(format!("{file}: {job}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "jobs without `timeout-minutes`: {missing:?}"
+    );
+}
+
 #[test]
 fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07() {
     let root = repo_root();
