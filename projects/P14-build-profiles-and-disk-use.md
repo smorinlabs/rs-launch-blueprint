@@ -5,7 +5,7 @@
 - **Depends on:** P04
 - **Prior art:** [R68 release binary artifacts](../research/topics/68-release-binary-artifacts/DECISION.md)
 
-**Status:** `[~]` in progress. The first of three pull requests, profiles and commands, merged as #43. The second covers cleanup.
+**Status:** `[~]` in progress. Profiles and commands merged as #43, and cleanup as #45. The third pull request adds `just seed-target`.
 
 **Goal/Requirement**: Keep `target/` small in everyday work, and give each kind of build one named command.
 - Everyday builds carry no debug info, as in GitHub CI. A separate `debugging` profile has full debug info for workspace crates.
@@ -44,8 +44,9 @@
 - [x] [P14-T14] Scan only the pushed commits, so a finding in another local branch cannot block a push
 
 **Pull request 3: faster new worktrees**
-- [ ] [P14-TS05] Test that `just seed-target` refuses while a build is running, or when `target/` already exists
-- [ ] [P14-T11] Add `just seed-target <checkout>`, which copies compiled third-party packages from another checkout
+- [x] [P14-TS05] Test that `just seed-target` copies only third-party packages, and refuses while a build is running, or when `target/` already exists
+- [x] [P14-T11] Add `just seed-target <checkout>`, which copies compiled third-party packages from another checkout
+      2026-12-22, macOS arm64: a new worktree's first build of every target compiled 4 packages instead of 263, in 7 seconds instead of 16, copy included. It added 0.6 GB of disk instead of 1.4.
 
 - [ ] Regression Test Status
 
@@ -55,6 +56,7 @@ just build              # everyday build
 just build debugging    # full debug info for a debugger
 just check-fast         # Clippy and tests once, default features
 just clean              # remove our own output, keep everyday third-party packages
+just seed-target ../x   # start a new worktree with the packages compiled in ../x
 ```
 
 ### Automated Verification
