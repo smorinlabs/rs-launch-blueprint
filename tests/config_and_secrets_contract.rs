@@ -217,6 +217,82 @@ fn project_discovery_walks_up_stops_at_git_dir_or_file_and_workspace_cargo_toml(
         Some(wt_cfg),
         ".git file boundary stop must be inclusive of the worktree root"
     );
+
+    // Case 4: a Cargo workspace root with no `.git` blocks config above it.
+    let tmp4 = TempDir::new("proj-ws-boundary");
+    let above = tmp4.path().join("above");
+    write_file(
+        &above.join(".rslbp/rslbp_config.toml"),
+        "[output]\nformat = \"name\"\n",
+    );
+    let workspace = above.join("workspace");
+    write_file(&workspace.join("Cargo.toml"), "[workspace]\nmembers = []\n");
+    let ws_sub = workspace.join("a/b");
+    fs::create_dir_all(&ws_sub).expect("mkdir ws_sub");
+    assert_eq!(
+        discover_project_config_file(&ws_sub),
+        None,
+        "workspace root must block config in parent above boundary"
+    );
+}
+
+#[test]
+fn secret_key_suffixes_are_rejected() {
+    let tmp = TempDir::new("secret-suffixes");
+    let cfg_path = tmp.path().join("rslbp_config.toml");
+    for key in [
+        "github_token",
+        "db_password",
+        "client_secret",
+        "maps_api_key",
+    ] {
+        let report = UnvalidatedConfig::parse_str(&format!("{key} = \"hunter2\"\n"))
+            .expect("parse")
+            .validate();
+        assert_eq!(report.prohibited_secret_keys, [key]);
+
+        let err = set_config_value(&cfg_path, key, "hunter2").expect_err("must refuse a secret");
+        assert_eq!(
+            err.error_code(),
+            ErrorCode::ProhibitedSecretChannel,
+            "{key}"
+        );
+    }
+    assert!(!cfg_path.exists(), "refused write must not create file");
+}
+
+#[test]
+fn set_config_value_keeps_a_file_it_cannot_read() {
+    let tmp = TempDir::new("unreadable");
+    let cfg_path = tmp.path().join("rslbp_config.toml");
+    // Invalid UTF-8 cannot be read as text, even by root, unlike a file without read permission.
+    let original = b"[output]\nformat = \"\xff\"\n";
+    fs::write(&cfg_path, original).expect("write file");
+
+    let err = set_config_value(&cfg_path, "output.format", "json").expect_err("must not overwrite");
+    assert!(matches!(err, ConfigError::Unreadable { .. }), "{err:?}");
+    assert_eq!(fs::read(&cfg_path).expect("read back"), original);
+}
+
+#[test]
+fn one_kind_of_problem_makes_a_report_unclean() {
+    // Each case gives the expected number of issues, unknown keys, and secret keys.
+    for (toml, expected) in [
+        ("[output]\nlimit = -5\n", (1, 0, 0)),
+        ("extra_root = 1\n", (0, 1, 0)),
+        ("password = \"hunter2\"\n", (0, 0, 1)),
+    ] {
+        let report = UnvalidatedConfig::parse_str(toml)
+            .expect("parse")
+            .validate();
+        let counts = (
+            report.issues.len(),
+            report.unknown_keys.len(),
+            report.prohibited_secret_keys.len(),
+        );
+        assert_eq!(counts, expected, "{toml}");
+        assert!(!report.is_clean(), "{toml}");
+    }
 }
 
 #[test]
