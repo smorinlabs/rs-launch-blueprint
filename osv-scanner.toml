@@ -1,0 +1,14 @@
+# Advisory exceptions for the weekly `osv-scanner` job (R13).
+# Mirrors `deny.toml` [advisories] and `.cargo/audit.toml`.
+# Review and remove once `secret-service` adopts zbus 6.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant merged into zbus 6; optional keychain Linux dep still on zbus 5"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names merged into zbus 6; optional keychain Linux dep still on zbus 5"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive merged into zbus 6; optional keychain Linux dep still on zbus 5"

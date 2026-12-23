@@ -1606,6 +1606,7 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         "cargo-deny@0.20.2",
         "cargo deny --workspace --all-features check",
         "google/osv-scanner-action/osv-scanner-action@a345acffa64b0eaede81a3d9aae6141214d9c8fc # v2.6.0",
+        "--experimental-exclude=research",
     ] {
         assert!(
             dep_audit.contains(required) || dep_audit.contains(&required.replace('"', "'")),
