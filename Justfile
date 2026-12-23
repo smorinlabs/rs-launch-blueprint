@@ -16,6 +16,7 @@ ubi_cli_version := "0.12.0"
 lefthook_version := "2.1.14"
 committed_version := "1.1.11"
 python_minimum := "3.11.0"
+cargo_mutants_version := "27.1.0"
 openapi_to_rust_version := "0.17.0"
 oasdiff_version := "v1.32.1"
 contributors_runner := "npx --yes contributors-please@1.4.3"
@@ -870,6 +871,32 @@ coverage scope="all":
         echo "error: unknown coverage scope '{{scope}}' (expected 'all' or 'non-web')" >&2
         exit 2
     fi
+
+# Report bugs the tests would miss in crates/core (about 20 minutes; opt-in, not part of `check`).
+# cargo-mutants makes small deliberate bugs in a copy of the repo and runs the tests on each one.
+# Pass its options to narrow the run, for example `just mutants --file crates/core/src/secrets.rs`.
+[group('test')]
+[positional-arguments]
+mutants *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v cargo-mutants >/dev/null 2>&1; then
+        echo "cargo-mutants not found; run: just install-tool cargo-mutants@{{cargo_mutants_version}}" >&2
+        exit 1
+    fi
+    mkdir -p target
+    status=0
+    # The excluded tests check repository files, not crates/core.
+    cargo mutants --package rs-launch-blueprint-core \
+        --test-package rs-launch-blueprint-core,rs-launch-blueprint \
+        --test-tool nextest --all-features --timeout 120 --jobs 3 --output target "$@" \
+        -- --locked -E 'not binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/)' \
+        || status=$?
+    # 2 means some bugs were missed and 3 means some timed out. Both are results, not failures.
+    case "$status" in
+        2 | 3) echo "Review the missed bugs in target/mutants.out/missed.txt and timeout.txt" ;;
+        *) exit "$status" ;;
+    esac
 
 # Pack standalone library .crate archives, extract outside the repo, and verify downstream consumption (OV-18)
 [group('build'), group('releases'), group('test')]

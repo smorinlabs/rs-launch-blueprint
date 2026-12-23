@@ -37,6 +37,7 @@ Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
 - `just check-tool-drift` — check that `Justfile`, `mise.toml`, the Flox environment, and CI name the same tool versions
 - `just build [profile]` — build with the everyday `dev` profile, or with `debugging` (full debug info), `profiling`, `release`, or `dist`
 - `just check-fast` — run Clippy and the tests once while editing
+- `just mutants [options]` — report bugs the tests would miss in `crates/core` (about 20 minutes; run it by hand)
 - `just clean` / `just clean-all` — remove this project's own build output and the check folders / remove everything (never run plain `cargo clean`: it can break a running build)
 - `just seed-target <checkout>` — in a new worktree, before the first build: copy the third-party packages compiled in another checkout
 - `just ci-local` — run the CI steps locally in `target/ci-local`, which is deleted after a pass
