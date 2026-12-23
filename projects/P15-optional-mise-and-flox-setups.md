@@ -3,7 +3,7 @@
 **References**
 - **Trunk:** [PROJECTS.md](../PROJECTS.md)
 - **Depends on:** P04
-- **Decision:** [ADR 0003](../docs/adr/0003-optional-mise-and-flox-setups.md)
+- **Design:** [ADR 0003](../docs/adr/0003-optional-mise-and-flox-setups.md)
 
 **Status:** `[~]` in progress
 

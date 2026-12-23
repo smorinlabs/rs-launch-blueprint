@@ -19,3 +19,6 @@ Complete the remaining human-only repository configuration in
    line of `.flox/env/manifest.toml` with one from this repository, run
    `flox activate` once, and commit both files in `.flox/env/`. Until then,
    `flox activate` cannot find the recipe for `ryl`.
+   In a private repository, write the address as
+   `git+https://github.com/<owner>/<repo>?dir=nix/ryl&rev=<commit>`, which uses
+   your Git login.

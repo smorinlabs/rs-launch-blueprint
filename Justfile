@@ -1081,8 +1081,8 @@ check-shell:
 # Check that mise.toml, the Flox environment, and the other version pins agree (ADR 0003)
 [group('dev')]
 check-tool-drift:
-    python3 -m unittest discover -s scripts -p 'test_tool_drift.py'
-    python3 scripts/check_tool_drift.py
+    python3 -B -m unittest discover -s scripts -p 'test_tool_drift.py'
+    python3 -B scripts/check_tool_drift.py
 
 # Validate GitHub Actions workflows with actionlint, zizmor, R08 permissions, and R20 SHA-pin comments
 [group('dev')]
