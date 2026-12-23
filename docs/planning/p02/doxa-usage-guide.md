@@ -16,6 +16,16 @@ deep-research engines end to end. Command record:
 **Every paid Doxa call goes through `scripts/doxa_no_retry.py`. Never call
 `doxa` directly for research.**
 
+Record the intent first. Without it, `run submitted` refuses the operation ID that
+the paid call returns ([runner-guide.md](runner-guide.md)):
+
+```bash
+python3 scripts/research_runner.py run intent R## --run-id <run-id> \
+  --provider doxa --actor <actor> --model <actual-model>
+```
+
+Then submit:
+
 ```bash
 <doxa-venv>/bin/python scripts/doxa_no_retry.py \
   --config docs/planning/p02/doxa-pilot.config.toml \
