@@ -4,7 +4,7 @@
 # Ready for GHCR container publishing on stable releases (owner review-gate 1a-A OVERRIDE of R51, P11).
 
 ARG PROBE_IMAGE=busybox:1.38.0-musl@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6
-ARG RUST_IMAGE=rust:1.100.0-slim-trixie@sha256:3b199fd6db7d709274df56565b8f4003f9e30d7bfcff9d53148c86053b7855e2
+ARG RUST_IMAGE=rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819
 ARG RUNTIME_IMAGE=gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
 
 FROM ${PROBE_IMAGE} AS probe
@@ -12,9 +12,11 @@ FROM ${PROBE_IMAGE} AS probe
 FROM ${RUST_IMAGE} AS builder
 ARG CARGO_FEATURES=""
 WORKDIR /src
+# The Rust image sets RUST_VERSION. Naming it here stops rustup from downloading the components
+# in rust-toolchain.toml, which the build doesn't need.
 ENV CARGO_TERM_COLOR=never \
     CARGO_INCREMENTAL=0 \
-    RUSTUP_TOOLCHAIN=1.100.0
+    RUSTUP_TOOLCHAIN=${RUST_VERSION}
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
