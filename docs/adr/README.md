@@ -22,4 +22,4 @@ Start new records from [template.md](template.md) and register them in
 | ----------------------------------------------------------------- | ----------------------------------------------------- | -------- |
 | [0001](0001-library-first-workspace-topology.md)                  | Library-First Workspace Topology (`OVERRIDE (OV-18)`) | Accepted |
 | [0002](0002-property-based-testing-scope-and-hegel-evaluation.md) | Property-Based Testing Scope and Hegel Evaluation     | Accepted |
-| [0003](0003-optional-mise-and-flox-setups.md)                     | Optional mise and Flox Setups                         | Accepted |
+| [0003](0003-optional-mise-and-flox-setups.md)                     | Optional mise and Flox Setups (`OVERRIDE (OV-19)`)    | Accepted |

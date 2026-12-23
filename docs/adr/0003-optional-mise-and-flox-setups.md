@@ -1,4 +1,4 @@
-# ADR 0003 — Optional mise and Flox Setups
+# ADR 0003 — Optional mise and Flox Setups (`OVERRIDE (OV-19)`)
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
@@ -18,6 +18,15 @@ without `just setup` installing its own copies.
 
 ## Decision
 
+Record **`OVERRIDE (OV-19)`**, which supersedes only the rule in `R42` against `mise.toml` and
+`.flox/`. Other version files, such as `.tool-versions`, are still not allowed, because the check
+below does not read them.
+
+**Argument:** Both reasons for that rule can be met without it. A check now fails when a second list
+differs from the table, and recipes still need neither tool manager.
+
+The decision has five parts:
+
 1. Ship `mise.toml` and a Flox environment in `.flox/`. Both are optional.
 2. Keep the `Justfile` table authoritative. Recipes still run every tool by its bare name, with no
    `mise exec` or `flox activate` prefix, so that part of `R42` stands.
@@ -28,11 +37,9 @@ without `just setup` installing its own copies.
 5. Install `ryl`, which Flox's catalog lacks, through a recipe in `nix/ryl/flake.nix`. The manifest
    names the recipe by its GitHub address and a fixed commit.
 
-This supersedes only the rule in `R42` against `mise.toml` and `.flox/`. Other version files, such
-as `.tool-versions`, are still not allowed, because the check does not read them.
+**Options:**
 
-## Alternatives Considered
-
+- **Ship both files with a check (chosen):** repeated versions, but a missed update fails.
 - **Keep `R42` unchanged:** no extra files, but contributors who use mise or Flox maintain their own
   lists, which nothing checks.
 - **Generate both files from the table:** no repeated versions, but the names differ between
