@@ -56,16 +56,16 @@ crates/web/tests/           # Web integration, OpenAPI snapshot, R83 fuzzing, `w
 
 ## Tooling, Security, Packaging & Docs Configuration
 
-| File / Directory                                                           | Role                                                                                               |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `Makefile` / `Justfile`                                                    | Level 1 bootstrap (`rustup` + `just`) and Level 2 task runner (`R42`).                             |
-| `rust-toolchain.toml`                                                      | Pinned Rust development toolchain (`channel`, `minimal`, `rustfmt`, `clippy`).                     |
-| `rustfmt.toml`, `clippy.toml`, `deny.toml`                                 | Rust formatting, linting, and dependency-policy configs (`R27`, `R28`, `R02`, `OV-18`).            |
-| `dprint.json`, `sgconfig.yml`, `rules/`                                    | Non-code Wasm formatter (`R29`) and `ast-grep` security rules (`R31`).                             |
-| `lefthook.yml`, `committed*.toml`, `.gitmessage`                           | Git hooks and Conventional Commits configs (`R37`, `R38`).                                         |
-| `.gitleaks.toml`, `.editorconfig`, `.yamllint`, `typos.toml`, `zizmor.yml` | Hygiene & security baselines (`R39`, `R40`, `R20`).                                                |
-| `.config/nextest.toml`, `.cargo/audit.toml`, `bacon.toml`                  | Test runner, RustSec, and dev-watcher configs (`R32`, `R13`, `R69`).                               |
-| `openapi/`, `openapi-to-rust.toml`, `Dockerfile`, `.dockerignore`          | Web OpenAPI contract, client gen, and container build (`R71`, `R84`, `R51`).                       |
-| `release-please-config.json`, `dist-workspace.toml`, `ci/`                 | Automated releases, `cargo-dist`, and R26 packed-artifact baselines.                               |
-| `press/`, `.claude/`, `.agents/`                                           | Template Press rules/stubs, canonical AI config (`AGENTS.md`), and bootstrap skill (`R15`, `R43`). |
-| `book.toml`, `lychee.toml`, `docs/`                                        | mdBook 0.5.4 site config, `lychee` link-check config, and documentation corpus (`R81`, `R82`).     |
+| File / Directory                                                              | Role                                                                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Makefile` / `Justfile`                                                       | Level 1 bootstrap (`rustup` + `just`) and Level 2 task runner (`R42`).                             |
+| `rust-toolchain.toml`                                                         | Pinned Rust development toolchain (`channel`, `minimal`, `rustfmt`, `clippy`).                     |
+| `rustfmt.toml`, `clippy.toml`, `deny.toml`                                    | Rust formatting, linting, and dependency-policy configs (`R27`, `R28`, `R02`, `OV-18`).            |
+| `dprint.json`, `sgconfig.yml`, `rules/`                                       | Non-code Wasm formatter (`R29`) and `ast-grep` security rules (`R31`).                             |
+| `lefthook.yml`, `committed*.toml`, `.gitmessage`                              | Git hooks and Conventional Commits configs (`R37`, `R38`).                                         |
+| `.gitleaks.toml`, `.editorconfig`, `.yamllint`, `typos.toml`, `zizmor.yml`    | Hygiene & security baselines (`R39`, `R40`, `R20`).                                                |
+| `.config/nextest.toml`, `.cargo/audit.toml`, `osv-scanner.toml`, `bacon.toml` | Test runner, dependency-audit, and dev-watcher configs (`R32`, `R13`, `R69`).                      |
+| `openapi/`, `openapi-to-rust.toml`, `Dockerfile`, `.dockerignore`             | Web OpenAPI contract, client gen, and container build (`R71`, `R84`, `R51`).                       |
+| `release-please-config.json`, `dist-workspace.toml`, `ci/`                    | Automated releases, `cargo-dist`, and R26 packed-artifact baselines.                               |
+| `press/`, `.claude/`, `.agents/`                                              | Template Press rules/stubs, canonical AI config (`AGENTS.md`), and bootstrap skill (`R15`, `R43`). |
+| `book.toml`, `lychee.toml`, `docs/`                                           | mdBook 0.5.4 site config, `lychee` link-check config, and documentation corpus (`R81`, `R82`).     |

@@ -63,6 +63,17 @@ fn find_executable_on_path(name: &str) -> Result<PathBuf, String> {
     Err(format!("executable `{name}` not found on PATH"))
 }
 
+/// The Python program itself. `python3` on `PATH` can be a version manager's launcher, which stops
+/// working when a test changes `HOME`.
+fn find_python() -> PathBuf {
+    let output = Command::new("python3")
+        .args(["-c", "import sys; print(sys.executable)"])
+        .output()
+        .expect("python3 must be installed");
+    assert!(output.status.success(), "python3 must run: {output:?}");
+    PathBuf::from(String::from_utf8_lossy(&output.stdout).trim())
+}
+
 fn write_executable(path: &Path, body: &str) -> Result<(), String> {
     fs::write(path, body).map_err(|err| format!("write {}: {err}", path.display()))?;
     let mut perms = fs::metadata(path)
@@ -462,7 +473,7 @@ fn justfile_boundary_stress_sync_and_doctor_contracts_hold() {
     // Behavioral check: `just doctor` is advisory (exit 0), reports `[ok]` on pin match,
     // `[warn]` on local-vs-CI version drift (including newer local lefthook), and `[missing]`.
     let just_bin = find_executable_on_path("just").expect("just must be installed");
-    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    let python_bin = find_python();
     let tmp = TempDir::new("rslbp-doctor-contract").expect("create temp dir");
     let bin_dir = tmp.path().join("bin");
     let fake_home = tmp.path().join("home");
@@ -992,7 +1003,7 @@ fn ci_local_builds_in_its_own_folder_and_removes_it_after_a_pass() {
         let real = Path::new(env!("CARGO")).with_file_name(tool);
         std::os::unix::fs::symlink(real, bin.join(tool)).expect("symlink toolchain program");
     }
-    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    let python_bin = find_python();
     std::os::unix::fs::symlink(python_bin, bin.join("python3")).expect("symlink python3");
     for tool in [
         "cargo-nextest",
@@ -1097,7 +1108,7 @@ fn just_doctor_reports_disk_use_and_leftover_worktrees() {
     fs::write(tmp.path().join("unmerged/work.md"), "").expect("write work");
     commit_all(&tmp.path().join("unmerged"), "work");
 
-    let python_bin = find_executable_on_path("python3").expect("python3 must be installed");
+    let python_bin = find_python();
     std::os::unix::fs::symlink(python_bin, bin.join("python3")).expect("symlink python3");
     write_executable(&bin.join("cargo"), "#!/bin/sh\necho 'cargo 1.90.0'\n")
         .expect("write stub cargo");
@@ -1170,6 +1181,62 @@ fn hook_checks_accept_the_pinned_lefthook_or_newer() {
         assert!(
             accepted || stderr.contains("just install-tool"),
             "{version}: {stderr}"
+        );
+    }
+}
+
+/// `just check-deps` compares versions, so an old tool or an old Python can't pass as installed.
+#[test]
+fn check_deps_rejects_tools_older_than_their_pin() {
+    let tmp = TempDir::new("rslbp-check-deps").expect("create temp dir");
+    // The recipe looks for its tools here first.
+    let bin = tmp.path().join(".local/bin");
+    fs::create_dir_all(&bin).expect("create bin dir");
+    for (tool, body) in [
+        ("rustup", "exit 0"),
+        ("cargo", "exec \"cargo-$1\" --version"),
+        ("cargo-machete", "echo 0.9.2"),
+        ("cargo-hack", "echo 'cargo-hack 99.0.0'"),
+        ("lychee", "echo 'lychee unknown'"),
+        ("python3", "echo 'Python 3.9.6'"),
+    ] {
+        write_executable(&bin.join(tool), &format!("#!/bin/sh\n{body}\n")).expect("write stub");
+    }
+    let output = Command::new(find_executable_on_path("just").expect("just must be installed"))
+        .arg("check-deps")
+        .current_dir(repo_root())
+        .env("HOME", tmp.path())
+        .env("CARGO_HOME", tmp.path().join("cargo"))
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .expect("run just check-deps");
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(!output.status.success(), "{report}");
+    for tool in ["cargo-machete", "lychee", "python3"] {
+        assert!(
+            report.contains(&format!("TOO OLD {tool} ")),
+            "{tool}:\n{report}"
+        );
+    }
+    assert!(!report.contains("cargo-hack"), "newer is fine:\n{report}");
+}
+
+#[test]
+fn agents_md_lists_every_step_of_just_check() {
+    let justfile = fs::read_to_string(repo_root().join("Justfile")).expect("read Justfile");
+    let agents = fs::read_to_string(repo_root().join("AGENTS.md")).expect("read AGENTS.md");
+    let steps = justfile
+        .lines()
+        .find_map(|line| line.strip_prefix("@check: "))
+        .expect("Justfile must have a `check` recipe");
+    let documented = agents
+        .lines()
+        .find(|line| line.starts_with("- `just check` "))
+        .expect("AGENTS.md must describe `just check`");
+    for step in steps.split_whitespace() {
+        assert!(
+            documented.contains(&format!("`{step}`")),
+            "AGENTS.md must list `{step}`"
         );
     }
 }

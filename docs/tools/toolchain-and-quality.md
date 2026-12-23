@@ -42,8 +42,8 @@ Optional specialized tools (installed on demand when needed):
 ## Verification Commands
 
 ```bash
-just check-deps        # Audit every pinned tool and rustup component
-just check             # Run all 9 parallel read-only workspace quality gates
+just check-deps        # Audit every pinned tool, Python, and rustup component
+just check             # Run all 12 parallel read-only workspace quality gates
 just check-workflows   # Run actionlint, zizmor, R08 permissions, and R20 pin checks
 just check-packaging   # Run all 4 R26 packed .crate content and metadata guards
 just docs-build        # Build mdBook site into book/

@@ -1,5 +1,5 @@
 # RustSec advisory exceptions for `cargo audit --deny warnings` (R13).
-# Created only because active upstream notices exist; mirrors `deny.toml` [advisories].
+# Created only because active upstream notices exist; mirrors `deny.toml` [advisories] and `osv-scanner.toml`.
 # Review and remove once `secret-service` adopts zbus 6.
 [advisories]
 ignore = [
