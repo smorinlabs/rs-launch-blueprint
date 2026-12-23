@@ -14,15 +14,14 @@ If `just check` or a git hook fails because a tool is missing or pinned to a
 different version:
 
 ```bash
-just check-deps                 # Checks that all tools are on PATH, plus the lefthook and committed versions
-just setup                      # Installs missing pinned tools and re-wires lefthook hooks
+just check-deps                 # Checks that all tools are on PATH and recent enough
+just setup                      # Installs missing or outdated pinned tools and re-wires lefthook hooks
 ```
 
-`just check-deps` accepts the pinned `lefthook` version or newer, requires the
-exact `committed` version, and checks `PATH` presence for the rest of the declared tool table. If another tool
-(such as `dprint`, `typos`, `ryl`, `mdbook`, or `lychee`) is already on `PATH`
-with a mismatched version, compare `just debug-info` against the pinned specs at
-the top of `Justfile` and reinstall it explicitly with
+`just check-deps` accepts the pinned version or newer of each tool, and requires
+the exact `committed` version. `just setup` upgrades any tool that fails this
+check. It can't install Python: `just` recipes and the tests need `python3` 3.11
+or newer, which macOS doesn't include. To install one tool, run
 `just install-tool <spec>` (for example, `just install-tool dprint@0.57.4`).
 
 Ensure `~/.local/bin` and `~/.cargo/bin` appear on your `PATH`.

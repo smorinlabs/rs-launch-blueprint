@@ -84,7 +84,7 @@ hook-check: ## F186 — report-only readiness doctor for git-hook toolchain (R37
 	ISSUES=0; \
 	if command -v lefthook >/dev/null 2>&1; then \
 		LH_VER=$$(lefthook version 2>/dev/null || true); \
-		if bash scripts/lefthook-is-current.sh "$$LEFTHOOK_MIN"; then \
+		if bash scripts/tool-is-current.sh lefthook "$$LEFTHOOK_MIN" >/dev/null; then \
 			printf "[$(CHECK)] lefthook (%s)\n" "$$LH_VER"; \
 		else \
 			printf "[$(CROSS)] lefthook is too old (got %s, need %s or newer — $(CYAN)just install-tool ubi:evilmartians/lefthook@v%s$(NC))\n" "$$LH_VER" "$$LEFTHOOK_MIN" "$$LEFTHOOK_MIN"; \

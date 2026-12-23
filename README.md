@@ -94,6 +94,7 @@ just lib-check
 ```bash
 git clone https://github.com/smorinlabs/rs-launch-blueprint.git
 cd rs-launch-blueprint
+# Needs Python 3.11 or newer on PATH as `python3`
 make bootstrap           # Level 1 — base toolchain (rustup + just); skip if installed
 just setup               # Level 2 — pinned dev tools, rustup components, lefthook hooks
 just check               # Run all read-only quality, security, lint, typecheck, and test gates

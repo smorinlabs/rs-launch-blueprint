@@ -32,8 +32,8 @@ Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
 - `make bootstrap` — install Level 1 base toolchain (`rustup` + `just`)
 - `make check` / `make hook-check` — verify base toolchain / report-only git-hook readiness
 - `just setup` — activate pinned toolchain, install declared dev tools, wire `lefthook` hooks, and configure `.gitmessage`
-- `just check-deps` — verify all pinned dev tools and `rustup` components
-- `just check` — run all read-only quality gates in parallel (`format-check`, `check-files`, `security`, `check-hygiene`, `check-shell`, `check-tool-drift`, `lint`, `typecheck`, `test`, `deny`)
+- `just check-deps` — verify that dev tools are at their pinned version or newer, Python is 3.11 or newer, and `rustup` components are installed
+- `just check` — run all read-only quality gates in parallel (`format-check`, `check-files`, `security`, `check-hygiene`, `check-shell`, `check-tool-drift`, `check-unused-deps`, `check-features`, `lint`, `typecheck`, `test`, `deny`)
 - `just check-tool-drift` — check that `Justfile`, `mise.toml`, the Flox environment, and CI name the same tool versions
 - `just build [profile]` — build with the everyday `dev` profile, or with `debugging` (full debug info), `profiling`, `release`, or `dist`
 - `just check-fast` — run Clippy and the tests once while editing

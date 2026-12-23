@@ -15,6 +15,7 @@ cargo_binstall_version := "1.23.0"
 ubi_cli_version := "0.12.0"
 lefthook_version := "2.1.14"
 committed_version := "1.1.11"
+python_minimum := "3.11.0"
 openapi_to_rust_version := "0.17.0"
 oasdiff_version := "v1.32.1"
 contributors_runner := "npx --yes contributors-please@1.4.3"
@@ -67,14 +68,23 @@ check-deps:
         if ! command -v "$tool" >/dev/null 2>&1; then
             printf 'MISSING %s -> RUN just install-tool %s\n' "$tool" "$spec"
             missing=$((missing + 1))
+            continue
         fi
-    done
-    if command -v lefthook >/dev/null 2>&1; then
-        got_lh=$(lefthook version 2>/dev/null || true)
-        if ! bash scripts/lefthook-is-current.sh "{{lefthook_version}}"; then
-            printf 'TOO OLD lefthook (got %s, need %s or newer) -> RUN just install-tool ubi:evilmartians/lefthook@v%s\n' "$got_lh" "{{lefthook_version}}" "{{lefthook_version}}"
+        # `committed` needs its exact version, which is checked below.
+        [ "$tool" != "committed" ] || continue
+        pin="${spec##*@}"
+        pin="${pin##*v}"
+        if ! got=$(bash scripts/tool-is-current.sh "$tool" "$pin"); then
+            printf 'TOO OLD %s (got %s, need %s or newer) -> RUN just install-tool %s\n' "$tool" "$got" "$pin" "$spec"
             missing=$((missing + 1))
         fi
+    done
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf 'MISSING python3 -> INSTALL Python %s or newer\n' "{{python_minimum}}"
+        missing=$((missing + 1))
+    elif ! got=$(bash scripts/tool-is-current.sh python3 "{{python_minimum}}"); then
+        printf 'TOO OLD python3 (got %s, need %s or newer) -> INSTALL a newer Python\n' "$got" "{{python_minimum}}"
+        missing=$((missing + 1))
     fi
     if command -v committed >/dev/null 2>&1; then
         got_cm=$(committed --version 2>/dev/null | awk '{print $2}' || true)
@@ -126,7 +136,7 @@ _lefthook-minimum:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-    if ! bash scripts/lefthook-is-current.sh "{{lefthook_version}}"; then
+    if ! bash scripts/tool-is-current.sh lefthook "{{lefthook_version}}" >/dev/null; then
         echo "lefthook {{lefthook_version}} or newer required; run: just install-tool ubi:evilmartians/lefthook@v{{lefthook_version}}" >&2
         exit 1
     fi
@@ -175,10 +185,13 @@ doctor:
     set -euo pipefail
     plain_cargo=$(command -v cargo || true)
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-    python3 - "{{cargo_tools}}" "{{ubi_tools}}" "{{openapi_to_rust_version}}" "$plain_cargo" "{{debug_size_limit_mib}}" <<'PY'
+    python3 - "{{cargo_tools}}" "{{ubi_tools}}" "{{openapi_to_rust_version}}" "$plain_cargo" "{{debug_size_limit_mib}}" "{{python_minimum}}" <<'PY'
+    # Python before 3.10 can't evaluate the type hints below, and this report must still run there.
+    from __future__ import annotations
+
     import os, pathlib, re, shutil, subprocess, sys
 
-    cargo_tools_spec, ubi_tools_spec, openapi_to_rust_pin, plain_cargo, size_limit = sys.argv[1:6]
+    cargo_tools_spec, ubi_tools_spec, openapi_to_rust_pin, plain_cargo, size_limit, python_minimum = sys.argv[1:7]
     semver_re = re.compile(r"(?<![0-9.])v?(\d+\.\d+\.\d+)\b")
 
     def read_if_exists(rel: str) -> str:
@@ -306,6 +319,11 @@ doctor:
             print(f"[ok]      {base:<22} {ver or 'present'}")
         else:
             print(f"[missing] {base:<22} (run `make bootstrap`)")
+    python = ".".join(map(str, sys.version_info[:3]))
+    if sys.version_info[:3] >= tuple(map(int, python_minimum.split("."))):
+        print(f"[ok]      {'python3':<22} {python}")
+    else:
+        print(f"[warn]    {'python3':<22} {python} is older than {python_minimum}")
 
     print("")
     print("=== Pinned CI & Dev Tools ===")
@@ -441,10 +459,11 @@ setup:
         need_install=0
         if ! command -v "$tool" >/dev/null 2>&1; then
             need_install=1
-        elif [ "$tool" = "lefthook" ] && ! bash scripts/lefthook-is-current.sh "{{lefthook_version}}"; then
-            need_install=1
-        elif [ "$tool" = "committed" ] && [ "$(committed --version 2>/dev/null | awk '{print $2}' || true)" != "{{committed_version}}" ]; then
-            need_install=1
+        elif [ "$tool" = "committed" ]; then
+            [ "$(committed --version 2>/dev/null | awk '{print $2}' || true)" = "{{committed_version}}" ] || need_install=1
+        else
+            pin="${spec##*@}"
+            bash scripts/tool-is-current.sh "$tool" "${pin##*v}" >/dev/null || need_install=1
         fi
         if [ "$need_install" -eq 1 ]; then
             just install-tool "$spec"
