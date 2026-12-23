@@ -10,6 +10,9 @@
 #
 # Contributor rule (R12): every new job added to `ci.yml` MUST join `ci-ok`'s `needs:`;
 # the completeness guard in `hygiene` enforces this automatically.
+#
+# Every job sets `timeout-minutes`, several times its usual duration so a cold cache still fits.
+# `tests/workflows_contract.rs` enforces this.
 name: CI
 
 on:
@@ -321,6 +324,7 @@ jobs:
   hygiene:
     name: hygiene
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -495,6 +499,7 @@ jobs:
     if: ${{ needs.plan.outputs.code == 'true' || needs.plan.outputs.contracts == 'true' || needs.plan.outputs.docker == 'true' }}
     # Escape hatch (R09): substitute larger GitHub-hosted SKU literals here if ever funded.
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       RUSTFLAGS: ${{ startsWith(matrix.os, 'ubuntu-') && '-C linker=clang -C link-arg=-fuse-ld=mold' || '' }}
     permissions:
@@ -782,6 +787,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=mold"
     permissions:
@@ -839,6 +845,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -931,6 +938,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' || needs.plan.outputs.packaging == 'true' || needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=mold"
     permissions:
@@ -986,6 +994,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true' || needs.plan.outputs.web == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     env:

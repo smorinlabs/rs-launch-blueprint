@@ -64,3 +64,4 @@ Planning system: **Superpowers** — specs/plans live under
 - [x] **P13** — [Documentation corpus examples and final parity audit](projects/P13-documentation-corpus-examples-and-final-parity-audit.md) — mdBook GitHub Pages corpus, lychee/rustdoc gates, EXAMPLECLI/EXAMPLEWEB, and full parity audit
 - [x] **P14** — [Build profiles and disk use](projects/P14-build-profiles-and-disk-use.md) — everyday, debugging, and profiling builds, one build command, a fast check, and `target/` cleanup
 - [x] **P15** — [Optional mise and Flox setups](projects/P15-optional-mise-and-flox-setups.md) — the pinned tools through mise or Flox, and a check that the version lists agree
+- [~] **P16** — [CI limits and update coverage](projects/P16-ci-limits-and-update-coverage.md) — a time limit on every CI job, and automatic updates for the container images and Rust toolchain
