@@ -33,7 +33,8 @@ Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
 - `make check` / `make hook-check` — verify base toolchain / report-only git-hook readiness
 - `just setup` — activate pinned toolchain, install declared dev tools, wire `lefthook` hooks, and configure `.gitmessage`
 - `just check-deps` — verify all pinned dev tools and `rustup` components
-- `just check` — run all read-only quality gates in parallel (`format-check`, `check-files`, `security`, `check-hygiene`, `check-shell`, `lint`, `typecheck`, `test`, `deny`)
+- `just check` — run all read-only quality gates in parallel (`format-check`, `check-files`, `security`, `check-hygiene`, `check-shell`, `check-tool-drift`, `lint`, `typecheck`, `test`, `deny`)
+- `just check-tool-drift` — check that `Justfile`, `mise.toml`, the Flox environment, and CI name the same tool versions
 - `just build [profile]` — build with the everyday `dev` profile, or with `debugging` (full debug info), `profiling`, `release`, or `dist`
 - `just check-fast` — run Clippy and the tests once while editing
 - `just clean` / `just clean-all` — remove this project's own build output and the check folders / remove everything (never run plain `cargo clean`: it can break a running build)
@@ -53,7 +54,8 @@ Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
 ## `Justfile` Conventions (`R42`, `R43`)
 
 - Invoke `cargo-<sub>` executables (including `rustfmt` and `clippy`) as `cargo <sub>` and all other dev tools as bare executables on `PATH`. Never add provisioner prefixes (`mise exec`, `cargo bin`, `uv run`) or Cargo `[alias]` entries.
-- Keep one authoritative tool table in `Justfile`; every recipe carries a `[group(...)]` attribute and concise comment.
+- Keep one authoritative tool table in `Justfile`. When a version changes there, change it in `mise.toml` and `.flox/env/manifest.toml` too, then run `flox activate` once to update `manifest.lock` ([ADR 0003](docs/adr/0003-optional-mise-and-flox-setups.md)).
+- Every recipe carries a `[group(...)]` attribute and concise comment.
 - Keep `[parallel] @check` strictly read-only (`format-check` first, `check-files` second, ahead of compile-heavy legs).
 - Opt-in fixers (`format`, `lint-fix`) stay separate from check-only gates.
 

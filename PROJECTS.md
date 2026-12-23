@@ -63,3 +63,4 @@ Planning system: **Superpowers** — specs/plans live under
 - [x] **P12** — [Template Press bootstrap skill and community files](projects/P12-template-press-bootstrap-skill-and-community-files.md) — template-press 4.1+, global new-rust-project skill, bootstrap acceptance, and contributors/community docs
 - [x] **P13** — [Documentation corpus examples and final parity audit](projects/P13-documentation-corpus-examples-and-final-parity-audit.md) — mdBook GitHub Pages corpus, lychee/rustdoc gates, EXAMPLECLI/EXAMPLEWEB, and full parity audit
 - [~] **P14** — [Build profiles and disk use](projects/P14-build-profiles-and-disk-use.md) — everyday, debugging, and profiling builds, one build command, a fast check, and `target/` cleanup
+- [~] **P15** — [Optional mise and Flox setups](projects/P15-optional-mise-and-flox-setups.md) — the pinned tools through mise or Flox, and a check that the version lists agree

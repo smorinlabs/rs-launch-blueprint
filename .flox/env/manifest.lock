@@ -1,0 +1,2105 @@
+{
+  "lockfile-version": 1,
+  "manifest": {
+    "schema-version": "1.12.0",
+    "install": {
+      "actionlint": {
+        "pkg-path": "actionlint",
+        "pkg-group": "actionlint",
+        "version": "1.7.12"
+      },
+      "ast-grep": {
+        "pkg-path": "ast-grep",
+        "pkg-group": "ast-grep",
+        "version": "0.45.3"
+      },
+      "cargo-audit": {
+        "pkg-path": "cargo-audit",
+        "pkg-group": "cargo-audit",
+        "version": "0.22.2"
+      },
+      "cargo-deny": {
+        "pkg-path": "cargo-deny",
+        "pkg-group": "cargo-deny",
+        "version": "0.20.2"
+      },
+      "cargo-hack": {
+        "pkg-path": "cargo-hack",
+        "pkg-group": "cargo-hack",
+        "version": "0.6.46"
+      },
+      "cargo-insta": {
+        "pkg-path": "cargo-insta",
+        "pkg-group": "cargo-insta",
+        "version": "1.48.0"
+      },
+      "cargo-llvm-cov": {
+        "pkg-path": "cargo-llvm-cov",
+        "pkg-group": "cargo-llvm-cov",
+        "version": "0.9.1"
+      },
+      "cargo-machete": {
+        "pkg-path": "cargo-machete",
+        "pkg-group": "cargo-machete",
+        "version": "0.10.1"
+      },
+      "cargo-nextest": {
+        "pkg-path": "cargo-nextest",
+        "pkg-group": "cargo-nextest",
+        "version": "0.9.146"
+      },
+      "cargo-semver-checks": {
+        "pkg-path": "cargo-semver-checks",
+        "pkg-group": "cargo-semver-checks",
+        "version": "0.51.0"
+      },
+      "committed": {
+        "pkg-path": "committed",
+        "pkg-group": "committed",
+        "version": "1.1.11"
+      },
+      "dprint": {
+        "pkg-path": "dprint",
+        "pkg-group": "dprint",
+        "version": "0.57.4"
+      },
+      "editorconfig-checker": {
+        "pkg-path": "editorconfig-checker",
+        "pkg-group": "editorconfig-checker",
+        "version": "4.0.2"
+      },
+      "gitleaks": {
+        "pkg-path": "gitleaks",
+        "pkg-group": "gitleaks",
+        "version": "8.30.1"
+      },
+      "just": {
+        "pkg-path": "just",
+        "pkg-group": "just",
+        "version": "1.58.0"
+      },
+      "lefthook": {
+        "pkg-path": "lefthook",
+        "pkg-group": "lefthook",
+        "version": "2.1.14"
+      },
+      "lychee": {
+        "pkg-path": "lychee",
+        "pkg-group": "lychee",
+        "version": "0.24.2"
+      },
+      "mdbook": {
+        "pkg-path": "mdbook",
+        "pkg-group": "mdbook",
+        "version": "0.5.4"
+      },
+      "ryl": {
+        "flake": "github:smorinlabs/rs-launch-blueprint/c927c99ec5967e09fe0d539d034a0fac5e52c07a?dir=nix/ryl"
+      },
+      "shellcheck": {
+        "pkg-path": "shellcheck",
+        "pkg-group": "shellcheck",
+        "version": "0.11.0"
+      },
+      "typos": {
+        "pkg-path": "typos",
+        "pkg-group": "typos",
+        "version": "1.50.3"
+      },
+      "zizmor": {
+        "pkg-path": "zizmor",
+        "pkg-group": "zizmor",
+        "version": "1.30.1"
+      }
+    },
+    "options": {
+      "systems": [
+        "aarch64-darwin",
+        "aarch64-linux",
+        "x86_64-linux"
+      ]
+    }
+  },
+  "packages": [
+    {
+      "attr_path": "actionlint",
+      "broken": false,
+      "derivation": "/nix/store/lfjgq0aiqwxdqvs90yxrxmh1yrj5zi1m-actionlint-1.7.12.drv",
+      "description": "Static checker for GitHub Actions workflow files",
+      "install_id": "actionlint",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "actionlint-1.7.12",
+      "pname": "actionlint",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.614769Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "1.7.12",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/iwqclca785fgv7h7ip4m1hmzf7n8jw11-actionlint-1.7.12"
+      },
+      "system": "aarch64-darwin",
+      "group": "actionlint",
+      "priority": 5
+    },
+    {
+      "attr_path": "actionlint",
+      "broken": false,
+      "derivation": "/nix/store/a6h5p464cdgghcirgalxqgvg68pi9q4w-actionlint-1.7.12.drv",
+      "description": "Static checker for GitHub Actions workflow files",
+      "install_id": "actionlint",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "actionlint-1.7.12",
+      "pname": "actionlint",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.787920Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "1.7.12",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/vdlclvh8nb5yc78nmnpv9qaayb5g9vpz-actionlint-1.7.12"
+      },
+      "system": "aarch64-linux",
+      "group": "actionlint",
+      "priority": 5
+    },
+    {
+      "attr_path": "actionlint",
+      "broken": false,
+      "derivation": "/nix/store/ab1kcq6y85rj40finxdfgh3yxq459qc5-actionlint-1.7.12.drv",
+      "description": "Static checker for GitHub Actions workflow files",
+      "install_id": "actionlint",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "actionlint-1.7.12",
+      "pname": "actionlint",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.543872Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "1.7.12",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/wnp8w6h1qnzzy28w7xg046qxaf9isn6x-actionlint-1.7.12"
+      },
+      "system": "x86_64-linux",
+      "group": "actionlint",
+      "priority": 5
+    },
+    {
+      "attr_path": "ast-grep",
+      "broken": false,
+      "derivation": "/nix/store/26m2w1ypp17i58msl1lvypk7smfml0lx-ast-grep-0.45.3.drv",
+      "description": "Fast and polyglot tool for code searching, linting, rewriting at large scale",
+      "install_id": "ast-grep",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "ast-grep-0.45.3",
+      "pname": "ast-grep",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T04:01:53.008002Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.45.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/czkfaxiz2i5mvl1xb5v5j3rhkzh73hs8-ast-grep-0.45.3"
+      },
+      "system": "aarch64-darwin",
+      "group": "ast-grep",
+      "priority": 5
+    },
+    {
+      "attr_path": "ast-grep",
+      "broken": false,
+      "derivation": "/nix/store/929cjxrp8gm4477fx9hb8f15dbhvh8pv-ast-grep-0.45.3.drv",
+      "description": "Fast and polyglot tool for code searching, linting, rewriting at large scale",
+      "install_id": "ast-grep",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "ast-grep-0.45.3",
+      "pname": "ast-grep",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T04:31:09.030089Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.45.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/6hw9c1yjkkc98vd12z8ahxxvgnsbz482-ast-grep-0.45.3"
+      },
+      "system": "aarch64-linux",
+      "group": "ast-grep",
+      "priority": 5
+    },
+    {
+      "attr_path": "ast-grep",
+      "broken": false,
+      "derivation": "/nix/store/xdj9fml7sr70fqyffxf29b0s92ckq3c4-ast-grep-0.45.3.drv",
+      "description": "Fast and polyglot tool for code searching, linting, rewriting at large scale",
+      "install_id": "ast-grep",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "ast-grep-0.45.3",
+      "pname": "ast-grep",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T05:06:05.113473Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.45.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/xf6aq118k0a9wbr8i9c44f868qf0fchb-ast-grep-0.45.3"
+      },
+      "system": "x86_64-linux",
+      "group": "ast-grep",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-audit",
+      "broken": false,
+      "derivation": "/nix/store/xg84w266y29m37fxqwkgakmi6c8mh0x7-cargo-audit-0.22.2.drv",
+      "description": "Audit Cargo.lock files for crates with security vulnerabilities",
+      "install_id": "cargo-audit",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f13cc2263db2091fb4650f8029eb334455cbde33",
+      "name": "cargo-audit-0.22.2",
+      "pname": "cargo-audit",
+      "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+      "rev_count": 1137158,
+      "rev_date": "2026-12-06T07:15:29Z",
+      "scrape_date": "2026-12-10T05:48:23.518370Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.22.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/1iw0q5kp9k8ib1myp5w6f0f43ni7gk0y-cargo-audit-0.22.2"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-audit",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-audit",
+      "broken": false,
+      "derivation": "/nix/store/kw8qdp0jvh97dgvkzxf8lnihdfvw7nkn-cargo-audit-0.22.2.drv",
+      "description": "Audit Cargo.lock files for crates with security vulnerabilities",
+      "install_id": "cargo-audit",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f13cc2263db2091fb4650f8029eb334455cbde33",
+      "name": "cargo-audit-0.22.2",
+      "pname": "cargo-audit",
+      "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+      "rev_count": 1137158,
+      "rev_date": "2026-12-06T07:15:29Z",
+      "scrape_date": "2026-12-10T06:13:54.936722Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.22.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/lhp3yy345gi1dzqgfhsy4q8bigziivbn-cargo-audit-0.22.2"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-audit",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-audit",
+      "broken": false,
+      "derivation": "/nix/store/ri15pwhc4fqxz7dihs9cy26j2f4gbj8r-cargo-audit-0.22.2.drv",
+      "description": "Audit Cargo.lock files for crates with security vulnerabilities",
+      "install_id": "cargo-audit",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f13cc2263db2091fb4650f8029eb334455cbde33",
+      "name": "cargo-audit-0.22.2",
+      "pname": "cargo-audit",
+      "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+      "rev_count": 1137158,
+      "rev_date": "2026-12-06T07:15:29Z",
+      "scrape_date": "2026-12-10T06:42:10.471034Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.22.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/3csv2jdq98m419j1v3y527ihdw1hxasn-cargo-audit-0.22.2"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-audit",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-deny",
+      "broken": false,
+      "derivation": "/nix/store/fvppn5vnx0g2vg78d3vdfmy2hzdywqij-cargo-deny-0.20.2.drv",
+      "description": "Cargo plugin for linting your dependencies",
+      "install_id": "cargo-deny",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "cargo-deny-0.20.2",
+      "pname": "cargo-deny",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:32.997853Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.20.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/05hq97jkgy1i0hwa5kam6bflc375qpbv-cargo-deny-0.20.2"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-deny",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-deny",
+      "broken": false,
+      "derivation": "/nix/store/j6kbckh3jrn5jwnia631b4d2zxla04hb-cargo-deny-0.20.2.drv",
+      "description": "Cargo plugin for linting your dependencies",
+      "install_id": "cargo-deny",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "cargo-deny-0.20.2",
+      "pname": "cargo-deny",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.377340Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.20.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/lrswk4hzrh3wlr89b2xyb0ir8nm2sb5z-cargo-deny-0.20.2"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-deny",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-deny",
+      "broken": false,
+      "derivation": "/nix/store/6ag0r6lxfcyvs169llqqjxm0rvah6wdm-cargo-deny-0.20.2.drv",
+      "description": "Cargo plugin for linting your dependencies",
+      "install_id": "cargo-deny",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "cargo-deny-0.20.2",
+      "pname": "cargo-deny",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.559912Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.20.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/3fhzm7vql85hcsah60p6adm5lb2xnysj-cargo-deny-0.20.2"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-deny",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-hack",
+      "broken": false,
+      "derivation": "/nix/store/fwisymh4kpcqm5bihfkq8hkd96qdjm7p-cargo-hack-0.6.46.drv",
+      "description": "Cargo subcommand to provide various options useful for testing and continuous integration",
+      "install_id": "cargo-hack",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "name": "cargo-hack-0.6.46",
+      "pname": "cargo-hack",
+      "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "rev_count": 1133805,
+      "rev_date": "2026-12-01T01:18:00Z",
+      "scrape_date": "2026-12-03T05:47:49.928611Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.6.46",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/186gl2k92j0b4779bli1pc9p5w4qmdpw-cargo-hack-0.6.46"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-hack",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-hack",
+      "broken": false,
+      "derivation": "/nix/store/b1gmig0pnnv745cd5z2ah2gbrrfn8w5d-cargo-hack-0.6.46.drv",
+      "description": "Cargo subcommand to provide various options useful for testing and continuous integration",
+      "install_id": "cargo-hack",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "name": "cargo-hack-0.6.46",
+      "pname": "cargo-hack",
+      "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "rev_count": 1133805,
+      "rev_date": "2026-12-01T01:18:00Z",
+      "scrape_date": "2026-12-03T06:15:07.127371Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.6.46",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/hs9m47m62s8ccjnw4aplylg8m268xx4g-cargo-hack-0.6.46"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-hack",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-hack",
+      "broken": false,
+      "derivation": "/nix/store/i0z0sl2l9pqxmaxvhjjb8dj27k4fkbab-cargo-hack-0.6.46.drv",
+      "description": "Cargo subcommand to provide various options useful for testing and continuous integration",
+      "install_id": "cargo-hack",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "name": "cargo-hack-0.6.46",
+      "pname": "cargo-hack",
+      "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "rev_count": 1133805,
+      "rev_date": "2026-12-01T01:18:00Z",
+      "scrape_date": "2026-12-03T06:43:40.096326Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.6.46",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/7gp5j7aqrgz93c435345mxcg845spmvd-cargo-hack-0.6.46"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-hack",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-insta",
+      "broken": false,
+      "derivation": "/nix/store/zsixia6jnw20jg1yjrr66x6gapv1g91h-cargo-insta-1.48.0.drv",
+      "description": "Cargo subcommand for snapshot testing",
+      "install_id": "cargo-insta",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+      "name": "cargo-insta-1.48.0",
+      "pname": "cargo-insta",
+      "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+      "rev_count": 1083223,
+      "rev_date": "2026-10-01T02:47:39Z",
+      "scrape_date": "2026-10-02T04:59:39.158662Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "1.48.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/pjlymwcky5l82mfw1gdxajbdd4qc838n-cargo-insta-1.48.0"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-insta",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-insta",
+      "broken": false,
+      "derivation": "/nix/store/mnp953vyrr08qlqlngasxw8gp2kqhxqs-cargo-insta-1.48.0.drv",
+      "description": "Cargo subcommand for snapshot testing",
+      "install_id": "cargo-insta",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+      "name": "cargo-insta-1.48.0",
+      "pname": "cargo-insta",
+      "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+      "rev_count": 1083223,
+      "rev_date": "2026-10-01T02:47:39Z",
+      "scrape_date": "2026-10-02T05:33:08.330957Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "1.48.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/mpcz261505s9482zavdx7fd6cifq9m8i-cargo-insta-1.48.0"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-insta",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-insta",
+      "broken": false,
+      "derivation": "/nix/store/5bzdxjm79vgz1v0il2vm39ij0ggyz42y-cargo-insta-1.48.0.drv",
+      "description": "Cargo subcommand for snapshot testing",
+      "install_id": "cargo-insta",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+      "name": "cargo-insta-1.48.0",
+      "pname": "cargo-insta",
+      "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+      "rev_count": 1083223,
+      "rev_date": "2026-10-01T02:47:39Z",
+      "scrape_date": "2026-10-02T06:09:41.644328Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "1.48.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/9y9lkpm83sw6z4wxy1r0irn464dw2j9b-cargo-insta-1.48.0"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-insta",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-llvm-cov",
+      "broken": false,
+      "derivation": "/nix/store/k5gxxsxl92ndr61dii3j8ia455swllbi-cargo-llvm-cov-0.9.1.drv",
+      "description": "Cargo subcommand to easily use LLVM source-based code coverage",
+      "install_id": "cargo-llvm-cov",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "name": "cargo-llvm-cov-0.9.1",
+      "pname": "cargo-llvm-cov",
+      "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "rev_count": 1125864,
+      "rev_date": "2026-11-21T04:16:29Z",
+      "scrape_date": "2026-11-22T05:47:30.485894Z",
+      "stabilities": [
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.9.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/jf4gyv46cq5b7n9axik37iyf5mfchwr6-cargo-llvm-cov-0.9.1"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-llvm-cov",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-llvm-cov",
+      "broken": false,
+      "derivation": "/nix/store/s535jjylwn6a0842fj61m0x1pz48rfcc-cargo-llvm-cov-0.9.1.drv",
+      "description": "Cargo subcommand to easily use LLVM source-based code coverage",
+      "install_id": "cargo-llvm-cov",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "name": "cargo-llvm-cov-0.9.1",
+      "pname": "cargo-llvm-cov",
+      "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "rev_count": 1125864,
+      "rev_date": "2026-11-21T04:16:29Z",
+      "scrape_date": "2026-11-22T06:13:34.288574Z",
+      "stabilities": [
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.9.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/v86gqkxwnsxpp1i6i3q1y34x6dc73yn1-cargo-llvm-cov-0.9.1"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-llvm-cov",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-llvm-cov",
+      "broken": false,
+      "derivation": "/nix/store/9ldza6y1ca6xnh30q6fzc62jc887dyf8-cargo-llvm-cov-0.9.1.drv",
+      "description": "Cargo subcommand to easily use LLVM source-based code coverage",
+      "install_id": "cargo-llvm-cov",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "name": "cargo-llvm-cov-0.9.1",
+      "pname": "cargo-llvm-cov",
+      "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "rev_count": 1125864,
+      "rev_date": "2026-11-21T04:16:29Z",
+      "scrape_date": "2026-11-22T06:41:47.740206Z",
+      "stabilities": [
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.9.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/bxmnrbka948map7mp29qzg8aygsf8izz-cargo-llvm-cov-0.9.1"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-llvm-cov",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-machete",
+      "broken": false,
+      "derivation": "/nix/store/ydbpfgbfmkbf5kammryybi620wyj6vbh-cargo-machete-0.10.1.drv",
+      "description": "Cargo tool that detects unused dependencies in Rust projects",
+      "install_id": "cargo-machete",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "cargo-machete-0.10.1",
+      "pname": "cargo-machete",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.629728Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.10.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/l56lwsrnzwbg3k82msw9vi8qxyh0bh9x-cargo-machete-0.10.1"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-machete",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-machete",
+      "broken": false,
+      "derivation": "/nix/store/nqxcd35nypzv73bsshxrw9wvgbn7bv4d-cargo-machete-0.10.1.drv",
+      "description": "Cargo tool that detects unused dependencies in Rust projects",
+      "install_id": "cargo-machete",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "cargo-machete-0.10.1",
+      "pname": "cargo-machete",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.803950Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.10.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/7lc09avg0j83fqs9yfywiz4sybx9dk6x-cargo-machete-0.10.1"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-machete",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-machete",
+      "broken": false,
+      "derivation": "/nix/store/70svjy8h0x6nm1kr8qxr36yrvdjqin0a-cargo-machete-0.10.1.drv",
+      "description": "Cargo tool that detects unused dependencies in Rust projects",
+      "install_id": "cargo-machete",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "cargo-machete-0.10.1",
+      "pname": "cargo-machete",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.561491Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.10.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/1wwgk6gl0v46nkkk7kikd22f2bpmlx3i-cargo-machete-0.10.1"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-machete",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-nextest",
+      "broken": false,
+      "derivation": "/nix/store/kckwbmvvw1bq8l6pn12vn87c40k0jwkd-cargo-nextest-0.9.146.drv",
+      "description": "Next-generation test runner for Rust projects",
+      "install_id": "cargo-nextest",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "name": "cargo-nextest-0.9.146",
+      "pname": "cargo-nextest",
+      "rev": "f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "rev_count": 1108983,
+      "rev_date": "2026-11-05T10:58:29Z",
+      "scrape_date": "2026-11-08T05:45:38.060667Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.9.146",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/3wrrpljprpyra1dwh1vcrn6103aznd53-cargo-nextest-0.9.146"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-nextest",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-nextest",
+      "broken": false,
+      "derivation": "/nix/store/7lzi6jcr703bhlqk595sd8yqn5d45038-cargo-nextest-0.9.146.drv",
+      "description": "Next-generation test runner for Rust projects",
+      "install_id": "cargo-nextest",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "name": "cargo-nextest-0.9.146",
+      "pname": "cargo-nextest",
+      "rev": "f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "rev_count": 1108983,
+      "rev_date": "2026-11-05T10:58:29Z",
+      "scrape_date": "2026-11-08T06:10:02.641786Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.9.146",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/dxszwd2bvk576zsvkwgd1d0c71lxfhfp-cargo-nextest-0.9.146"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-nextest",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-nextest",
+      "broken": false,
+      "derivation": "/nix/store/s3dnymnhrxk21nmwlm8q749x6r6pa2dk-cargo-nextest-0.9.146.drv",
+      "description": "Next-generation test runner for Rust projects",
+      "install_id": "cargo-nextest",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "name": "cargo-nextest-0.9.146",
+      "pname": "cargo-nextest",
+      "rev": "f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "rev_count": 1108983,
+      "rev_date": "2026-11-05T10:58:29Z",
+      "scrape_date": "2026-11-08T06:37:45.290831Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.9.146",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/zrv2ya3w05jn0d8vcwgc7pp3l877ibvj-cargo-nextest-0.9.146"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-nextest",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-semver-checks",
+      "broken": false,
+      "derivation": "/nix/store/1r9f0mn6g0qpsilpqgijdmpjhaf94h5r-cargo-semver-checks-0.51.0.drv",
+      "description": "Tool to scan your Rust crate for semver violations",
+      "install_id": "cargo-semver-checks",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "cargo-semver-checks-0.51.0",
+      "pname": "cargo-semver-checks",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.629865Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.51.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/ip5jf4kw3b6g77sqpiik6zzwdwfzzpx6-cargo-semver-checks-0.51.0"
+      },
+      "system": "aarch64-darwin",
+      "group": "cargo-semver-checks",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-semver-checks",
+      "broken": false,
+      "derivation": "/nix/store/gyk3mpkd7597fwygpizpha8a8dvwqs4n-cargo-semver-checks-0.51.0.drv",
+      "description": "Tool to scan your Rust crate for semver violations",
+      "install_id": "cargo-semver-checks",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "cargo-semver-checks-0.51.0",
+      "pname": "cargo-semver-checks",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.804094Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.51.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/p8y09ryi1z6ikz81wgr3lpckibh86rm2-cargo-semver-checks-0.51.0"
+      },
+      "system": "aarch64-linux",
+      "group": "cargo-semver-checks",
+      "priority": 5
+    },
+    {
+      "attr_path": "cargo-semver-checks",
+      "broken": false,
+      "derivation": "/nix/store/xrwxsfnfjc6njm2hcz9ad4fsa6r8466m-cargo-semver-checks-0.51.0.drv",
+      "description": "Tool to scan your Rust crate for semver violations",
+      "install_id": "cargo-semver-checks",
+      "license": "[ MIT, Apache-2.0 ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "cargo-semver-checks-0.51.0",
+      "pname": "cargo-semver-checks",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.561622Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.51.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/jrgmkb8izs0svhr1k9sd1cgd9h7mn76q-cargo-semver-checks-0.51.0"
+      },
+      "system": "x86_64-linux",
+      "group": "cargo-semver-checks",
+      "priority": 5
+    },
+    {
+      "attr_path": "committed",
+      "broken": false,
+      "derivation": "/nix/store/3gjww7li4ryaw6mlhx27kklcb7861rv3-committed-1.1.11.drv",
+      "description": "Nitpicking commit history since beabf39",
+      "install_id": "committed",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "name": "committed-1.1.11",
+      "pname": "committed",
+      "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "rev_count": 1125864,
+      "rev_date": "2026-11-21T04:16:29Z",
+      "scrape_date": "2026-11-22T05:47:30.505249Z",
+      "stabilities": [
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.1.11",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/1ryq4rzr5mf785pj3cz6allxahgv721r-committed-1.1.11"
+      },
+      "system": "aarch64-darwin",
+      "group": "committed",
+      "priority": 5
+    },
+    {
+      "attr_path": "committed",
+      "broken": false,
+      "derivation": "/nix/store/sgcgaf7vms24gb66akyhvpn7x43ls7cl-committed-1.1.11.drv",
+      "description": "Nitpicking commit history since beabf39",
+      "install_id": "committed",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "name": "committed-1.1.11",
+      "pname": "committed",
+      "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "rev_count": 1125864,
+      "rev_date": "2026-11-21T04:16:29Z",
+      "scrape_date": "2026-11-22T06:13:34.295526Z",
+      "stabilities": [
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.1.11",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/rsnv6092zdni9xf3xbm4m4kxirflqqpb-committed-1.1.11"
+      },
+      "system": "aarch64-linux",
+      "group": "committed",
+      "priority": 5
+    },
+    {
+      "attr_path": "committed",
+      "broken": false,
+      "derivation": "/nix/store/mackfdlhhz0b1ni5k8zhbmzrpkhd3053-committed-1.1.11.drv",
+      "description": "Nitpicking commit history since beabf39",
+      "install_id": "committed",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "name": "committed-1.1.11",
+      "pname": "committed",
+      "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+      "rev_count": 1125864,
+      "rev_date": "2026-11-21T04:16:29Z",
+      "scrape_date": "2026-11-22T06:41:47.747274Z",
+      "stabilities": [
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.1.11",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/v1s0w4cdp2v1c10ngdcdg8gn1qbdl45f-committed-1.1.11"
+      },
+      "system": "x86_64-linux",
+      "group": "committed",
+      "priority": 5
+    },
+    {
+      "attr_path": "dprint",
+      "broken": false,
+      "derivation": "/nix/store/hh2jnir3bfa9wvxzyz24pqhlixvhyp31-dprint-0.57.4.drv",
+      "description": "Code formatting platform written in Rust",
+      "install_id": "dprint",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
+      "name": "dprint-0.57.4",
+      "pname": "dprint",
+      "rev": "151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
+      "rev_count": 1086391,
+      "rev_date": "2026-10-06T04:29:54Z",
+      "scrape_date": "2026-10-07T04:59:38.066405Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.57.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/83zvi6apsbhaswvwqwxvqsb2cb6j434n-dprint-0.57.4"
+      },
+      "system": "aarch64-darwin",
+      "group": "dprint",
+      "priority": 5
+    },
+    {
+      "attr_path": "dprint",
+      "broken": false,
+      "derivation": "/nix/store/4v0w2hvf1mp023anh9dpyshxi1alflql-dprint-0.57.4.drv",
+      "description": "Code formatting platform written in Rust",
+      "install_id": "dprint",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
+      "name": "dprint-0.57.4",
+      "pname": "dprint",
+      "rev": "151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
+      "rev_count": 1086391,
+      "rev_date": "2026-10-06T04:29:54Z",
+      "scrape_date": "2026-10-07T05:31:53.082872Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.57.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/8drk4lw5q636337izl97ljv1hlx9fjx6-dprint-0.57.4"
+      },
+      "system": "aarch64-linux",
+      "group": "dprint",
+      "priority": 5
+    },
+    {
+      "attr_path": "dprint",
+      "broken": false,
+      "derivation": "/nix/store/ahqz7gyj3x4qb4qw7qf3xrvj7kpk3y8p-dprint-0.57.4.drv",
+      "description": "Code formatting platform written in Rust",
+      "install_id": "dprint",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
+      "name": "dprint-0.57.4",
+      "pname": "dprint",
+      "rev": "151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4",
+      "rev_count": 1086391,
+      "rev_date": "2026-10-06T04:29:54Z",
+      "scrape_date": "2026-10-07T06:08:37.438507Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "0.57.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/w7mvnyza3xkkhvsiv02ksnhsjb0mgx81-dprint-0.57.4"
+      },
+      "system": "x86_64-linux",
+      "group": "dprint",
+      "priority": 5
+    },
+    {
+      "attr_path": "editorconfig-checker",
+      "broken": false,
+      "derivation": "/nix/store/zhbbi3n92wh5b3p98rfmr1j7sk48rk3d-editorconfig-checker-4.0.2.drv",
+      "description": "Tool to verify that your files are in harmony with your .editorconfig",
+      "install_id": "editorconfig-checker",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "editorconfig-checker-4.0.2",
+      "pname": "editorconfig-checker",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.641791Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "4.0.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/ig43azl7qv4n15jjb2xzc8za1jipgl0w-editorconfig-checker-4.0.2"
+      },
+      "system": "aarch64-darwin",
+      "group": "editorconfig-checker",
+      "priority": 5
+    },
+    {
+      "attr_path": "editorconfig-checker",
+      "broken": false,
+      "derivation": "/nix/store/14022zbahdsg99i1q4xlr138d5gqm4qq-editorconfig-checker-4.0.2.drv",
+      "description": "Tool to verify that your files are in harmony with your .editorconfig",
+      "install_id": "editorconfig-checker",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "editorconfig-checker-4.0.2",
+      "pname": "editorconfig-checker",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.818526Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "4.0.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/410vkqm1gpsbj4axcmrr35zjh24m7kv3-editorconfig-checker-4.0.2"
+      },
+      "system": "aarch64-linux",
+      "group": "editorconfig-checker",
+      "priority": 5
+    },
+    {
+      "attr_path": "editorconfig-checker",
+      "broken": false,
+      "derivation": "/nix/store/qc4v0ylk8x51dh66d6rajsizcgcmai0d-editorconfig-checker-4.0.2.drv",
+      "description": "Tool to verify that your files are in harmony with your .editorconfig",
+      "install_id": "editorconfig-checker",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "editorconfig-checker-4.0.2",
+      "pname": "editorconfig-checker",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.577730Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "4.0.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/s1lqdy5zkv6ajzw7y8v5fmda0na55mz8-editorconfig-checker-4.0.2"
+      },
+      "system": "x86_64-linux",
+      "group": "editorconfig-checker",
+      "priority": 5
+    },
+    {
+      "attr_path": "gitleaks",
+      "broken": false,
+      "derivation": "/nix/store/6nphfdlagb0s27wbclwkrjy3rsmz9g1n-gitleaks-8.30.1.drv",
+      "description": "Scan git repos (or files) for secrets",
+      "install_id": "gitleaks",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "gitleaks-8.30.1",
+      "pname": "gitleaks",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.671491Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "8.30.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/94697f5mnk6qxq1bi813h6b1qldsv9p6-gitleaks-8.30.1"
+      },
+      "system": "aarch64-darwin",
+      "group": "gitleaks",
+      "priority": 5
+    },
+    {
+      "attr_path": "gitleaks",
+      "broken": false,
+      "derivation": "/nix/store/qnp2962b0hs59qcf3w09wgvjfqa624m3-gitleaks-8.30.1.drv",
+      "description": "Scan git repos (or files) for secrets",
+      "install_id": "gitleaks",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "gitleaks-8.30.1",
+      "pname": "gitleaks",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.827550Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "8.30.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/fmpcp4lraxsh12glmii96lw2q9980r8a-gitleaks-8.30.1"
+      },
+      "system": "aarch64-linux",
+      "group": "gitleaks",
+      "priority": 5
+    },
+    {
+      "attr_path": "gitleaks",
+      "broken": false,
+      "derivation": "/nix/store/wzg07fv6qj081xdslq093wz1x54lkw9p-gitleaks-8.30.1.drv",
+      "description": "Scan git repos (or files) for secrets",
+      "install_id": "gitleaks",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "gitleaks-8.30.1",
+      "pname": "gitleaks",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.587194Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "8.30.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/vg75dbxfwa0cyrfww7hsqrd8jzzr8si7-gitleaks-8.30.1"
+      },
+      "system": "x86_64-linux",
+      "group": "gitleaks",
+      "priority": 5
+    },
+    {
+      "attr_path": "just",
+      "broken": false,
+      "derivation": "/nix/store/hm8km1jh6zs7zpcsvcyja72bhckl3k1m-just-1.58.0.drv",
+      "description": "Handy way to save and run project-specific commands",
+      "install_id": "just",
+      "license": "CC0-1.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+      "name": "just-1.58.0",
+      "pname": "just",
+      "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+      "rev_count": 1106360,
+      "rev_date": "2026-11-01T13:40:11Z",
+      "scrape_date": "2026-11-03T05:48:16.835573Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.58.0",
+      "outputs_to_install": [
+        "man",
+        "man",
+        "out",
+        "out"
+      ],
+      "outputs": {
+        "doc": "/nix/store/95jz1706pnrzb2c5fifxvppnn7sdv28p-just-1.58.0-doc",
+        "man": "/nix/store/n84z696sjag6gqn3vncd8wy03n4h5qxm-just-1.58.0-man",
+        "out": "/nix/store/2y1l8ipy3yjqsvvbdnvvwycr817in21n-just-1.58.0"
+      },
+      "system": "aarch64-darwin",
+      "group": "just",
+      "priority": 5
+    },
+    {
+      "attr_path": "just",
+      "broken": false,
+      "derivation": "/nix/store/v5ai36n2dm0ln1cd7kmc4aqkwbflnrn1-just-1.58.0.drv",
+      "description": "Handy way to save and run project-specific commands",
+      "install_id": "just",
+      "license": "CC0-1.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+      "name": "just-1.58.0",
+      "pname": "just",
+      "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+      "rev_count": 1106360,
+      "rev_date": "2026-11-01T13:40:11Z",
+      "scrape_date": "2026-11-03T06:17:08.208783Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.58.0",
+      "outputs_to_install": [
+        "man",
+        "man",
+        "out",
+        "out"
+      ],
+      "outputs": {
+        "doc": "/nix/store/simb8rnliz4k3ypzzmxbrrkadmdwlr7a-just-1.58.0-doc",
+        "man": "/nix/store/kq06vzl29sizibbpvl23aalw9wkg809b-just-1.58.0-man",
+        "out": "/nix/store/fgwvbiwrhwh36ivsfninc7j6xjdx96cx-just-1.58.0"
+      },
+      "system": "aarch64-linux",
+      "group": "just",
+      "priority": 5
+    },
+    {
+      "attr_path": "just",
+      "broken": false,
+      "derivation": "/nix/store/22apgd3g4qmjf8xi4zba1cib1h9km2qd-just-1.58.0.drv",
+      "description": "Handy way to save and run project-specific commands",
+      "install_id": "just",
+      "license": "CC0-1.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+      "name": "just-1.58.0",
+      "pname": "just",
+      "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+      "rev_count": 1106360,
+      "rev_date": "2026-11-01T13:40:11Z",
+      "scrape_date": "2026-11-03T06:48:09.141277Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.58.0",
+      "outputs_to_install": [
+        "man",
+        "man",
+        "out",
+        "out"
+      ],
+      "outputs": {
+        "doc": "/nix/store/9hq31bw00vv4b4wfiqchnnvvahyai3h3-just-1.58.0-doc",
+        "man": "/nix/store/rdzsgnas2yb26125nnd0ngmczlcy88zc-just-1.58.0-man",
+        "out": "/nix/store/1sf33724ai5nydnck9ndwrd785faarsy-just-1.58.0"
+      },
+      "system": "x86_64-linux",
+      "group": "just",
+      "priority": 5
+    },
+    {
+      "attr_path": "lefthook",
+      "broken": false,
+      "derivation": "/nix/store/yr9qdqm9b4fxcsn0mk9b3yizkdf2l7b4-lefthook-2.1.14.drv",
+      "description": "Fast and powerful Git hooks manager for any type of projects",
+      "install_id": "lefthook",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+      "name": "lefthook-2.1.14",
+      "pname": "lefthook",
+      "rev": "b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+      "rev_count": 1082427,
+      "rev_date": "2026-09-29T13:38:46Z",
+      "scrape_date": "2026-10-01T05:03:51.226532Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.1.14",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/y07vc45v4ysyzwk5001lvl031hsq55yb-lefthook-2.1.14"
+      },
+      "system": "aarch64-darwin",
+      "group": "lefthook",
+      "priority": 5
+    },
+    {
+      "attr_path": "lefthook",
+      "broken": false,
+      "derivation": "/nix/store/kc3jl7a04ki8110wzlwv34dr5bwbakq8-lefthook-2.1.14.drv",
+      "description": "Fast and powerful Git hooks manager for any type of projects",
+      "install_id": "lefthook",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+      "name": "lefthook-2.1.14",
+      "pname": "lefthook",
+      "rev": "b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+      "rev_count": 1082427,
+      "rev_date": "2026-09-29T13:38:46Z",
+      "scrape_date": "2026-10-01T05:39:00.800085Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.1.14",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/70pih9397hr42n0c25m2vi8mqfvcw1cm-lefthook-2.1.14"
+      },
+      "system": "aarch64-linux",
+      "group": "lefthook",
+      "priority": 5
+    },
+    {
+      "attr_path": "lefthook",
+      "broken": false,
+      "derivation": "/nix/store/1y4j4f47nwc1bsl5vv1dfdkal5czbsps-lefthook-2.1.14.drv",
+      "description": "Fast and powerful Git hooks manager for any type of projects",
+      "install_id": "lefthook",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+      "name": "lefthook-2.1.14",
+      "pname": "lefthook",
+      "rev": "b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+      "rev_count": 1082427,
+      "rev_date": "2026-09-29T13:38:46Z",
+      "scrape_date": "2026-10-01T06:17:31.922198Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.1.14",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/g2q29pj2mwdp2lflh69n8payv6xrn2ab-lefthook-2.1.14"
+      },
+      "system": "x86_64-linux",
+      "group": "lefthook",
+      "priority": 5
+    },
+    {
+      "attr_path": "lychee",
+      "broken": false,
+      "derivation": "/nix/store/fdjgp0pf7nap36n2cibnnji794wikkdc-lychee-0.24.2.drv",
+      "description": "Fast, async, stream-based link checker written in Rust",
+      "install_id": "lychee",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "lychee-0.24.2",
+      "pname": "lychee",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.782140Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.24.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/wnsnhwbhz2wmj024w44yka7lwvly0z3h-lychee-0.24.2"
+      },
+      "system": "aarch64-darwin",
+      "group": "lychee",
+      "priority": 5
+    },
+    {
+      "attr_path": "lychee",
+      "broken": false,
+      "derivation": "/nix/store/2s20d18mpggi4b8wwqk6ydris5j5h2r9-lychee-0.24.2.drv",
+      "description": "Fast, async, stream-based link checker written in Rust",
+      "install_id": "lychee",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "lychee-0.24.2",
+      "pname": "lychee",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.942891Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.24.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/72jb220mlrsfqq9vfdslbirh2qm9mma8-lychee-0.24.2"
+      },
+      "system": "aarch64-linux",
+      "group": "lychee",
+      "priority": 5
+    },
+    {
+      "attr_path": "lychee",
+      "broken": false,
+      "derivation": "/nix/store/gr6cxig3y07kcl3wyfcxq4i55rdkfifa-lychee-0.24.2.drv",
+      "description": "Fast, async, stream-based link checker written in Rust",
+      "install_id": "lychee",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "lychee-0.24.2",
+      "pname": "lychee",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.708553Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.24.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/p1q84laz76v930xkh6div9rgmj5ji29c-lychee-0.24.2"
+      },
+      "system": "x86_64-linux",
+      "group": "lychee",
+      "priority": 5
+    },
+    {
+      "attr_path": "mdbook",
+      "broken": false,
+      "derivation": "/nix/store/1pdiixshfai6qhwv73agc9kyl27g3fs6-mdbook-0.5.4.drv",
+      "description": "Create books from MarkDown",
+      "install_id": "mdbook",
+      "license": "MPL-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "mdbook-0.5.4",
+      "pname": "mdbook",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.783503Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.5.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/xky63b5x8fx58n7jfan8z3n5i3cdln1h-mdbook-0.5.4"
+      },
+      "system": "aarch64-darwin",
+      "group": "mdbook",
+      "priority": 5
+    },
+    {
+      "attr_path": "mdbook",
+      "broken": false,
+      "derivation": "/nix/store/2ra83a4bq9bqs5bynijnhq4gn46iiyw5-mdbook-0.5.4.drv",
+      "description": "Create books from MarkDown",
+      "install_id": "mdbook",
+      "license": "MPL-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "mdbook-0.5.4",
+      "pname": "mdbook",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:53.944849Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.5.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/h7bwijxldqll4fby0f8gfzj1dyrsw19m-mdbook-0.5.4"
+      },
+      "system": "aarch64-linux",
+      "group": "mdbook",
+      "priority": 5
+    },
+    {
+      "attr_path": "mdbook",
+      "broken": false,
+      "derivation": "/nix/store/m3vzkw54hpkzrzyv6n8dgxjs0nc244a1-mdbook-0.5.4.drv",
+      "description": "Create books from MarkDown",
+      "install_id": "mdbook",
+      "license": "MPL-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "mdbook-0.5.4",
+      "pname": "mdbook",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.710606Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.5.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/h8dmnx4y5kahs3cs7cilcnzw7zj7ikl3-mdbook-0.5.4"
+      },
+      "system": "x86_64-linux",
+      "group": "mdbook",
+      "priority": 5
+    },
+    {
+      "attr_path": "shellcheck",
+      "broken": false,
+      "derivation": "/nix/store/fqgl2cqdjvzzm57yy2s9wcakdai1phbx-shellcheck-0.11.0.drv",
+      "description": "Shell script analysis tool",
+      "install_id": "shellcheck",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "shellcheck-0.11.0",
+      "pname": "shellcheck",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T05:53:25.977920Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.11.0",
+      "outputs_to_install": [
+        "bin",
+        "doc",
+        "man"
+      ],
+      "outputs": {
+        "bin": "/nix/store/cgm07px0ip727gr14s7diff6940j6sxd-shellcheck-0.11.0-bin",
+        "doc": "/nix/store/qygymb83fadb47g1clpwd9ldzv52a6iv-shellcheck-0.11.0-doc",
+        "man": "/nix/store/s8li6g16bscp8xkx4v3pslhbm6jylkaw-shellcheck-0.11.0-man",
+        "out": "/nix/store/pjv00gcfnkrkmvly4xcd6qx3pjck5p9q-shellcheck-0.11.0"
+      },
+      "system": "aarch64-darwin",
+      "group": "shellcheck",
+      "priority": 5
+    },
+    {
+      "attr_path": "shellcheck",
+      "broken": false,
+      "derivation": "/nix/store/0xav1hm27lxzq6f2rl7kw83jgwjcpchv-shellcheck-0.11.0.drv",
+      "description": "Shell script analysis tool",
+      "install_id": "shellcheck",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "shellcheck-0.11.0",
+      "pname": "shellcheck",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:23:54.127149Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.11.0",
+      "outputs_to_install": [
+        "bin",
+        "doc",
+        "man"
+      ],
+      "outputs": {
+        "bin": "/nix/store/gzg7dplxc4isnwj1fzv034hb6qb9cq04-shellcheck-0.11.0-bin",
+        "doc": "/nix/store/8vr25llq1vaz55w8f1yh5p6158d3kr1r-shellcheck-0.11.0-doc",
+        "man": "/nix/store/ppzn27f2cw5fb12ria8bqvx6d0gvpfsp-shellcheck-0.11.0-man",
+        "out": "/nix/store/r2640ay8njha0lsnxpl0kw96m6ayzv8y-shellcheck-0.11.0"
+      },
+      "system": "aarch64-linux",
+      "group": "shellcheck",
+      "priority": 5
+    },
+    {
+      "attr_path": "shellcheck",
+      "broken": false,
+      "derivation": "/nix/store/16gsyfg3nvpm533crpn6ank2hn8mk3fy-shellcheck-0.11.0.drv",
+      "description": "Shell script analysis tool",
+      "install_id": "shellcheck",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "name": "shellcheck-0.11.0",
+      "pname": "shellcheck",
+      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+      "rev_count": 1143916,
+      "rev_date": "2026-12-16T22:32:21Z",
+      "scrape_date": "2026-12-18T06:57:00.884569Z",
+      "stabilities": [
+        "unstable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.11.0",
+      "outputs_to_install": [
+        "bin",
+        "doc",
+        "man"
+      ],
+      "outputs": {
+        "bin": "/nix/store/bspf6ka6ck7dlfy00vgpgdkr81sbmi2m-shellcheck-0.11.0-bin",
+        "doc": "/nix/store/li5jzm6fjv51bvk2kfz7q1w4hb2znhqh-shellcheck-0.11.0-doc",
+        "man": "/nix/store/qgavxiv7rghafr3z4nypr9rxc28dzpiq-shellcheck-0.11.0-man",
+        "out": "/nix/store/6k0f2x6vjak2fmvr87nbwfamhr93ai08-shellcheck-0.11.0"
+      },
+      "system": "x86_64-linux",
+      "group": "shellcheck",
+      "priority": 5
+    },
+    {
+      "attr_path": "typos",
+      "broken": false,
+      "derivation": "/nix/store/4fixmi0aqsas159fnbxfbggk5i3kskii-typos-1.50.3.drv",
+      "description": "Source code spell checker",
+      "install_id": "typos",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "typos-1.50.3",
+      "pname": "typos",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T04:01:53.609611Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.50.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/g1sirbmk517ac95yk3a0gqc6pvd4ln79-typos-1.50.3"
+      },
+      "system": "aarch64-darwin",
+      "group": "typos",
+      "priority": 5
+    },
+    {
+      "attr_path": "typos",
+      "broken": false,
+      "derivation": "/nix/store/frc07pdg8jvwrsykvvs5rbkkyvh4b26q-typos-1.50.3.drv",
+      "description": "Source code spell checker",
+      "install_id": "typos",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "typos-1.50.3",
+      "pname": "typos",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T04:31:09.655606Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.50.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/s7pi2zz6ind2ps4mbznwi9pgb09qh2zj-typos-1.50.3"
+      },
+      "system": "aarch64-linux",
+      "group": "typos",
+      "priority": 5
+    },
+    {
+      "attr_path": "typos",
+      "broken": false,
+      "derivation": "/nix/store/lwp8abhnjaalp9z6fhqn3jdjay2vcnf9-typos-1.50.3.drv",
+      "description": "Source code spell checker",
+      "install_id": "typos",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "typos-1.50.3",
+      "pname": "typos",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T05:06:05.611156Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.50.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/0gibr00811qx62fwchd42rcbrl2lg15c-typos-1.50.3"
+      },
+      "system": "x86_64-linux",
+      "group": "typos",
+      "priority": 5
+    },
+    {
+      "attr_path": "zizmor",
+      "broken": false,
+      "derivation": "/nix/store/6znk88396q98hg54p02pis9bl9vg29mv-zizmor-1.30.1.drv",
+      "description": "Tool for finding security issues in GitHub Actions setups",
+      "install_id": "zizmor",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "zizmor-1.30.1",
+      "pname": "zizmor",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T04:01:53.664026Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.30.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/ivq64d3j7af04z1ld4wi3dv4fpq6pms7-zizmor-1.30.1"
+      },
+      "system": "aarch64-darwin",
+      "group": "zizmor",
+      "priority": 5
+    },
+    {
+      "attr_path": "zizmor",
+      "broken": false,
+      "derivation": "/nix/store/7iihhc5lnhyj5awvk18s717w5bz3gp7a-zizmor-1.30.1.drv",
+      "description": "Tool for finding security issues in GitHub Actions setups",
+      "install_id": "zizmor",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "zizmor-1.30.1",
+      "pname": "zizmor",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T04:31:09.706835Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.30.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/hlvdln8cx917zx6rw4454a1zc26igcyl-zizmor-1.30.1"
+      },
+      "system": "aarch64-linux",
+      "group": "zizmor",
+      "priority": 5
+    },
+    {
+      "attr_path": "zizmor",
+      "broken": false,
+      "derivation": "/nix/store/hj5328pjvzswwwm55ik72b4wdz6x9xqy-zizmor-1.30.1.drv",
+      "description": "Tool for finding security issues in GitHub Actions setups",
+      "install_id": "zizmor",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "name": "zizmor-1.30.1",
+      "pname": "zizmor",
+      "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
+      "rev_count": 1092090,
+      "rev_date": "2026-10-14T05:35:54Z",
+      "scrape_date": "2026-10-17T05:06:05.664432Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.30.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/fwca988idiziil105pa3q9zvpg31cshk-zizmor-1.30.1"
+      },
+      "system": "x86_64-linux",
+      "group": "zizmor",
+      "priority": 5
+    },
+    {
+      "install_id": "ryl",
+      "locked-url": "github:smorinlabs/rs-launch-blueprint/c927c99ec5967e09fe0d539d034a0fac5e52c07a?dir=nix/ryl&narHash=sha256-wxEdkqE8d0AWIUYPvfJ0zdB6oHBOGWs4tV%2B3VfT9Lr4%3D",
+      "flake-description": "ryl, a YAML checker, from its official release",
+      "locked-flake-attr-path": "packages.aarch64-darwin.default",
+      "derivation": "/nix/store/hv0mjz27d9ibs9lz6c7m7f4d8ixpzkil-ryl-0.22.0.drv",
+      "outputs": {
+        "out": "/nix/store/x27yqh6y2nwmwkdhimyhjb7zl8ij8kng-ryl-0.22.0"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "aarch64-darwin",
+      "system": "aarch64-darwin",
+      "name": "ryl-0.22.0",
+      "pname": "ryl",
+      "version": "0.22.0",
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "ryl",
+      "locked-url": "github:smorinlabs/rs-launch-blueprint/c927c99ec5967e09fe0d539d034a0fac5e52c07a?dir=nix/ryl&narHash=sha256-wxEdkqE8d0AWIUYPvfJ0zdB6oHBOGWs4tV%2B3VfT9Lr4%3D",
+      "flake-description": "ryl, a YAML checker, from its official release",
+      "locked-flake-attr-path": "packages.aarch64-linux.default",
+      "derivation": "/nix/store/r7zbyxrmsj4h6xg5lr1rq1fmq1776hx1-ryl-0.22.0.drv",
+      "outputs": {
+        "out": "/nix/store/5zbnhxafbi6p588pmy3gfdlw8c5dbncs-ryl-0.22.0"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "aarch64-linux",
+      "system": "aarch64-linux",
+      "name": "ryl-0.22.0",
+      "pname": "ryl",
+      "version": "0.22.0",
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "ryl",
+      "locked-url": "github:smorinlabs/rs-launch-blueprint/c927c99ec5967e09fe0d539d034a0fac5e52c07a?dir=nix/ryl&narHash=sha256-wxEdkqE8d0AWIUYPvfJ0zdB6oHBOGWs4tV%2B3VfT9Lr4%3D",
+      "flake-description": "ryl, a YAML checker, from its official release",
+      "locked-flake-attr-path": "packages.x86_64-linux.default",
+      "derivation": "/nix/store/l1axcy6gqrvl9yv1a0kxghidlxr62xzl-ryl-0.22.0.drv",
+      "outputs": {
+        "out": "/nix/store/z1a5bd3br4wkn6gjnlv1kc9mckyg8zic-ryl-0.22.0"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "x86_64-linux",
+      "system": "x86_64-linux",
+      "name": "ryl-0.22.0",
+      "pname": "ryl",
+      "version": "0.22.0",
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    }
+  ]
+}

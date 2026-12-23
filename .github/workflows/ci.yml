@@ -389,6 +389,7 @@ jobs:
             "typos|just check-hygiene|typos --format brief" \
             "shellcheck|just check-shell|just check-shell && bash scripts/test-check-shell.sh" \
             "ci-scripts-tests|python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v|python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v" \
+            "tool-drift|just check-tool-drift|just check-tool-drift" \
             "chain-next-tests|bash scripts/test-chain-next.sh|[ ! -f scripts/test-chain-next.sh ] || bash scripts/test-chain-next.sh" \
             "research-tree|bash scripts/check-research-tree.sh|[ ! -f scripts/check-research-tree.sh ] || bash scripts/check-research-tree.sh --require-owner-review" \
             "research-tree-tests|bash scripts/test-check-research-tree.sh|[ ! -f scripts/test-check-research-tree.sh ] || bash scripts/test-check-research-tree.sh" \

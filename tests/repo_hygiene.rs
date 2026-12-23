@@ -470,7 +470,10 @@ fn dprint_and_auxiliary_hygiene_configs_match_r29_r39_r40() {
 
     let ec_json = fs::read_to_string(root.join(".editorconfig-checker.json"))
         .expect("read .editorconfig-checker.json");
-    assert!(ec_json.contains("\"Version\": \"v4.0.2\""));
+    assert!(
+        !ec_json.contains("\"Version\""),
+        "a version here rejects either Flox's build (4.0.2) or the official one (v4.0.2) (ADR 0003)"
+    );
     assert!(ec_json.contains("\"Indentation\": true"));
     assert!(ec_json.contains("\"IndentSize\": true"));
 
