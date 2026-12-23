@@ -20,6 +20,9 @@ Read, in order: `README.md`, `docs/port/README.md` (verdict vocabulary),
 - Remove your worktree once its pull request has merged: with `brot object clean`
   if [`brot`](https://github.com/smorinlabs/bitrot-sanitation) is installed,
   otherwise with `git worktree remove`. Never share one `target/` between worktrees.
+- Run audits and probes without credentials in the environment, and never print
+  the full environment. Scan transcripts for secrets before keeping or sharing
+  them; being ignored by Git does not make them safe.
 - Returning to P01/P02 research maintenance after an interruption, start with
   `uv run --offline --no-project --no-python-downloads --no-cache python3 scripts/research_scan.py --todo`.
   Run `bash scripts/check-research-tree.sh --require-owner-review` before opening a PR.
