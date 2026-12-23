@@ -5,7 +5,7 @@
 - **Depends on:** P04
 - **Prior art:** [R68 release binary artifacts](../research/topics/68-release-binary-artifacts/DECISION.md)
 
-**Status:** `[~]` in progress. Profiles and commands merged as #43, and cleanup as #45. The third pull request adds `just seed-target`.
+**Status:** `[x]` done. Profiles and commands merged as #43, cleanup as #45, and `just seed-target` as #48.
 
 **Goal/Requirement**: Keep `target/` small in everyday work, and give each kind of build one named command.
 - Everyday builds carry no debug info, as in GitHub CI. A separate `debugging` profile has full debug info for workspace crates.
@@ -48,7 +48,7 @@
 - [x] [P14-T11] Add `just seed-target <checkout>`, which copies compiled third-party packages from another checkout
       2026-12-22, macOS arm64: a new worktree's first build of every target compiled 4 packages instead of 263, in 7 seconds instead of 16, copy included. It added 0.6 GB of disk instead of 1.4.
 
-- [ ] Regression Test Status
+- [x] Regression Test Status
 
 ### Deliverable
 ```bash
