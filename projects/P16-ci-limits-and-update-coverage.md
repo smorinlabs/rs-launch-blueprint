@@ -19,9 +19,9 @@
 ### Tests & Tasks
 - [x] [P16-TS01] Test that every workflow job has a time limit (`tests/workflows_contract.rs`)
 - [x] [P16-T01] Set the missing limits, based on recent run times
-- [ ] [P16-TS02] Test that a different Rust version in the `Dockerfile` is reported (`scripts/test_tool_drift.py`)
-- [ ] [P16-T02] Add the `docker` and `rust-toolchain` updates, and align the `Dockerfile`
-- [ ] Regression Test Status
+- [x] [P16-TS02] Test that a different Rust version in the `Dockerfile` is reported (`scripts/test_tool_drift.py`)
+- [x] [P16-T02] Add the `docker` and `rust-toolchain` updates, and align the `Dockerfile`
+- [x] Regression Test Status
 
 ### Automated Verification
 - `just check` and `just check-workflows` pass

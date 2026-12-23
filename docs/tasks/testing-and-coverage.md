@@ -196,6 +196,23 @@ reports are always written even when a threshold fails. In CI, PRs that do not
 touch `crates/web` or `openapi/` run `just coverage non-web`, while web PRs,
 `merge_group`, and `main` run full `just coverage`.
 
+## Mutation Testing (`cargo-mutants`)
+
+Coverage shows that a line ran. Mutation testing shows whether a test would notice
+that line breaking: it makes small deliberate bugs in `crates/core`, one at a time,
+and runs the tests on each.
+
+```bash
+just install-tool cargo-mutants@27.1.0             # Once: this tool is optional
+just mutants                                       # All of crates/core, about 20 minutes
+just mutants --file crates/core/src/secrets.rs     # One file
+```
+
+Run it by hand after larger changes to `crates/core`. It is not part of `just check` or
+CI, and missed bugs do not make it fail. Read `target/mutants.out/missed.txt`
+afterwards. Add a test where a missed bug would matter, and skip those that do not
+change behavior.
+
 ## Weekly Freshness Canary (`R34`)
 
 `.github/workflows/canary.yml` runs every Tuesday (`05:17 UTC`) and on manual
