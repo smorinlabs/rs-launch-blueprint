@@ -129,6 +129,7 @@ fn justfile_lists_required_p04_recipes() {
         "test-all",
         "test-stress",
         "coverage",
+        "mutants",
         "lib-check",
         "install-check",
         "deny",
