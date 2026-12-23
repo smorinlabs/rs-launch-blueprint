@@ -5,7 +5,7 @@
 - **Depends on:** P04
 - **Design:** [ADR 0003](../docs/adr/0003-optional-mise-and-flox-setups.md)
 
-**Status:** `[~]` in progress
+**Status:** `[x]` done, merged as #47
 
 **Goal/Requirement**: Let people who use mise or Flox install this repository's tools at the pinned versions, and fail the checks when the lists differ.
 - Both setups are optional. Every existing command works without them.
