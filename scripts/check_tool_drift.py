@@ -2,7 +2,8 @@
 """Check that every file listing a development tool gives the same version.
 
 Compares mise.toml, the Flox environment in .flox/env/, and any versions pinned in the justfile,
-GitHub workflows, install scripts, and nix/ recipes. It only reads files, so it needs neither
+GitHub workflows, install scripts, and nix/ recipes. It also checks that the Dockerfile builds with
+the Rust version in rust-toolchain.toml. It only reads files, so it needs neither
 mise nor Flox. Run it from the repository's root folder.
 """
 
@@ -62,8 +63,25 @@ def read_table(root: Path, file: str, table: str) -> dict[str, str]:
     return values
 
 
+def find_rust_problems(root: Path) -> list[str]:
+    toolchain, dockerfile = root / "rust-toolchain.toml", root / "Dockerfile"
+    if not toolchain.exists() or not dockerfile.exists():
+        return []
+    # read_table can't read this file, because it also has a list of components.
+    found = re.search(r'^channel = "([^"]+)"', toolchain.read_text(encoding="utf-8"), re.MULTILINE)
+    channel = found[1] if found else "unset"
+    problems = []
+    for tag in re.findall(r"(?<![\w.-])rust:([\w.-]+)", dockerfile.read_text(encoding="utf-8")):
+        version = re.match(VERSION, tag)
+        if not version:
+            problems.append(f"{dockerfile.name} needs an exact Rust version, not rust:{tag}")
+        elif version[1] != channel:
+            problems.append(f"Rust is {version[1]} in {dockerfile.name} but {channel} in {toolchain.name}")
+    return problems
+
+
 def find_problems(root: Path) -> list[str]:
-    problems: list[str] = []
+    problems = find_rust_problems(root)
 
     install: dict[str, dict[str, str]] = {}
     try:

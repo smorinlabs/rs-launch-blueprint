@@ -1749,7 +1749,7 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         );
     }
 
-    // R19: .github/dependabot.yml (2 entries: cargo + github-actions)
+    // R19: .github/dependabot.yml (cargo, github-actions, docker, and rust-toolchain)
     let dependabot =
         fs::read_to_string(root.join(".github/dependabot.yml")).expect("read dependabot.yml");
     let eco_count = dependabot
@@ -1757,12 +1757,14 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
         .filter(|l| l.trim_start().starts_with("- package-ecosystem:"))
         .count();
     assert_eq!(
-        eco_count, 2,
-        ".github/dependabot.yml must declare exactly 2 ecosystems (cargo + github-actions)"
+        eco_count, 4,
+        ".github/dependabot.yml must declare exactly 4 ecosystems"
     );
     for required in [
         "package-ecosystem: \"cargo\"",
         "package-ecosystem: \"github-actions\"",
+        "package-ecosystem: \"docker\"",
+        "package-ecosystem: \"rust-toolchain\"",
         "default-days: 5",
         "open-pull-requests-limit: 5",
         "versioning-strategy: \"increase-if-necessary\"",
@@ -1774,6 +1776,14 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
             ".github/dependabot.yml missing R19 clause `{required}`"
         );
     }
+    // Separate pull requests would each fail `just check-tool-drift`.
+    assert_eq!(
+        dependabot
+            .matches("multi-ecosystem-group: \"rust-and-images\"")
+            .count(),
+        2,
+        "docker and rust-toolchain must update in one pull request"
+    );
     assert!(
         !dependabot.contains("labels:") && !dependabot.contains("update-types:"),
         ".github/dependabot.yml must omit `labels` and `update-types` (R19)"

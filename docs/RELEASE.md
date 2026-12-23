@@ -204,7 +204,8 @@ drop either or both front-end crates cleanly:
    `[workspace] members` in root `Cargo.toml`, delete `Dockerfile`, `.dockerignore`, `openapi/`,
    `openapi-to-rust.toml`, `EXAMPLEWEB.md`, `.github/workflows/publish-container.yml`, and
    `scripts/publish_container.py`, remove the `docker-web` job and `oasdiff`/web steps from
-   `.github/workflows/ci.yml`, and remove the web recipes from `Justfile`.
+   `.github/workflows/ci.yml`, remove the `docker` entry from `.github/dependabot.yml`, and remove
+   the web recipes from `Justfile`.
 2. **Drop the CLI (`crates/cli`):** remove `crates/cli/`, `"crates/cli"` from `[workspace] members`
    and `default-members`, delete `EXAMPLECLI.md`, `dist-workspace.toml`,
    `.github/workflows/release.yml`, and `ci/expected-packed-*/<repo>-cli.*`, and update

@@ -155,6 +155,21 @@ class ToolDriftSpec(unittest.TestCase):
         self.write("Justfile", "# just install-tool ubi:someone/lychee@v0.1.0")
         self.assertEqual(check_tool_drift.find_problems(self.root), [])
 
+    def test_the_dockerfile_must_use_the_pinned_rust(self) -> None:
+        self.write("rust-toolchain.toml", '[toolchain]\nchannel = "1.2.3"\n')
+        self.write("Dockerfile", f"ARG RUST_IMAGE=rust:1.2.3-slim@sha256:{'a' * 64}\nFROM ${{RUST_IMAGE}}")
+        self.assertEqual(check_tool_drift.find_problems(self.root), [])
+        for text in ("ARG RUST_IMAGE=rust:1.2.4-slim", "FROM docker.io/library/rust:1.2.4 AS build"):
+            with self.subTest(text=text):
+                self.write("Dockerfile", text)
+                self.assert_problem("Dockerfile", "1.2.4", "rust-toolchain.toml", "1.2.3")
+        self.write("Dockerfile", "FROM rust:slim")
+        self.assert_problem("Dockerfile", "exact")
+
+    def test_a_project_without_a_dockerfile_passes(self) -> None:
+        self.write("rust-toolchain.toml", '[toolchain]\nchannel = "1.2.3"\n')
+        self.assertEqual(check_tool_drift.find_problems(self.root), [])
+
 
 if __name__ == "__main__":
     unittest.main()
