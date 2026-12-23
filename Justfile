@@ -720,6 +720,12 @@ clean:
 clean-all:
     python3 scripts/clean_target.py all
 
+# Fill a new worktree's empty cache with the third-party packages compiled in another checkout
+[group('build'), group('dev')]
+[positional-arguments]
+seed-target checkout:
+    python3 -B scripts/seed_target.py "$1"
+
 # Type-check every target in default, --no-default-features library, and --all-features configurations; warnings fail (R30, OV-18)
 [group('dev')]
 typecheck:

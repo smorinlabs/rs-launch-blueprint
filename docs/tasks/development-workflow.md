@@ -101,6 +101,11 @@ does not, and can break one.
 - **Worktrees:** each has its own `target/`. Don't share one between worktrees,
   because their builds would wait for each other. When a worktree's pull request
   has merged, remove the worktree.
+- **A faster first build:** in a new worktree, run `just seed-target <checkout>`,
+  where `<checkout>` is another checkout of this repository that you have built.
+  It copies the third-party packages compiled there, so the first build compiles
+  only this project's own and any that differ. It refuses if a build is running
+  there, or if the new worktree already has a `target/`.
 
 ## Git Hooks (`lefthook`, `R37`–`R41`)
 

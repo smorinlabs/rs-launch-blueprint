@@ -6,7 +6,7 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 struct TempDir {
@@ -127,6 +127,7 @@ fn justfile_lists_required_p04_recipes() {
         "check-fast",
         "clean",
         "clean-all",
+        "seed-target",
         "ci-local",
         "blaze-check",
         "blaze-test",
@@ -695,11 +696,13 @@ fn cleanup_workspace(tmp: &TempDir) -> PathBuf {
     );
     write("repo/src/main.rs", "fn main() {}\n");
     write("repo/.gitignore", "/target\n/started\n/go\n");
-    fs::copy(
-        repo_root().join("scripts/clean_target.py"),
-        repo.join("scripts/clean_target.py"),
-    )
-    .expect("copy the cleanup script");
+    for script in ["clean_target.py", "seed_target.py"] {
+        fs::copy(
+            repo_root().join("scripts").join(script),
+            repo.join("scripts").join(script),
+        )
+        .expect("copy a build output script");
+    }
     git(&repo, &["init", "--quiet"]);
     run_ok(&mut cargo_build(&repo));
     commit_all(&repo, "first");
@@ -710,6 +713,34 @@ fn cargo_build(repo: &Path) -> Command {
     let mut command = isolated_command(option_env!("CARGO").unwrap_or("cargo"), repo);
     command.args(["build", "--offline"]);
     command
+}
+
+/// Commit a build script that holds the build open until the test writes `go`, for 30 s at most.
+/// Then start that build, and return once it is running.
+fn start_held_build(repo: &Path) -> Child {
+    fs::write(
+        repo.join("build.rs"),
+        "fn main() {\n    std::fs::write(\"started\", \"\").unwrap();\n    \
+         for _ in 0..600 {\n        if std::path::Path::new(\"go\").exists() { return; }\n        \
+         std::thread::sleep(std::time::Duration::from_millis(50));\n    }\n    \
+         panic!(\"never released\");\n}\n",
+    )
+    .expect("write build script");
+    commit_all(repo, "held build");
+
+    let build = cargo_build(repo)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start cargo build");
+    for _ in 0..400 {
+        if repo.join("started").exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(repo.join("started").exists(), "the build must have started");
+    build
 }
 
 fn commit_all(repo: &Path, message: &str) {
@@ -832,29 +863,7 @@ fn cleanup_does_not_break_a_running_build() {
     let tmp = TempDir::new("rslbp-clean-all").expect("create temp dir");
     let repo = cleanup_workspace(&tmp);
     set_demo_version(&repo, "0.1.0", "0.2.0");
-    // This build script holds the build open until the test writes `go`, for 30 s at most.
-    fs::write(
-        repo.join("build.rs"),
-        "fn main() {\n    std::fs::write(\"started\", \"\").unwrap();\n    \
-         for _ in 0..600 {\n        if std::path::Path::new(\"go\").exists() { return; }\n        \
-         std::thread::sleep(std::time::Duration::from_millis(50));\n    }\n    \
-         panic!(\"never released\");\n}\n",
-    )
-    .expect("write build script");
-    commit_all(&repo, "new version");
-
-    let build = cargo_build(&repo)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start cargo build");
-    for _ in 0..400 {
-        if repo.join("started").exists() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert!(repo.join("started").exists(), "the build must have started");
+    let build = start_held_build(&repo);
 
     let text = clean_after_move(&repo, "HEAD~1", "HEAD");
     assert!(text.contains("a build is running"), "{text}");
@@ -889,6 +898,84 @@ fn cleanup_does_not_break_a_running_build() {
         String::from_utf8_lossy(&clean.stderr)
     );
     assert!(!repo.join("target").exists(), "`just clean-all` removes it");
+}
+
+/// Run `just seed-target <source>` in `dir`, expect it to refuse, and return what it said.
+fn seed_refusal(dir: &Path, source: &Path) -> String {
+    let output = just_in(dir)
+        .arg("seed-target")
+        .arg(source)
+        .output()
+        .expect("run just seed-target");
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(!output.status.success(), "it must refuse: {stderr}");
+    stderr
+}
+
+/// P14-TS05: a new worktree gets the compiled outside packages of another checkout, but none of
+/// the workspace's own output, so it always runs its own code.
+#[test]
+fn seed_target_copies_only_outside_packages() {
+    let tmp = TempDir::new("rslbp-seed").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    let worktree = tmp.path().join("worktree");
+    git(&repo, &["worktree", "add", "--quiet", "../worktree"]);
+    fs::write(
+        worktree.join("src/main.rs"),
+        "fn main() { println!(\"from the worktree\"); }\n",
+    )
+    .expect("change the worktree");
+
+    run_ok(just_in(&worktree).arg("seed-target").arg("../repo"));
+    let mut left: Vec<_> = fs::read_dir(worktree.join("target"))
+        .expect("read target")
+        .map(|entry| entry.expect("read entry").file_name())
+        .collect();
+    left.sort();
+    assert_eq!(left, [".rustc_info.json", "CACHEDIR.TAG", "debug"]);
+
+    let text = run_ok(&mut cargo_build(&worktree));
+    assert!(text.contains("Compiling demo "), "{text}");
+    assert!(!text.contains("Compiling outside "), "{text}");
+    let printed = run_ok(&mut isolated_command(
+        worktree.join("target/debug/demo"),
+        &worktree,
+    ));
+    assert!(printed.contains("from the worktree"), "{printed}");
+    let text = run_ok(&mut cargo_build(&repo));
+    assert!(!text.contains("Compiling"), "the source is intact: {text}");
+}
+
+/// P14-TS05: `just seed-target` refuses when this worktree has a `target`, when the source isn't
+/// another checkout of this repository or was never built, and while a build is running there.
+/// A refusal changes nothing.
+#[test]
+fn seed_target_refuses_unsafe_sources() {
+    let tmp = TempDir::new("rslbp-seed-guard").expect("create temp dir");
+    let repo = cleanup_workspace(&tmp);
+    let worktree = tmp.path().join("worktree");
+    git(&repo, &["worktree", "add", "--quiet", "../worktree"]);
+    let target = worktree.join("target");
+
+    let stderr = seed_refusal(&repo, &worktree);
+    assert!(stderr.contains("already has"), "{stderr}");
+    let stderr = seed_refusal(&worktree, &worktree);
+    assert!(stderr.contains("nothing to copy"), "{stderr}");
+    let stderr = seed_refusal(&worktree, &tmp.path().join("outside"));
+    assert!(stderr.contains("not a checkout of this"), "{stderr}");
+
+    let build = start_held_build(&repo);
+    let stderr = seed_refusal(&worktree, &repo);
+    assert!(stderr.contains("a build is running"), "{stderr}");
+    assert!(!target.exists(), "a refusal leaves nothing behind");
+    fs::write(repo.join("go"), "").expect("release the build");
+    let build = build.wait_with_output().expect("wait for cargo build");
+    assert!(build.status.success(), "the build must finish");
+
+    // A failure part of the way through must not leave output that Cargo would trust.
+    fs::write(worktree.join("Cargo.lock"), "not a lock file").expect("break the lock file");
+    seed_refusal(&worktree, &repo);
+    assert!(!target.join("debug").exists(), "no half-finished output");
 }
 
 /// P14-TS04: every step of `just ci-local` uses GitHub CI's build settings and its own folder,
