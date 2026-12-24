@@ -92,6 +92,7 @@ httpmock.workspace = true
 oas3 = "0.22.0"
 predicates.workspace = true
 proptest.workspace = true
+tokio = { version = "1.53.1", features = ["test-util"] }
 tower = { version = "0.5.3", features = ["util"] }
 
 [lints]
