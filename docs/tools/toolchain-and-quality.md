@@ -11,7 +11,7 @@ and bare `<tool>` on `PATH` for standalone binaries.
 | ---------------------- | --------------------------------- | ------------------------------- | ------------------------------------------------------------------ |
 | `rustc` / `cargo`      | `rust-toolchain.toml` (`1.100.1`) | `rustup`                        | Primary compiler, package manager, and `rustdoc` (`R42`, `R82`).   |
 | `rustfmt` / `clippy`   | `rust-toolchain.toml` components  | `rustup`                        | Rust formatting (`R27`) and linting (`R28`).                       |
-| `llvm-tools-preview`   | `rust-toolchain.toml` component   | `rustup`                        | Instrumentation runtime for `cargo-llvm-cov` (`R35`).              |
+| `llvm-tools-preview`   | `just setup`                      | `rustup`                        | Instrumentation runtime for `cargo-llvm-cov` (`R35`).              |
 | `just`                 | `1.58.0` (CI) / Homebrew          | `make bootstrap`                | Level 2 task runner (`R42`).                                       |
 | `cargo-deny`           | `0.20.2`                          | `cargo-binstall`                | Crate bans, advisories, licenses, sources (`R02`, `R13`).          |
 | `cargo-audit`          | `0.22.2`                          | `cargo-binstall`                | RustSec `Cargo.lock` advisory scanner (`R13`).                     |

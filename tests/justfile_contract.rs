@@ -1222,6 +1222,41 @@ fn check_deps_rejects_tools_older_than_their_pin() {
     assert!(!report.contains("cargo-hack"), "newer is fine:\n{report}");
 }
 
+/// `just setup` installs every rustup component that `just check-deps` requires.
+#[test]
+fn setup_installs_the_rustup_components_check_deps_requires() {
+    let tmp = TempDir::new("rslbp-setup").expect("create temp dir");
+    let bin = tmp.path().join(".local/bin");
+    fs::create_dir_all(&bin).expect("create bin dir");
+    // `rustup component add` fails here, which also stops the recipe before it installs any tools.
+    for (tool, body) in [
+        (
+            "rustup",
+            "echo \"rustup $*\"\n[ \"$1 $2\" != \"component add\" ]",
+        ),
+        ("rustc", "exit 0"),
+        ("cargo", "exit 0"),
+        ("just", "exit 0"),
+        ("shellcheck", "exit 0"),
+    ] {
+        write_executable(&bin.join(tool), &format!("#!/bin/sh\n{body}\n")).expect("write stub");
+    }
+    let output = Command::new(find_executable_on_path("just").expect("just must be installed"))
+        .arg("setup")
+        .current_dir(repo_root())
+        .env("HOME", tmp.path())
+        .env("CARGO_HOME", tmp.path().join("cargo"))
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .expect("run just setup");
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        report.contains("rustup component add rustfmt clippy llvm-tools-preview\n"),
+        "{report}"
+    );
+    assert!(!output.status.success(), "a failed install must stop setup");
+}
+
 #[test]
 fn agents_md_lists_every_step_of_just_check() {
     let justfile = fs::read_to_string(repo_root().join("Justfile")).expect("read Justfile");
