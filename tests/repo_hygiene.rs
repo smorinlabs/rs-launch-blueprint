@@ -508,15 +508,15 @@ fn dprint_and_auxiliary_hygiene_configs_match_r29_r39_r40() {
         );
     }
 
-    // R14: .gitattributes documents large-file-ok without active exemptions.
+    // R14: .gitattributes documents large-file-ok with only the press receipt exemption.
     let gitattributes =
         fs::read_to_string(root.join(".gitattributes")).expect("read .gitattributes");
     assert!(gitattributes.contains("large-file-ok"));
     for line in gitattributes.lines() {
         let code = line.split('#').next().unwrap_or("").trim();
         assert!(
-            !code.contains("large-file-ok"),
-            ".gitattributes must not ship active large-file-ok entries at baseline (R14)"
+            !code.contains("large-file-ok") || code == "press/press-receipt.toml large-file-ok",
+            ".gitattributes must not ship unexpected active large-file-ok entries at baseline (R14): `{code}`"
         );
     }
 }

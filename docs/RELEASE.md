@@ -200,12 +200,16 @@ Because the root crate (`rs-launch-blueprint`) and `crates/core` have zero depen
 `crates/cli` or `crates/web` (`OV-18`), a downstream project that only ships a Rust library can
 drop either or both front-end crates cleanly:
 
-1. **Drop the web service (`crates/web`):** remove `crates/web/` and `"crates/web"` from
-   `[workspace] members` in root `Cargo.toml`, delete `Dockerfile`, `.dockerignore`, `openapi/`,
-   `openapi-to-rust.toml`, `EXAMPLEWEB.md`, `.github/workflows/publish-container.yml`, and
-   `scripts/publish_container.py`, remove the `docker-web` job and `oasdiff`/web steps from
-   `.github/workflows/ci.yml`, remove the `docker` entry from `.github/dependabot.yml`, and remove
-   the web recipes from `Justfile`.
+1. **Drop the web service (`crates/web`):** run `python3 scripts/remove_web_crate.py --dry-run`
+   to preview, then `python3 scripts/remove_web_crate.py` to idempotently remove `crates/web/`,
+   `Dockerfile`, `.dockerignore`, `openapi/`, `openapi-to-rust.toml`, `EXAMPLEWEB.md`,
+   `.github/workflows/publish-container.yml`, `scripts/publish_container.py`,
+   `scripts/sync_generated.py`, and `docs/reference/web-api-reference.md` and update `Cargo.toml`,
+   `press/press-rules.toml`, `.github/dependabot.yml`, `.github/workflows/publish.yml`,
+   `docs/SUMMARY.md`, `EXAMPLECLI.md`, `README.md`, `press/stubs/readme.md`, and
+   `scripts/check-packed-artifacts.sh` (`scripts/test_ci_scripts.py` automatically skips
+   `SyncGeneratedSpec` when `scripts/sync_generated.py` is absent). Then remove any custom
+   `docker-web`/`oasdiff`/web steps from `.github/workflows/ci.yml`, `Justfile`, and contract tests.
 2. **Drop the CLI (`crates/cli`):** remove `crates/cli/`, `"crates/cli"` from `[workspace] members`
    and `default-members`, delete `EXAMPLECLI.md`, `dist-workspace.toml`,
    `.github/workflows/release.yml`, and `ci/expected-packed-*/<repo>-cli.*`, and update
