@@ -827,23 +827,35 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     .unwrap();
     fs::write(
         repo.join("Cargo.toml"),
-        "[package]\nname = \"rs-launch-blueprint\"\nversion = \"0.1.0\"\n[dependencies]\nrs-launch-blueprint-core = { version = \"0.1.0\", path = \"crates/core\", default-features = false }\n",
+        concat!(
+            "[package]\nname = \"rs-launch-blueprint\"\nversion = \"0.1.0\"\n[dependencies]\n",
+            "rs-launch-blueprint-core = { version = \"0.1.0\", path = \"crates/core\", default-features = false }\n",
+        ),
     )
     .unwrap();
     fs::write(
         repo.join("crates/core/Cargo.toml"),
-        "[package]\nname = \"rs-launch-blueprint-core\"\nversion = \"0.1.0\"\n",
+        concat!(
+            "[package]\n",
+            "name = \"rs-launch-blueprint-core\"\nversion = \"0.1.0\"\n"
+        ),
     )
     .unwrap();
     fs::create_dir_all(repo.join("crates/cli/src")).unwrap();
     fs::write(
         repo.join("crates/cli/Cargo.toml"),
-        "[package]\nname = \"rs-launch-blueprint-cli\"\nversion = \"0.1.0\"\n[dependencies]\nrs-launch-blueprint = { version = \"0.1.0\", path = \"../..\" }\n",
+        concat!(
+            "[package]\nname = \"rs-launch-blueprint-cli\"\nversion = \"0.1.0\"\n[dependencies]\n",
+            "rs-launch-blueprint = { version = \"0.1.0\", path = \"../..\" }\n",
+        ),
     )
     .unwrap();
     fs::write(
         repo.join("Cargo.lock"),
-        "[[package]]\nname = \"rs-launch-blueprint\"\nversion = \"0.1.0\"\n",
+        concat!(
+            "[[package]]\n",
+            "name = \"rs-launch-blueprint\"\nversion = \"0.1.0\"\n"
+        ),
     )
     .unwrap();
     fs::write(repo.join("src/lib.rs"), "pub fn a() {}\n").unwrap();
@@ -1034,17 +1046,26 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
             fs::write(r.join("CHANGELOG.md"), "# changelog\n## 0.2.0\n").unwrap();
             fs::write(
                 r.join("Cargo.toml"),
-                "[package]\nname = \"rs-launch-blueprint\"\nversion = \"0.2.0\"\n[dependencies]\nrs-launch-blueprint-core = { version = \"0.2.0\", path = \"crates/core\", default-features = false }\n",
+                concat!(
+                    "[package]\nname = \"rs-launch-blueprint\"\nversion = \"0.2.0\"\n[dependencies]\n",
+                    "rs-launch-blueprint-core = { version = \"0.2.0\", path = \"crates/core\", default-features = false }\n",
+                ),
             )
             .unwrap();
             fs::write(
                 r.join("crates/cli/Cargo.toml"),
-                "[package]\nname = \"rs-launch-blueprint-cli\"\nversion = \"0.2.0\"\n[dependencies]\nrs-launch-blueprint = { version = \"0.2.0\", path = \"../..\" }\n",
+                concat!(
+                    "[package]\nname = \"rs-launch-blueprint-cli\"\nversion = \"0.2.0\"\n[dependencies]\n",
+                    "rs-launch-blueprint = { version = \"0.2.0\", path = \"../..\" }\n",
+                ),
             )
             .unwrap();
             fs::write(
                 r.join("Cargo.lock"),
-                "[[package]]\nname = \"rs-launch-blueprint\"\nversion = \"0.2.0\"\n",
+                concat!(
+                    "[[package]]\n",
+                    "name = \"rs-launch-blueprint\"\nversion = \"0.2.0\"\n"
+                ),
             )
             .unwrap();
         },
@@ -1082,7 +1103,10 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
             fs::write(r.join("CHANGELOG.md"), "# changelog\n## 0.2.0\n").unwrap();
             fs::write(
                 r.join("Cargo.toml"),
-                "[workspace.package]\nversion = \"0.2.0\"\n[dependencies]\nrs-launch-blueprint-core = { version = \"0.2.0\", path = \"crates/core\" }\nevil = \"1.0\"\n",
+                concat!(
+                    "[workspace.package]\nversion = \"0.2.0\"\n[dependencies]\n",
+                    "rs-launch-blueprint-core = { version = \"0.2.0\", path = \"crates/core\" }\nevil = \"1.0\"\n",
+                ),
             )
             .unwrap();
         },

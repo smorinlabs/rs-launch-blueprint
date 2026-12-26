@@ -121,6 +121,51 @@ else
     bad "--range large-file-ok (rc=$rc out=$out)"
 fi
 
+# 5b: identical blob at exempt path AND unexempt path must still fail --range
+r=$(new_repo shared-blob-exempt)
+base=$(git -C "$r" rev-parse HEAD)
+printf 'press/press-receipt.toml large-file-ok\n' >"$r/.gitattributes"
+mkdir -p "$r/press"
+make_bytes 1048577 "$r/press/press-receipt.toml"
+cp "$r/press/press-receipt.toml" "$r/z-unexempt-copy.toml"
+git -C "$r" add .gitattributes press/press-receipt.toml z-unexempt-copy.toml
+git -C "$r" commit -q -m "test: exempt receipt and identical unexempt copy"
+head_dup=$(git -C "$r" rev-parse HEAD)
+out=""
+rc=0
+out=$(cd "$r" && sh scripts/check-large-files.sh --range "$base" "$head_dup" 2>&1) || rc=$?
+if [ "$rc" -eq 1 ] && grep -q 'FAIL: z-unexempt-copy.toml' <<<"$out"; then
+    ok "--range catches unexempt copy sharing blob with exempt path"
+else
+    bad "--range shared-blob exempt/unexempt copy (rc=$rc out=$out)"
+fi
+
+# 5c: Git-quoted exempt filename containing a double quote passes both tiers
+r=$(new_repo quoted-exempt)
+base=$(git -C "$r" rev-parse HEAD)
+printf 'fixtures/*.bin large-file-ok\n' >"$r/.gitattributes"
+mkdir -p "$r/fixtures"
+make_bytes 1048577 "$r/fixtures/quote\".bin"
+git -C "$r" add .gitattributes 'fixtures/quote".bin'
+out=""
+rc=0
+out=$(cd "$r" && sh scripts/check-large-files.sh --staged 2>&1) || rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'ALLOW: fixtures/quote".bin' <<<"$out"; then
+    ok "--staged unquotes exempt filename containing double quote"
+else
+    bad "--staged quoted exempt filename (rc=$rc out=$out)"
+fi
+git -C "$r" commit -q -m "test: quoted exempt filename"
+head_q=$(git -C "$r" rev-parse HEAD)
+out=""
+rc=0
+out=$(cd "$r" && sh scripts/check-large-files.sh --range "$base" "$head_q" 2>&1) || rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'ALLOW: fixtures/quote".bin' <<<"$out"; then
+    ok "--range unquotes exempt filename containing double quote"
+else
+    bad "--range quoted exempt filename (rc=$rc out=$out)"
+fi
+
 # 6: add-then-delete inside a range still fails --range (blob scope)
 r=$(new_repo add-then-delete)
 base=$(git -C "$r" rev-parse HEAD)

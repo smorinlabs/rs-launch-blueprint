@@ -49,6 +49,10 @@ def _expand_workspace_paths(repo_root: Path, patterns: list[str]) -> list[str]:
     return resolved
 
 
+@unittest.skipUnless(
+    (SCRIPTS_DIR / "sync_generated.py").is_file(),
+    "scripts/sync_generated.py removed (optional web/OpenAPI codegen opted out)",
+)
 class SyncGeneratedSpec(unittest.TestCase):
     """Tests for ``scripts/sync_generated.py`` (RP-09)."""
 

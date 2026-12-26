@@ -18,8 +18,9 @@ Start new records from [template.md](template.md) and register them in
 
 ## Index
 
-| ADR                                                               | Title                                                 | Status   |
-| ----------------------------------------------------------------- | ----------------------------------------------------- | -------- |
-| [0001](0001-library-first-workspace-topology.md)                  | Library-First Workspace Topology (`OVERRIDE (OV-18)`) | Accepted |
-| [0002](0002-property-based-testing-scope-and-hegel-evaluation.md) | Property-Based Testing Scope and Hegel Evaluation     | Accepted |
-| [0003](0003-optional-mise-and-flox-setups.md)                     | Optional mise and Flox Setups (`OVERRIDE (OV-19)`)    | Accepted |
+| ADR                                                               | Title                                                   | Status   |
+| ----------------------------------------------------------------- | ------------------------------------------------------- | -------- |
+| [0001](0001-library-first-workspace-topology.md)                  | Library-First Workspace Topology (`OVERRIDE (OV-18)`)   | Accepted |
+| [0002](0002-property-based-testing-scope-and-hegel-evaluation.md) | Property-Based Testing Scope and Hegel Evaluation       | Accepted |
+| [0003](0003-optional-mise-and-flox-setups.md)                     | Optional mise and Flox Setups (`OVERRIDE (OV-19)`)      | Accepted |
+| [0004](0004-press-receipt-large-file-exemption.md)                | Press Receipt Large-File Exemption (`OVERRIDE (OV-20)`) | Accepted |

@@ -3,3 +3,5 @@
 # No active exemptions ship at baseline. Prefer Git LFS for binary assets;
 # for an intentional reviewable large text fixture, add a per-path entry:
 # path/to/large-fixture.json large-file-ok
+# Stamped child repositories commit press/press-receipt.toml enumerating removed template members (> 1 MiB, TP-06, OV-20).
+press/press-receipt.toml large-file-ok

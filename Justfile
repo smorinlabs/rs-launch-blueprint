@@ -1154,6 +1154,9 @@ ci-hygiene: format-check check-files security check-hygiene check-shell check-to
     if [ -f scripts/test_ci_scripts.py ]; then
         python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v
     fi
+    if [ -f scripts/test_remove_web_crate.py ]; then
+        python3 -m unittest discover -s scripts -p 'test_remove_web_crate.py' -v
+    fi
     if [ -f scripts/test-chain-next.sh ]; then
         bash scripts/test-chain-next.sh
     fi

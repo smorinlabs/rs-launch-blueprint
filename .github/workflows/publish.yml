@@ -67,12 +67,11 @@ jobs:
           import json, pathlib, sys, tomllib
           tag = sys.argv[1]
           tag_version = tag.removeprefix("v")
-          for rel in [
-              "Cargo.toml",
-              "crates/core/Cargo.toml",
-              "crates/cli/Cargo.toml",
-              "crates/web/Cargo.toml",
-          ]:
+          with open("Cargo.toml", "rb") as fh:
+              root_doc = tomllib.load(fh)
+          members = root_doc.get("workspace", {}).get("members", [])
+          manifests = ["Cargo.toml", *[f"{m}/Cargo.toml" for m in members]]
+          for rel in manifests:
               with open(rel, "rb") as fh:
                   ver = tomllib.load(fh)["package"]["version"]
               if ver != tag_version:
@@ -85,7 +84,9 @@ jobs:
                   f"FAIL: .release-please-manifest.json version {rp_ver!r} != tag {tag_version}\n"
               )
               sys.exit(1)
-          print(f"PASS: tag v{tag_version} matches all 4 workspace manifests and release-please manifest")
+          print(
+              f"PASS: tag v{tag_version} matches all {len(manifests)} workspace manifests and release-please manifest"
+          )
           PY
       - name: Enforce R26 packed .crate content and metadata guards
         run: bash scripts/check-packed-artifacts.sh --no-verify

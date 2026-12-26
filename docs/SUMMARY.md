@@ -58,6 +58,7 @@
   - [0001 — Library-First Workspace Topology](adr/0001-library-first-workspace-topology.md)
   - [0002 — Property-Based Testing Scope and Hegel Evaluation](adr/0002-property-based-testing-scope-and-hegel-evaluation.md)
   - [0003 — Optional mise and Flox Setups](adr/0003-optional-mise-and-flox-setups.md)
+  - [0004 — Press Receipt Large-File Exemption](adr/0004-press-receipt-large-file-exemption.md)
 - [Design Specifications](design/README.md)
 - [Research Notes](research/README.md)
   - [0001 — Property-Based Testing & Hegel Evaluation](research/0001-property-based-testing-hegel-evaluation.md)
