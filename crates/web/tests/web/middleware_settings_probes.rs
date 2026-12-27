@@ -621,7 +621,9 @@ async fn probes_healthz_readyz_redaction_and_shutdown_latch() {
     assert!(!fail_json.to_string().contains("/etc/secret/path"));
 }
 
-#[tokio::test]
+// The clock starts paused, and Tokio holds it still while a `spawn_blocking` request runs, so a slow
+// machine can't use up `readiness_pause` before both draining requests finish.
+#[tokio::test(start_paused = true)]
 async fn serve_until_real_listener_connect_info_readiness_pause_and_drain() {
     let readiness = Readiness::new();
     let app = build_router(empty_state().with_readiness(readiness.clone()));
@@ -679,7 +681,9 @@ async fn serve_until_real_listener_connect_info_readiness_pause_and_drain() {
     let outcome = handle.await.unwrap().expect("clean drain");
     assert_eq!(outcome, Some(ShutdownSignal::SigTerm));
 
-    // Also test drain deadline expiry -> ServeError::GracefulShutdownTimedOut.
+    // Also test drain deadline expiry -> ServeError::GracefulShutdownTimedOut. The hanging request
+    // would hold a paused clock still, so this part needs real time.
+    tokio::time::resume();
     let listener2 = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr2 = listener2.local_addr().unwrap();
     let (started_tx, started_rx) = tokio::sync::oneshot::channel::<()>();

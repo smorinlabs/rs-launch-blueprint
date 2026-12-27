@@ -453,6 +453,7 @@ setup:
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
     echo "[1/4] Activating pinned toolchain from rust-toolchain.toml..."
     rustc --version
+    rustup component add {{rustup_components}}
     echo "[2/4] Installing declared crates.io and release dev tools..."
     for entry in {{cargo_tools}} {{ubi_tools}}; do
         tool="${entry%%:*}"
