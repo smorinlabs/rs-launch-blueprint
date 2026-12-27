@@ -4,7 +4,7 @@
 [tools]
 actionlint = "1.7.12"
 ast-grep = "0.45.3"
-cargo-audit = "0.22.2"
+"aqua:rustsec/rustsec/cargo-audit" = "0.22.2"
 cargo-deny = "0.20.2"
 cargo-insta = "1.48.0"
 cargo-nextest = "0.9.146"
