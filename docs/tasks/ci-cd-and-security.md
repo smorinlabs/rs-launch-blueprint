@@ -47,7 +47,7 @@ cleanly and report success:
 
 ### Compile Speed, Caching & Arch-Aware CI Tools
 
-- **Non-coverage debug stripping & incremental off:** `ci.yml`,
+- **Debug stripping & incremental off:** `ci.yml`,
   `bootstrap-acceptance.yml`, and `canary.yml` declare workflow-level
   `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0`, retaining full Rust
   `file:line` panic locations via `#[track_caller]` while shrinking
@@ -106,15 +106,17 @@ This 4-crate blueprint uses path-based Cargo DAG gating with cache-aligned
 feature unification (`main` warms `Swatinem/rust-cache` via `save-if`). As a
 stamped child repository grows beyond ~10 crates, step up along this ladder:
 
-| Workspace Size                              | Recommended Tooling                                                                       | Why                                                                                                                     |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 4–10 crates                                 | Built-in `ci.yml` `plan` + `nextest` profiles + `Swatinem/rust-cache`                     | Zero extra manifests; deterministic cache reuse.                                                                        |
-| 10–30 crates (or excluded generated crates) | Live-hash dependency-only Cargo cache pruning + shard-before-lock keys + `mold`/`sccache` | Preserves excluded generated local crates, prunes stale multi-generation hashes, and prevents cross-shard invalidation. |
-| 30–50 crates                                | Add `cargo-hakari` (workspace-hack crate) + `cargo-affected` / `cargo-nextest`            | Eliminates feature-unification rebuilds across many leaf crates and computes reverse-DAG crate selection automatically. |
-| 50+ crates / polyglot                       | `moon` or `Bazel` (with remote build cache)                                               | Content-addressed per-target caching and fine-grained affected graphs across languages.                                 |
+| Workspace Size                              | Recommended Tooling                                                                                                 | Why                                                                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 4–10 crates                                 | Built-in `ci.yml` `plan` + `nextest` profiles + `Swatinem/rust-cache`                                               | Zero extra manifests; deterministic cache reuse.                                                                                           |
+| 10–30 crates (or excluded generated crates) | Live-hash dependency-only Cargo cache pruning + shard-before-lock keys + `mold`/`sccache` + optional `cargo-hakari` | Preserves excluded generated local crates, prunes stale hashes, prevents cross-shard invalidation, and avoids `build` vs. `test` rebuilds. |
+| 30–50 crates                                | `cargo-hakari` (workspace-hack crate) + `cargo-affected` / `cargo-nextest`                                          | Eliminates feature-unification rebuilds across many leaf crates and computes reverse-DAG crate selection automatically.                    |
+| 50+ crates / polyglot                       | `moon` or `Bazel` (with remote build cache)                                                                         | Content-addressed per-target caching and fine-grained affected graphs across languages.                                                    |
 
-For the **10–30 crate scaling tier**, two cache mechanics bridge the gap between
-`Swatinem/rust-cache` and `cargo-hakari` / `Bazel`:
+For the **10–30 crate scaling tier**, add `cargo-hakari` early whenever
+`[dev-dependencies]` feature divergence causes `cargo build` and `cargo test` to
+compile the dependency graph twice, and use two cache mechanics to bridge the
+gap between `Swatinem/rust-cache` and `Bazel`:
 
 1. **Live-hash dependency-only Cargo cache pruning:** `Swatinem/rust-cache` evicts
    excluded local path crates (such as generated SDKs or `clients/rust`) and can
@@ -170,15 +172,15 @@ For the **10–30 crate scaling tier**, two cache mechanics bridge the gap betwe
   per-minute billing cliffs remain visible:
 
 ```markdown
-| Metric / Job                 | Before | After | Delta | Notes                           |
-| ---------------------------- | -----: | ----: | ----: | ------------------------------- |
-| Wall clock (warm)            |    0 s |   0 s |   0 s | Critical-path job               |
-| Billable minutes (warm)      |  0 min | 0 min | 0 min | Per-minute billing cliffs       |
-| `hygiene`                    |    0 s |   0 s |   0 s | Setup + parallel checks         |
-| `check` (Linux / macOS)      |    0 s |   0 s |   0 s | `mold` on Linux, `debug=0`      |
-| `install-smoke` / `coverage` |    0 s |   0 s |   0 s | `debug=0` vs `line-tables-only` |
-| Cargo cache size (total)     |  0 MiB | 0 MiB | 0 MiB | Compressed / uncompressed       |
-| `sccache` hit rate           |     0% |    0% |    0% | Warm PR push telemetry          |
+| Metric / Job                 | Before | After | Delta | Notes                                       |
+| ---------------------------- | -----: | ----: | ----: | ------------------------------------------- |
+| Wall clock (warm)            |    0 s |   0 s |   0 s | Critical-path job                           |
+| Billable minutes (warm)      |  0 min | 0 min | 0 min | Per-minute billing cliffs                   |
+| `hygiene`                    |    0 s |   0 s |   0 s | Setup + parallel checks                     |
+| `check` (Linux / macOS)      |    0 s |   0 s |   0 s | `mold` on Linux, `debug=0`                  |
+| `install-smoke` / `coverage` |    0 s |   0 s |   0 s | `debug=0`; `RUSTC_WRAPPER=""` on `coverage` |
+| Cargo cache size (total)     |  0 MiB | 0 MiB | 0 MiB | Compressed / uncompressed                   |
+| `sccache` hit rate           |     0% |    0% |    0% | Warm PR push telemetry                      |
 ```
 
 ## Security & Companion Workflows

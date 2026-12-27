@@ -852,11 +852,12 @@ test-stress count="3":
 # NEXTEST_PROFILE=ci-code runs code tests in parallel via nextest (skipping feature-invariant
 # repo-contract subprocess tests that add 0 lines of src/ coverage).
 # Pass `just coverage non-web` to measure core/root/cli without compiling the web crate.
-# Sets the debug level that ci.yml's coverage job uses, because `[profile.dev]` turns it off.
+# Clears RUSTC_WRAPPER (as ci.yml does) so sccache never interferes with llvm-cov instrumentation.
 [group('test'), group('dev')]
 coverage scope="all":
     #!/usr/bin/env bash
     set -euo pipefail
+    export RUSTC_WRAPPER=""
     cargo llvm-cov clean --workspace
     if [ "{{scope}}" = "non-web" ]; then
         NEXTEST_PROFILE=ci-code cargo llvm-cov nextest --no-report --locked --workspace --exclude rs-launch-blueprint-web --all-features

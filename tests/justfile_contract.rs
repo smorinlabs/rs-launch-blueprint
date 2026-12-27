@@ -580,9 +580,14 @@ fn justfile_check_fast_and_coverage_commands_hold() {
         "cargo clippy --workspace --all-targets --locked -- -D warnings\n\
          cargo nextest run --locked --workspace"
     );
+    let coverage = dry_run(&["coverage"]);
     assert!(
-        !dry_run(&["coverage"]).contains("CARGO_PROFILE_DEV_DEBUG"),
+        !coverage.contains("CARGO_PROFILE_DEV_DEBUG"),
         "`just coverage` must not add debug info: it doubles the build and changes no line count"
+    );
+    assert!(
+        coverage.contains("export RUSTC_WRAPPER=\"\""),
+        "`just coverage` must clear RUSTC_WRAPPER so local sccache cannot interfere with llvm-cov"
     );
 }
 
