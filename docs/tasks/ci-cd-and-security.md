@@ -172,15 +172,15 @@ gap between `Swatinem/rust-cache` and `Bazel`:
   per-minute billing cliffs remain visible:
 
 ```markdown
-| Metric / Job                 | Before | After | Delta | Notes                         |
-| ---------------------------- | -----: | ----: | ----: | ----------------------------- |
-| Wall clock (warm)            |    0 s |   0 s |   0 s | Critical-path job             |
-| Billable minutes (warm)      |  0 min | 0 min | 0 min | Per-minute billing cliffs     |
-| `hygiene`                    |    0 s |   0 s |   0 s | Setup + parallel checks       |
-| `check` (Linux / macOS)      |    0 s |   0 s |   0 s | `mold` on Linux, `debug=0`    |
-| `install-smoke` / `coverage` |    0 s |   0 s |   0 s | `debug=0`, `RUSTC_WRAPPER=""` |
-| Cargo cache size (total)     |  0 MiB | 0 MiB | 0 MiB | Compressed / uncompressed     |
-| `sccache` hit rate           |     0% |    0% |    0% | Warm PR push telemetry        |
+| Metric / Job                 | Before | After | Delta | Notes                                       |
+| ---------------------------- | -----: | ----: | ----: | ------------------------------------------- |
+| Wall clock (warm)            |    0 s |   0 s |   0 s | Critical-path job                           |
+| Billable minutes (warm)      |  0 min | 0 min | 0 min | Per-minute billing cliffs                   |
+| `hygiene`                    |    0 s |   0 s |   0 s | Setup + parallel checks                     |
+| `check` (Linux / macOS)      |    0 s |   0 s |   0 s | `mold` on Linux, `debug=0`                  |
+| `install-smoke` / `coverage` |    0 s |   0 s |   0 s | `debug=0`; `RUSTC_WRAPPER=""` on `coverage` |
+| Cargo cache size (total)     |  0 MiB | 0 MiB | 0 MiB | Compressed / uncompressed                   |
+| `sccache` hit rate           |     0% |    0% |    0% | Warm PR push telemetry                      |
 ```
 
 ## Security & Companion Workflows
