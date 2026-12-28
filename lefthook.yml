@@ -75,12 +75,21 @@ pre-push:
       use_stdin: true
       run: bash scripts/scan-pushed-commits.sh {1}
     - name: test
+      use_stdin: true
       run: |
-        if [ "${RS_PROJECTS_PREPUSH_TESTS:-0}" = "1" ]; then
-          just test
-        else
-          echo "pre-push tests skipped (opt-in: RS_PROJECTS_PREPUSH_TESTS=1)"
-        fi
+        mode="${RS_PROJECTS_PREPUSH_TESTS:-1}"
+        case "$mode" in
+          0|false|no|off)
+            echo "pre-push tests skipped (RS_PROJECTS_PREPUSH_TESTS=${mode}; gitleaks still runs)"
+            ;;
+          1|true|yes|on|full)
+            python3 -B scripts/test_changed.py --prepush --remote "{1}" --mode "$mode"
+            ;;
+          *)
+            echo "error: invalid RS_PROJECTS_PREPUSH_TESTS='${mode}' (expected 0, 1, or full)" >&2
+            exit 2
+            ;;
+        esac
 
 # When a pull changes the project version, remove this workspace's old build output. Don't do this
 # after a checkout too: that hook runs the commands of the branch you switch to, so looking at an

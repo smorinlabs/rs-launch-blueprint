@@ -821,6 +821,18 @@ test *options:
 
 alias t := test
 
+# Run diff-scoped selective tests for changed crates or repo contracts (fast inner loop; pass [base] or --dry-run/--list-packages/--json)
+[group('test'), group('dev'), group('quick start')]
+[positional-arguments]
+test-changed *args:
+    python3 -B scripts/test_changed.py "$@"
+
+# Run outer-loop pre-push regression gate: single-pass workspace tests + doctests (live tests excluded)
+[group('test'), group('dev')]
+test-prepush:
+    cargo nextest run --locked --workspace
+    cargo test --doc --locked --workspace
+
 # Run ignored slow tests only (R32 M5)
 [group('test')]
 test-slow:
@@ -1155,6 +1167,9 @@ ci-hygiene: format-check check-files security check-hygiene check-shell check-to
     bash scripts/test-check-shell.sh
     if [ -f scripts/test_ci_scripts.py ]; then
         python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v
+    fi
+    if [ -f scripts/test_test_changed.py ]; then
+        python3 -m unittest discover -s scripts -p 'test_test_changed.py' -v
     fi
     if [ -f scripts/test_remove_web_crate.py ]; then
         python3 -m unittest discover -s scripts -p 'test_remove_web_crate.py' -v

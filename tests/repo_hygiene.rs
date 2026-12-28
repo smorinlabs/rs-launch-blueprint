@@ -391,6 +391,8 @@ fn lefthook_config_satisfies_r37_and_f161() {
         "typos --force-exclude",
         "actionlint",
         "RS_PROJECTS_PREPUSH_TESTS",
+        "RS_PROJECTS_PREPUSH_TESTS:-1",
+        "scripts/test_changed.py --prepush",
         "post-merge:",
         "python3 scripts/clean_target.py version ORIG_HEAD HEAD",
     ] {
@@ -417,6 +419,67 @@ fn lefthook_config_satisfies_r37_and_f161() {
         .status()
         .expect("lefthook validate must execute");
     assert!(status.success(), "lefthook validate failed");
+}
+
+#[test]
+fn pre_push_test_hook_respects_escape_hatch_and_docs_skip() {
+    let root = repo_root();
+    let script = root.join("scripts/test_changed.py");
+    assert!(script.is_file(), "scripts/test_changed.py must exist");
+
+    // Verify `RS_PROJECTS_PREPUSH_TESTS=0` skips `test` while leaving `gitleaks` job intact.
+    let lefthook = fs::read_to_string(root.join("lefthook.yml")).expect("read lefthook.yml");
+    let prepush = lefthook
+        .split("pre-push:")
+        .nth(1)
+        .expect("lefthook.yml must define pre-push");
+    assert!(
+        prepush.contains("- name: gitleaks") && prepush.contains("- name: test"),
+        "pre-push must separate gitleaks and test jobs so LEFTHOOK_EXCLUDE=test keeps gitleaks active"
+    );
+    assert!(
+        prepush.contains("0|false|no|off"),
+        "pre-push test job must support RS_PROJECTS_PREPUSH_TESTS=0 escape hatch"
+    );
+
+    // Behavioral check: `--prepush --dry-run` fast-skips deletion-only pushes with exit 0.
+    let mut child = Command::new("python3")
+        .args([
+            "-B",
+            script.to_str().expect("utf-8 path"),
+            "--prepush",
+            "--remote",
+            "origin",
+            "--mode",
+            "1",
+            "--dry-run",
+        ])
+        .current_dir(&root)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn scripts/test_changed.py --prepush");
+    {
+        use std::io::Write as _;
+        let mut stdin = child.stdin.take().expect("piped stdin");
+        writeln!(
+            stdin,
+            "(delete) 0000000000000000000000000000000000000000 refs/heads/old 1111111111111111111111111111111111111111"
+        )
+        .expect("write delete ref line");
+    }
+    let out = child.wait_with_output().expect("wait for prepush dry-run");
+    assert!(
+        out.status.success(),
+        "pre-push deletion-only check failed: stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("skipping tests"),
+        "deletion-only push must fast-skip tests; got: {stdout}"
+    );
 }
 
 #[test]

@@ -18,9 +18,15 @@ subcommands.
    `just check` executes `format-check`, `check-files`, `security`,
    `check-hygiene`, `check-shell`, `check-tool-drift`, `lint`, `typecheck`,
    `test`, and `deny` without modifying any file.
-3. **Optional fast local loops:**
-   - `just check-fast` runs Clippy and the tests once, with default features.
-     Run `just check` before you commit.
+3. **Fast local edit-test ladder:**
+   - `just test-changed [base]` is the default inner loop: it diffs staged,
+     unstaged, and untracked files (falling back to `<merge-base>..HEAD` on a
+     clean tree), runs only affected crates (including `crates/web`) or
+     `ci-contracts` under `.config/nextest.toml` `[profile.tdd]`, and exits `0`
+     on pure docs-only edits. Pass `--list-packages` or `--json` for
+     runner-decoupled output.
+   - `just check-fast` runs Clippy and the full workspace test suite once, with
+     default features. Run `just check` before opening a pull request.
    - Core/CLI iteration with opt-in Blaze (`just blaze-status`,
      `blaze test -p rs-launch-blueprint-core`, `just blaze-check`). See
      [Blaze Local Accelerator](../tools/blaze.md).
@@ -122,10 +128,13 @@ does not, and can break one.
 - **`commit-msg`:** `committed --fixup --wip --commit-file {1}` enforcing
   Conventional Commits (11 allowed types, 50/72/72 soft-line caps).
 - **`pre-push`:** `gitleaks` scan of the commits being pushed, not of other
-  local branches (`scripts/scan-pushed-commits.sh`), plus an opt-in
-  `just test` run when `RS_PROJECTS_PREPUSH_TESTS=1` is set (skipped by default
-  so pushes remain fast; `cargo clippy` runs in `pre-commit` under
-  `tags: [compiles]`).
+  local branches (`scripts/scan-pushed-commits.sh`), plus a default-ON outer
+  regression gate (`RS_PROJECTS_PREPUSH_TESTS:-1`) that fast-skips strictly
+  docs-only pushes and otherwise runs `just test-prepush` (single-pass
+  `--workspace` tests + `--doc` doctests, excluding `live` tests). Set
+  `RS_PROJECTS_PREPUSH_TESTS=full` to run the 7-pass `just test` matrix on
+  push, or bypass only the test job while keeping `gitleaks` running via
+  `RS_PROJECTS_PREPUSH_TESTS=0 git push` or `LEFTHOOK_EXCLUDE=test git push`.
 - **`post-merge`:** removes this project's old build output when a pull changes
   the project version (see [Disk Use](#disk-use)). It skips the cleanup while a
   build is running, and never makes a pull fail. There is no `post-checkout`
