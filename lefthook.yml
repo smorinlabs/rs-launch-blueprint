@@ -68,8 +68,11 @@ commit-msg:
     - name: committed
       run: committed --fixup --wip --commit-file {1}
 
+# Sequential to avoid shared-stdin race across multiple `use_stdin: true` jobs on pinned
+# lefthook 2.1.14 (evilmartians/lefthook#1621); `gitleaks` finishes first (~0.1s) and drains
+# stdin to EOF before `test` replays it. `LEFTHOOK_EXCLUDE=test` keeps `gitleaks` active.
 pre-push:
-  parallel: true
+  parallel: false
   jobs:
     - name: gitleaks
       use_stdin: true

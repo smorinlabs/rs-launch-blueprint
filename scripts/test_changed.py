@@ -97,12 +97,26 @@ CONTRACT_EXACT_FILES: frozenset[str] = frozenset(
         "mise.toml",
         "AGENTS.md",
         "CLAUDE.md",
+        "CONTRIBUTORS.md",
         "EXAMPLECLI.md",
         "EXAMPLEWEB.md",
+        "LICENSE",
+        "LICENSE-MIT",
+        "LICENSE-APACHE",
         "openapi-to-rust.toml",
+        "research/CLAUDE.md",
         "zizmor.yml",
         ".gitattributes",
         ".gitignore",
+    }
+)
+
+# Root files read by both repo-contract suites and `crates/web` integration tests.
+WEB_CONTRACT_FILES: frozenset[str] = frozenset(
+    {
+        "Dockerfile",
+        ".dockerignore",
+        "openapi-to-rust.toml",
     }
 )
 
@@ -120,16 +134,14 @@ CONTRACT_PREFIXES: tuple[str, ...] = (
     "nix/",
 )
 
-# Pure non-contract docs that require zero test execution (exit 0).
+# Pure non-contract docs that require zero test execution in inner loop (exit 0).
+# Note: `README.md` and `crates/core/README.md` are included via `#[cfg(doctest)]`
+# and trigger `cargo test --doc` during `--prepush` (see `is_readme_doctest_path`).
 DOCS_ONLY_EXACT: frozenset[str] = frozenset(
     {
         "README.md",
         "CHANGELOG.md",
         "PROJECTS.md",
-        "CONTRIBUTORS.md",
-        "LICENSE",
-        "LICENSE-MIT",
-        "LICENSE-APACHE",
     }
 )
 
@@ -164,6 +176,13 @@ class SelectionPlan:
     include_workspace_edges: bool
     root_package: str | None
 
+    def effective_packages(self) -> list[str]:
+        """Return all workspace packages with tests selected by this plan (deduplicated)."""
+        pkgs = set(self.packages)
+        if self.root_package is not None and (self.run_contracts or self.include_workspace_edges):
+            pkgs.add(self.root_package)
+        return sorted(pkgs)
+
     def to_dict(self) -> dict[str, object]:
         return {
             "scope": self.scope,
@@ -171,6 +190,7 @@ class SelectionPlan:
             "reason": self.reason,
             "changed_files": self.changed_files,
             "packages": self.packages,
+            "effective_packages": self.effective_packages(),
             "run_contracts": self.run_contracts,
             "include_workspace_edges": self.include_workspace_edges,
             "root_package": self.root_package,
@@ -237,7 +257,7 @@ def collect_changed_files(
                 f"no merge-base with '{base}' (shallow clone or unrelated history) -> full workspace fallback",
             )
         base_sha = mb.stdout.strip()
-        diff = run_git(
+        diff_wt = run_git(
             repo_root,
             "diff",
             "--no-ext-diff",
@@ -247,28 +267,69 @@ def collect_changed_files(
             base_sha,
             check=False,
         )
-        if diff.returncode != 0:
+        diff_staged = run_git(
+            repo_root,
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--name-only",
+            "--cached",
+            base_sha,
+            check=False,
+        )
+        if diff_wt.returncode != 0 or diff_staged.returncode != 0:
             return f"explicit:{explicit_base}", [], "git diff failed -> full workspace fallback"
         untracked = run_git(repo_root, "ls-files", "--others", "--exclude-standard", check=False)
         files = sorted(
-            {p for p in (diff.stdout.splitlines() + untracked.stdout.splitlines()) if p}
+            {
+                p
+                for p in (
+                    diff_wt.stdout.splitlines()
+                    + diff_staged.stdout.splitlines()
+                    + untracked.stdout.splitlines()
+                )
+                if p
+            }
         )
         return f"worktree+untracked vs merge-base({explicit_base}={base_sha[:8]})", files, None
 
-    diff = run_git(
+    # Union staged (index vs HEAD), unstaged (worktree vs index), and untracked so a staged edit
+    # whose working copy was restored to HEAD is never masked by `git diff HEAD`.
+    diff_staged = run_git(
         repo_root,
         "diff",
         "--no-ext-diff",
         "--no-textconv",
         "--no-renames",
         "--name-only",
+        "--cached",
         "HEAD",
         check=False,
     )
-    if diff.returncode != 0:
+    diff_unstaged = run_git(
+        repo_root,
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "--name-only",
+        check=False,
+    )
+    if diff_staged.returncode != 0 or diff_unstaged.returncode != 0:
         return "worktree vs HEAD", [], "git diff HEAD failed -> full workspace fallback"
     untracked = run_git(repo_root, "ls-files", "--others", "--exclude-standard", check=False)
-    wt_files = sorted({p for p in (diff.stdout.splitlines() + untracked.stdout.splitlines()) if p})
+    wt_files = sorted(
+        {
+            p
+            for p in (
+                diff_staged.stdout.splitlines()
+                + diff_unstaged.stdout.splitlines()
+                + untracked.stdout.splitlines()
+            )
+            if p
+        }
+    )
     if wt_files:
         return "worktree(staged+unstaged+untracked) vs HEAD", wt_files, None
 
@@ -361,13 +422,23 @@ def transitive_reverse_deps(seeds: set[str], reverse_deps: dict[str, set[str]]) 
 
 
 def is_pure_docs_path(rel: str) -> bool:
-    """Return True if ``rel`` is a non-contract documentation or metadata file."""
-    if rel in DOCS_ONLY_EXACT or rel.startswith(DOCS_ONLY_PREFIXES):
-        return True
+    """Return True if ``rel`` is a non-contract documentation file."""
+    # Contract exceptions always take precedence over documentation prefixes (e.g. `research/CLAUDE.md`).
     if rel in CONTRACT_EXACT_FILES or rel.startswith(CONTRACT_PREFIXES):
         return False
+    if rel in DOCS_ONLY_EXACT or rel.startswith(DOCS_ONLY_PREFIXES):
+        return True
     # Non-contract top-level or crate-local markdown docs (e.g. crates/core/README.md).
     return rel.endswith(".md")
+
+
+def is_readme_doctest_path(rel: str) -> bool:
+    """Return True if ``rel`` is a root or crate README compiled by ``#[cfg(doctest)]``."""
+    if rel == "README.md":
+        return True
+    return rel.endswith("/README.md") and not rel.startswith(
+        ("docs/", "projects/", "research/", ".claude/", "press/")
+    )
 
 
 def _find_web_package(graph: WorkspaceGraph) -> str | None:
@@ -442,6 +513,13 @@ def classify_changes(
             only_docs = False
             continue
 
+        if rel in WEB_CONTRACT_FILES:
+            run_contracts = True
+            if web_pkg is not None:
+                direct_pkgs.add(web_pkg)
+            only_docs = False
+            continue
+
         if rel in CONTRACT_EXACT_FILES or rel.startswith(CONTRACT_PREFIXES):
             run_contracts = True
             only_docs = False
@@ -488,7 +566,7 @@ def classify_changes(
             direct_pkgs.add(matched_pkg)
             only_docs = False
             if (rel.startswith(("src/", "crates/core/src/")) and rel.endswith(".rs")) or rel.endswith(
-                ("/Cargo.toml", "/clippy.toml")
+                ("/Cargo.toml", "/clippy.toml", "/LICENSE", "/LICENSE-MIT", "/LICENSE-APACHE")
             ):
                 include_workspace_edges = True
         elif is_pure_docs_path(rel):
@@ -725,10 +803,24 @@ def run_prepush(repo_root: Path, remote: str, mode: str, dry_run: bool) -> int:
         return 0
 
     if fallback_reason is None and all(is_pure_docs_path(f) for f in files):
-        print(
-            f"[pre-push] scope={scope} | strictly docs-only ({len(files)} file(s)) -> skipping tests"
-        )
-        return 0
+        readme_doctests = [f for f in files if is_readme_doctest_path(f)]
+        if not readme_doctests:
+            print(
+                f"[pre-push] scope={scope} | strictly docs-only ({len(files)} file(s)) -> skipping tests"
+            )
+            return 0
+        if mode != "full":
+            print(
+                f"[pre-push] scope={scope} | README doctest change ({', '.join(readme_doctests)}) "
+                "| running `cargo test --doc --locked --workspace`",
+                flush=True,
+            )
+            if dry_run:
+                return 0
+            return subprocess.call(
+                ["cargo", "test", "--doc", "--locked", "--workspace"],
+                cwd=repo_root,
+            )
 
     recipe = "test" if mode == "full" else "test-prepush"
     reason = fallback_reason or f"{len(files)} non-doc file(s) changed"
@@ -803,7 +895,7 @@ def main(argv: list[str] | None = None, repo_root: Path | None = None) -> int:
         return 0
 
     if args.list_packages:
-        for pkg in plan.packages:
+        for pkg in plan.effective_packages():
             print(pkg)
         return 0
 

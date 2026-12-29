@@ -194,11 +194,37 @@ class ClassificationSpec(unittest.TestCase):
         plan = test_changed.classify_changes("wt", ["crates/cli/Cargo.toml"], None, self.graph)
         self.assertEqual(plan.mode, "targeted")
         self.assertEqual(plan.packages, ["example-cli"])
+        self.assertEqual(plan.effective_packages(), ["example-app", "example-cli"])
         self.assertTrue(plan.include_workspace_edges)
         cmd = test_changed.build_nextest_command(plan)
         assert cmd is not None
         filter_expr = cmd[cmd.index("-E") + 1]
         self.assertIn("binary(=workspace_edges)", filter_expr)
+
+    def test_license_contributors_and_research_index_route_to_contracts(self) -> None:
+        for rel in ("LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "CONTRIBUTORS.md", "research/CLAUDE.md"):
+            plan = test_changed.classify_changes("wt", [rel], None, self.graph)
+            self.assertEqual(plan.mode, "targeted", rel)
+            self.assertTrue(plan.run_contracts, rel)
+            self.assertFalse(test_changed.is_pure_docs_path(rel), rel)
+            self.assertEqual(plan.effective_packages(), ["example-app"], rel)
+        # Other files under research/ remain pure non-contract docs.
+        plan_res = test_changed.classify_changes("wt", ["research/topics/01/notes.md"], None, self.graph)
+        self.assertEqual(plan_res.mode, "docs_only")
+        self.assertTrue(test_changed.is_pure_docs_path("research/topics/01/notes.md"))
+
+    def test_web_shared_contract_files_select_web_and_contracts(self) -> None:
+        for rel in ("Dockerfile", ".dockerignore", "openapi-to-rust.toml"):
+            plan = test_changed.classify_changes("wt", [rel], None, self.graph)
+            self.assertEqual(plan.mode, "targeted", rel)
+            self.assertEqual(plan.packages, ["example-web"], rel)
+            self.assertTrue(plan.run_contracts, rel)
+            self.assertEqual(plan.effective_packages(), ["example-app", "example-web"], rel)
+            cmd = test_changed.build_nextest_command(plan)
+            assert cmd is not None
+            filter_expr = cmd[cmd.index("-E") + 1]
+            self.assertIn("package(=example-web)", filter_expr)
+            self.assertIn("package(=example-app)", filter_expr)
 
 
 class GitScopeAndEdgeCasesSpec(unittest.TestCase):
@@ -228,6 +254,25 @@ class GitScopeAndEdgeCasesSpec(unittest.TestCase):
             # --no-renames reports both old and new paths for a renamed file.
             self.assertIn("README.md", files)
             self.assertIn("README_MOVED.md", files)
+
+    def test_staged_edit_survives_restored_working_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            _init_repo(repo)
+
+            # Stage a Rust edit, restore working copy to HEAD, and edit README.md.
+            cli_src = repo / "crates/cli/src/lib.rs"
+            orig = cli_src.read_text(encoding="utf-8")
+            cli_src.write_text("pub fn cli() { let _ = 77; }\n", encoding="utf-8")
+            _git(repo, "add", "crates/cli/src/lib.rs")
+            cli_src.write_text(orig, encoding="utf-8")
+            (repo / "README.md").write_text("# changed readme\n", encoding="utf-8")
+
+            _, files, fallback = test_changed.collect_changed_files(repo)
+            self.assertIsNone(fallback)
+            self.assertIn("crates/cli/src/lib.rs", files)
+            self.assertIn("README.md", files)
 
     def test_clean_tree_fallback_chain_and_detached_head(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -327,8 +372,33 @@ class CliAndPrepushSpec(unittest.TestCase):
                     payload["packages"],
                     ["example-app", "example-cli", "example-core", "example-web"],
                 )
+                self.assertEqual(
+                    payload["effective_packages"],
+                    ["example-app", "example-cli", "example-core", "example-web"],
+                )
                 self.assertTrue(payload["include_workspace_edges"])
                 self.assertIsInstance(payload["command"], list)
+
+                # Contract-only and member-manifest edits include root_package in --list-packages.
+                (repo / "crates/core/src/lib.rs").write_text("pub fn core() {}\n", encoding="utf-8")
+                (repo / "lefthook.yml").write_text("pre-commit:\n  jobs: []\n# edited\n", encoding="utf-8")
+                buf_contract = io.StringIO()
+                with redirect_stdout(buf_contract):
+                    rc3 = test_changed.main(["--list-packages"], repo_root=repo)
+                self.assertEqual(rc3, 0)
+                self.assertEqual(buf_contract.getvalue().splitlines(), ["example-app"])
+
+                (repo / "lefthook.yml").write_text("pre-commit:\n  jobs: []\n", encoding="utf-8")
+                (repo / "crates/cli/Cargo.toml").write_text(
+                    '[package]\nname = "example-cli"\n# edited\n', encoding="utf-8"
+                )
+                buf_manifest = io.StringIO()
+                with redirect_stdout(buf_manifest):
+                    rc4 = test_changed.main(["--list-packages"], repo_root=repo)
+                self.assertEqual(rc4, 0)
+                self.assertEqual(
+                    buf_manifest.getvalue().splitlines(), ["example-app", "example-cli"]
+                )
 
     def test_prepush_docs_skip_deletion_skip_and_code_modes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -343,11 +413,11 @@ class CliAndPrepushSpec(unittest.TestCase):
             _git(repo, "push", "-q", "-u", "origin", "main")
             base_oid = _git(repo, "rev-parse", "HEAD")
 
-            # 1. Pure docs commit -> fast-skip, zero subprocess call.
+            # 1a. Pure non-doctest docs commit -> fast-skip, zero subprocess call.
             _git(repo, "checkout", "-q", "-b", "docs-only")
-            (repo / "README.md").write_text("# Updated docs\n", encoding="utf-8")
-            _git(repo, "add", "README.md")
-            _git(repo, "commit", "-q", "-m", "docs: update readme")
+            (repo / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+            _git(repo, "add", "CHANGELOG.md")
+            _git(repo, "commit", "-q", "-m", "docs: update changelog")
             docs_oid = _git(repo, "rev-parse", "HEAD")
 
             stdin_docs = f"refs/heads/docs-only {docs_oid} refs/heads/docs-only {'0' * 40}\n"
@@ -360,6 +430,31 @@ class CliAndPrepushSpec(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 mock_call.assert_not_called()
                 self.assertIn("strictly docs-only", buf.getvalue())
+
+            # 1b. README.md commit -> runs doctests (not skipped!), while --mode full runs `just test`.
+            _git(repo, "checkout", "-q", "-b", "readme-doctest", "main")
+            (repo / "README.md").write_text("# Updated readme\n", encoding="utf-8")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-q", "-m", "docs: update readme")
+            readme_oid = _git(repo, "rev-parse", "HEAD")
+            stdin_readme = f"refs/heads/readme-doctest {readme_oid} refs/heads/readme-doctest {'0' * 40}\n"
+
+            with mock.patch("sys.stdin", io.StringIO(stdin_readme)), mock.patch.object(
+                subprocess, "call", return_value=0
+            ) as mock_call:
+                rc = test_changed.main(["--prepush", "--remote", "origin", "--mode", "1"], repo_root=repo)
+                self.assertEqual(rc, 0)
+                mock_call.assert_called_once_with(
+                    ["cargo", "test", "--doc", "--locked", "--workspace"],
+                    cwd=repo.resolve(),
+                )
+
+            with mock.patch("sys.stdin", io.StringIO(stdin_readme)), mock.patch.object(
+                subprocess, "call", return_value=0
+            ) as mock_call:
+                rc = test_changed.main(["--prepush", "--remote", "origin", "--mode", "full"], repo_root=repo)
+                self.assertEqual(rc, 0)
+                mock_call.assert_called_once_with(["just", "test"], cwd=repo.resolve())
 
             # 2. Branch deletion -> fast-skip, zero subprocess call.
             stdin_del = f"(delete) {'0' * 40} refs/heads/old {base_oid}\n"

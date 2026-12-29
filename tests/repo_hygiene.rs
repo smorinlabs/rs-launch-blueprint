@@ -438,6 +438,10 @@ fn pre_push_test_hook_respects_escape_hatch_and_docs_skip() {
         "pre-push must separate gitleaks and test jobs so LEFTHOOK_EXCLUDE=test keeps gitleaks active"
     );
     assert!(
+        prepush.contains("parallel: false"),
+        "pre-push must run sequentially so multiple use_stdin jobs do not race on pinned lefthook 2.1.14 (#1621)"
+    );
+    assert!(
         prepush.contains("0|false|no|off"),
         "pre-push test job must support RS_PROJECTS_PREPUSH_TESTS=0 escape hatch"
     );

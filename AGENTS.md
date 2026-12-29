@@ -39,7 +39,7 @@ Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
 - `just check` — run all read-only quality gates in parallel (`format-check`, `check-files`, `security`, `check-hygiene`, `check-shell`, `check-tool-drift`, `check-unused-deps`, `check-features`, `lint`, `typecheck`, `test`, `deny`)
 - `just check-tool-drift` — check that `Justfile`, `mise.toml`, the Flox environment, and CI name the same tool versions
 - `just build [profile]` — build with the everyday `dev` profile, or with `debugging` (full debug info), `profiling`, `release`, or `dist`
-- `just test-changed [base]` — fast diff-scoped inner-loop tests via `cargo-nextest` `[profile.tdd]` (staged, unstaged, untracked; clean-tree fallback `<merge-base>..HEAD`; includes `crates/web` and `ci-contracts` routing; exits `0` on docs-only; supports `--dry-run`, `--list-packages`, `--json`)
+- `just test-changed [base]` — fast diff-scoped inner-loop tests via `cargo-nextest` `[profile.tdd]` (staged, unstaged, untracked; clean-tree fallback `<merge-base>..HEAD`; includes `crates/web` and `ci-contracts` routing; exits `0` on non-contract docs-only; supports `--dry-run`, `--list-packages`, `--json`)
 - `just test-prepush` — outer-loop pre-push regression gate: single-pass workspace tests + doctests (`live` excluded; default ON in `lefthook` `pre-push` with docs-only fast-skip)
 - `just check-fast` — run Clippy and the tests once while editing
 - `just mutants [options]` — report bugs the tests would miss in `crates/core` (about 20 minutes; run it by hand)
