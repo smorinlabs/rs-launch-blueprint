@@ -1349,6 +1349,44 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
             "mixing projects/research with `{code_trigger}` must fail closed to web=true"
         );
     }
+
+    // Case 15: Consolidated contract tests route strictly to contracts=true (Linux only),
+    // while consolidated integration tests route to code=true.
+    for contract_test in [
+        "tests/contracts/repo_hygiene.rs",
+        "tests/contracts/main.rs",
+        "tests/bootstrap_acceptance.rs",
+        "tests/parity_audit.rs",
+    ] {
+        let out = test_pr_change(
+            "test/contract-routing",
+            "smorinlabs/rs-launch-blueprint",
+            &|r| {
+                let p = r.join(contract_test);
+                fs::create_dir_all(p.parent().unwrap()).unwrap();
+                fs::write(&p, "// contract\n").unwrap();
+            },
+        );
+        assert_eq!(out["contracts"], "true", "{contract_test}");
+        assert_eq!(out["code"], "false", "{contract_test}");
+        assert_eq!(
+            out["check_matrix"], r#"{"os":["ubuntu"]}"#,
+            "{contract_test}"
+        );
+    }
+
+    let integ_test = test_pr_change(
+        "test/integration-routing",
+        "smorinlabs/rs-launch-blueprint",
+        &|r| {
+            let p = r.join("tests/integration/error_contract.rs");
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, "// integration\n").unwrap();
+        },
+    );
+    assert_eq!(integ_test["code"], "true");
+    assert_eq!(integ_test["root"], "true");
+    assert_eq!(integ_test["contracts"], "false");
 }
 
 #[test]

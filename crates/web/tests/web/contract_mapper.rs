@@ -3,7 +3,7 @@
 //! Runs on every default `just test` invocation to prevent silent under-generation of declared
 //! valid boundaries and boundary-invalid single-constraint mutations.
 
-mod common;
+use super::common;
 
 use std::collections::BTreeSet;
 

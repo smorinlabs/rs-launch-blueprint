@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/help_snapshots.rs
+source: crates/cli/tests/cli/help_snapshots.rs
 expression: help
 ---
 Write a non-secret configuration value while preserving TOML comments

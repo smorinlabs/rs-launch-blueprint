@@ -8,7 +8,7 @@ disallowed-methods = [
     { path = "std::process::exit", reason = "library crates return typed errors; only binary entrypoints exit the process (R67, OV-18)" },
 ]
 
-# `std::process::ExitCode` is checked on `src/` & `crates/core/src/` by `tests/workspace_edges.rs`
+# `std::process::ExitCode` is checked on `src/` & `crates/core/src/` by `tests/contracts/workspace_edges.rs`
 # rather than `disallowed-types` because `rustc --test` synthesizes a `main() -> ExitCode` harness.
 disallowed-types = [
     { path = "anyhow::Error", reason = "standalone library returns typed thiserror errors (R03, OV-18)" },

@@ -36,22 +36,26 @@ crates/
 
 ```text
 tests/
-  workspace_edges.rs        # Crate DAG, allow-lists, source leak scans, license parity, R02/R06/OV-18 guards
-  ports_contract.rs         # Port substitutability contract tests (fake vs. adapter parity)
-  http_adapter_boundary.rs  # `httpmock` boundary + header-injection suite for `HttpProjectsPort`
-  library_api_contract.rs   # Public library auto-trait, redacting Debug, error predicate, and size guards
-  config_and_secrets_contract.rs  # R52–R57 config discovery, validation, and secret isolation
-  error_contract.rs         # R67 transport-neutral append-only `ErrorCode::ALL` and library error hints
-  properties.rs             # `proptest` generative invariant suite for library models & config (R33)
-  justfile_contract.rs      # R42 invocation discipline, `lib-check`, and Blaze fallback contract
-  repo_hygiene.rs           # R29/R31/R37–R40/R43/R44 config consistency meta-tests
-  workflows_contract.rs     # R08/R09/R11/R12/R13/R16–R20/R34/R86 workflow meta-tests
-  release_contract.rs       # R22–R26/R50/R68/1a-A release and packaging contract tests
-  community_contract.rs     # R45–R47 community files, PR template, and setup docs tests
-  press_source.rs           # R15 `press-source.toml` <-> `cargo metadata` lockstep test
-  docs_contract.rs          # R81/R82 mdBook, `SUMMARY.md`, dialect, and `lychee` contract tests
-crates/cli/tests/           # CLI contract tests (`cli/`, `contracts.rs`, `help_snapshots.rs`, `telemetry_contract.rs`)
-crates/web/tests/           # Web integration, OpenAPI snapshot, R83 fuzzing, `web_serve_contract.rs`, `otel_contract.rs`, `telemetry_contract.rs`
+  integration/              # Consolidated root library integration binary (`tests/integration/main.rs`)
+    config_and_secrets_contract.rs  # R52–R57 config discovery, validation, and secret isolation (`config`)
+    error_contract.rs       # R67 transport-neutral append-only `ErrorCode::ALL` and library error hints
+    http_adapter_boundary.rs  # `httpmock` boundary + header-injection suite for `HttpProjectsPort` (`http`)
+    library_api_contract.rs # Public library auto-trait, redacting Debug, error predicate, and size guards
+    ports_contract.rs       # Port substitutability contract tests (fake vs. adapter parity)
+    properties.rs           # `proptest` generative invariant suite for library models & config (R33)
+  contracts/                # Consolidated repo-contract binary (`tests/contracts/main.rs`)
+    community_contract.rs   # R45–R47 community files, PR template, and setup docs tests
+    docs_contract.rs        # R81/R82 mdBook, `SUMMARY.md`, dialect, and `lychee` contract tests
+    justfile_contract.rs    # R42 invocation discipline, `lib-check`, and Blaze fallback contract
+    press_source.rs         # R15 `press-source.toml` <-> `cargo metadata` lockstep test
+    release_contract.rs     # R22–R26/R50/R68/1a-A release and packaging contract tests
+    repo_hygiene.rs         # R29/R31/R37–R40/R43/R44 config consistency meta-tests
+    workflows_contract.rs   # R08/R09/R11/R12/R13/R16–R20/R34/R86 workflow meta-tests
+    workspace_edges.rs      # Crate DAG, allow-lists, source leak scans, license parity, R02/R06/OV-18 guards
+  bootstrap_acceptance.rs   # Template-only Template Press stamping acceptance suite (removed on stamp)
+  parity_audit.rs           # Template-only parity ledger audit test (removed on stamp)
+crates/cli/tests/cli/       # Consolidated CLI binary (`binary`, `contracts`, `help_snapshots`, `in_process`, `telemetry_contract`, `slow`, `live`)
+crates/web/tests/           # Consolidated `web/` binary plus standalone `openapi.rs`, `contract_fuzz.rs`, `otel_contract.rs`, and `metrics.rs`
 ```
 
 ## Tooling, Security, Packaging & Docs Configuration

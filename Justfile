@@ -904,7 +904,7 @@ mutants *args:
     cargo mutants --package rs-launch-blueprint-core \
         --test-package rs-launch-blueprint-core,rs-launch-blueprint \
         --test-tool nextest --all-features --timeout 120 --jobs 3 --output target "$@" \
-        -- --locked -E 'not binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/)' \
+        -- --locked -E 'not binary(/^(bootstrap_acceptance|contracts|parity_audit)$/)' \
         || status=$?
     # 2 means some bugs were missed and 3 means some timed out. Both are results, not failures.
     case "$status" in

@@ -151,9 +151,12 @@ class ClassificationSpec(unittest.TestCase):
         assert cmd is not None
         filter_expr = cmd[cmd.index("-E") + 1]
         self.assertIn("package(=example-web)", filter_expr)
-        # Non-code contracts excluded, while workspace_edges stays included!
-        self.assertIn("justfile_contract", filter_expr)
-        self.assertNotIn("workspace_edges", filter_expr)
+        # Non-code contracts excluded, while contracts::workspace_edges::* stays included!
+        self.assertIn("binary(/^(bootstrap_acceptance|contracts|parity_audit)$/)", filter_expr)
+        self.assertIn(
+            "(package(=example-app) & binary(=contracts) & test(/^workspace_edges::/))",
+            filter_expr,
+        )
 
     def test_web_and_openapi_edits_select_web_crate(self) -> None:
         for changed in (["crates/web/src/cors.rs"], ["openapi/openapi.json"]):
@@ -171,8 +174,7 @@ class ClassificationSpec(unittest.TestCase):
             assert cmd is not None
             filter_expr = cmd[cmd.index("-E") + 1]
             self.assertIn("package(=example-app)", filter_expr)
-            self.assertIn("repo_hygiene", filter_expr)
-            self.assertIn("workspace_edges", filter_expr)
+            self.assertIn("binary(/^(bootstrap_acceptance|contracts|parity_audit)$/)", filter_expr)
 
     def test_docs_only_readme_exits_without_nextest(self) -> None:
         plan = test_changed.classify_changes("wt", ["README.md", "projects/P01.md"], None, self.graph)
@@ -199,7 +201,51 @@ class ClassificationSpec(unittest.TestCase):
         cmd = test_changed.build_nextest_command(plan)
         assert cmd is not None
         filter_expr = cmd[cmd.index("-E") + 1]
-        self.assertIn("binary(=workspace_edges)", filter_expr)
+        self.assertIn(
+            "(package(=example-app) & binary(=contracts) & test(/^workspace_edges::/))",
+            filter_expr,
+        )
+
+    def test_root_integration_and_contract_test_routing(self) -> None:
+        # Root integration test edit scopes to root package only (no reverse-dep fan-out, no contracts).
+        integ = test_changed.classify_changes(
+            "wt", ["tests/integration/error_contract.rs"], None, self.graph
+        )
+        self.assertEqual(integ.mode, "targeted")
+        self.assertEqual(integ.packages, ["example-app"])
+        self.assertFalse(integ.run_contracts)
+        self.assertFalse(integ.include_workspace_edges)
+        cmd_integ = test_changed.build_nextest_command(integ)
+        assert cmd_integ is not None
+        filt_integ = cmd_integ[cmd_integ.index("-E") + 1]
+        self.assertIn("package(=example-app)", filt_integ)
+        self.assertIn("not (package(=example-app) & binary(/^(bootstrap_acceptance|contracts|parity_audit)$/))", filt_integ)
+        self.assertNotIn("example-cli", filt_integ)
+        self.assertNotIn("example-web", filt_integ)
+        self.assertNotIn("workspace_edges", filt_integ)
+
+        # Contract module and standalone template-only contract edits route strictly to contract binaries.
+        for rel in (
+            "tests/contracts/main.rs",
+            "tests/contracts/repo_hygiene.rs",
+            "tests/contracts/workspace_edges.rs",
+            "tests/bootstrap_acceptance.rs",
+            "tests/parity_audit.rs",
+        ):
+            plan = test_changed.classify_changes("wt", [rel], None, self.graph)
+            self.assertEqual(plan.mode, "targeted", rel)
+            self.assertEqual(plan.packages, [], rel)
+            self.assertTrue(plan.run_contracts, rel)
+            self.assertFalse(plan.include_workspace_edges, rel)
+            self.assertEqual(plan.effective_packages(), ["example-app"], rel)
+            cmd = test_changed.build_nextest_command(plan)
+            assert cmd is not None
+            filt = cmd[cmd.index("-E") + 1]
+            self.assertEqual(
+                filt,
+                "(package(=example-app) & binary(/^(bootstrap_acceptance|contracts|parity_audit)$/))",
+                rel,
+            )
 
     def test_license_contributors_and_research_index_route_to_contracts(self) -> None:
         for rel in ("LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "CONTRIBUTORS.md", "research/CLAUDE.md"):

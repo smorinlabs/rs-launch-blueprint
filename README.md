@@ -27,7 +27,7 @@ verified by contract tests across Linux (`ubuntu-latest`) and macOS
   (`ProjectsPort`, `ProjectsService`, layered TOML config, secret policy, `RSLB###` error
   catalog), `crates/cli` (`[[bin]] rslbp`), and internal `crates/web` (`publish = false`,
   `[[bin]] rslbp-serve`). Mechanically enforced by Cargo's DAG, `cargo-deny` bans,
-  per-crate `clippy.toml`, `tests/workspace_edges.rs`, `just lib-check`, `cargo-hack`
+  per-crate `clippy.toml`, `tests/contracts/workspace_edges.rs`, `just lib-check`, `cargo-hack`
   feature-powerset checks, `cargo-machete`, and PR + release `cargo-semver-checks`.
 - **Native Toolchain & Quality Gates:** two-level bootstrap (`Makefile` + `Justfile`),
   `rust-toolchain.toml`, `rustfmt`, `clippy`, strict `cargo check`, `dprint`

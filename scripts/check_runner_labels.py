@@ -5,7 +5,7 @@ Changing runner provider must be a settings change, never an edit to a workflow.
 `runs-on` must therefore be one of the exact expressions below, which fall back to a
 GitHub-hosted runner when the variable is unset. Jobs in a workflow that can receive a
 configured secret may use only `RUNNER_PROTECTED_*`, which stay unset. So may the jobs that
-publish without one, but only `tests/workflows_contract.rs` checks those.
+publish without one, but only `tests/contracts/workflows_contract.rs` checks those.
 
 Usage: check_runner_labels.py [workflow-directory]
 """

@@ -1,7 +1,5 @@
 //! Contract tests for `Paths` (`R57`), layered TOML config (`R52`–`R55`), and secret policy (`R56`).
 
-#![cfg(feature = "config")]
-
 use std::ffi::OsStr;
 use std::fs;
 use std::num::NonZeroU32;
