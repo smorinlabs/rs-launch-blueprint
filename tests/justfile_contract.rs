@@ -124,6 +124,8 @@ fn justfile_lists_required_p04_recipes() {
         "lint-fix",
         "typecheck",
         "test",
+        "test-changed",
+        "test-prepush",
         "test-slow",
         "test-live",
         "test-all",

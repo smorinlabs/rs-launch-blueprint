@@ -8,7 +8,9 @@ gates (`R32`–`R35`, `R48`, `R83`).
 ## Test Suites & Commands
 
 ```bash
-just test                 # Default fast suite: nextest (--features web + --all-features) + doctests
+just test-changed         # Fast inner loop: diff-scoped nextest (`[profile.tdd]`, docs-only exit 0)
+just test-prepush         # Outer loop: single-pass `--workspace` tests + doctests (`live` excluded)
+just test                 # Full 7-pass matrix: minimal, default, all-features + 4 doctest passes
 just test-stress          # Repeat workspace suite 3x via nextest --stress-count to surface flakes
 just test-slow            # Ignored slow tests (`slow::` filter)
 just test-live            # Ignored live tests (`live::`, e.g. Template Press acceptance)
@@ -46,8 +48,9 @@ cargo nextest run --locked --workspace --features web -E 'test(idempotency)'
   `tests/release_contract.rs`, `tests/community_contract.rs`, `tests/press_source.rs`,
   and `tests/docs_contract.rs` keep configuration, hooks, workflows, and docs in
   lockstep.
-- **Timeouts & CI profiles:** `.config/nextest.toml` sets a 60-second per-test
-  timeout and defines `ci` (JUnit XML output), `ci-code` (feature-sensitive
+- **Timeouts & CI/TDD profiles:** `.config/nextest.toml` sets a 60-second
+  per-test timeout and defines `tdd` (terse failure-only output for
+  `just test-changed`), `ci` (JUnit XML output), `ci-code` (feature-sensitive
   library, CLI, and web tests), and `ci-contracts` (feature-invariant
   repo/workflow/docs/packaging contract suites run 1x on `ubuntu-latest`).
 
