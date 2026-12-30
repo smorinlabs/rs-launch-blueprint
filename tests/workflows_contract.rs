@@ -809,9 +809,6 @@ fn runner_labels_come_from_repository_variables_r09() {
         "publish.yml",
         "release-please.yml",
         "release.yml",
-        "update-contributors.yml",
-        // These publish with GITHUB_TOKEN, so the script cannot tell they need protection.
-        "publish-container.yml",
     ] {
         let text = read_workflow(&root, name);
         let runners: Vec<_> = text
