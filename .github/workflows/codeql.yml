@@ -27,7 +27,7 @@ jobs:
   repository-visibility:
     name: inspect repository visibility
     if: ${{ github.event_name == 'schedule' || github.event.repository.visibility == 'public' }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}
     timeout-minutes: 5
     permissions:
       contents: read # Inspect repository visibility via GitHub REST API
@@ -99,7 +99,7 @@ jobs:
     needs: repository-visibility
     if: ${{ needs.repository-visibility.outputs.can-analyze == 'true' }}
     name: analyze (rust)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: read # Check out repository sources for CodeQL extraction

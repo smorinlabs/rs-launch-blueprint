@@ -2,15 +2,14 @@
 
 Every workflow in `.github/workflows/` follows uniform hardening rules (`R08`,
 `R09`, `R20`): top-level `permissions: {}` with minimal per-job re-grants,
-`persist-credentials: false` on every `actions/checkout`, literal GitHub-hosted
-runner labels (`ubuntu-latest` / `ubuntu-24.04-arm` / `macos-latest` /
-`ubuntu-slim`), and 40-hex SHA pinning with version comments (`# vX.Y.Z`) on all
+`persist-credentials: false` on every `actions/checkout`, runner labels
+from repository variables with GitHub-hosted defaults, and 40-hex SHA pinning with version comments (`# vX.Y.Z`) on all
 third-party actions.
 
 Validate all workflows locally before pushing:
 
 ```bash
-just check-workflows    # actionlint + zizmor + R08 permissions + R20 pin comments
+just check-workflows    # actionlint + zizmor + R08 permissions + R20 pin comments + R09 runners
 ```
 
 ## Main Pull-Request Pipeline (`ci.yml`, `R11`, `R12`)
@@ -24,26 +23,41 @@ cleanly and report success:
 
 | Tier   | Job             | Runner / Trigger Condition                                                       | Purpose                                                                                                                                                                                                                                                                                                        |
 | ------ | --------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tier 0 | `plan`          | `ubuntu-slim` (Always)                                                           | Fail-closed surface detector (`--no-renames`), `docs/*` / `projects/*` / `research/*` docs-only fast path, verified `release-please` fast path, and `ci:full` / `CI_PR_MODE` / `CI_PR_OS_MATRIX`.                                                                                                              |
-| Tier 1 | `hygiene`       | `ubuntu-latest` (Always, no `needs:`)                                            | `.github/actions/setup-ci-tools`, `rustfmt`, `ast-grep`, `zizmor`, `actionlint` + R09/R12 guards, parallel `dprint`/`editorconfig`/`ryl`/`typos`/ShellCheck/R08/R20/`mdbook`/R14 large-files/`scripts/test_ci_scripts.py`/`just check-tool-drift`, `committed` (`R38`), `oasdiff` (`R71`), `lychee --offline`. |
+| Tier 0 | `plan`          | `RUNNER_UBUNTU` (Always)                                                         | Fail-closed surface detector (`--no-renames`), `docs/*` / `projects/*` / `research/*` docs-only fast path, verified `release-please` fast path, and `ci:full` / `CI_PR_MODE` / `CI_PR_OS_MATRIX`.                                                                                                              |
+| Tier 1 | `hygiene`       | `RUNNER_UBUNTU` (Always, no `needs:`)                                            | `.github/actions/setup-ci-tools`, `rustfmt`, `ast-grep`, `zizmor`, `actionlint` + R09/R12 guards, parallel `dprint`/`editorconfig`/`ryl`/`typos`/ShellCheck/R08/R20/`mdbook`/R14 large-files/`scripts/test_ci_scripts.py`/`just check-tool-drift`, `committed` (`R38`), `oasdiff` (`R71`), `lychee --offline`. |
 | Tier 2 | `check`         | `check_matrix` (`code \|\| contracts \|\| docker`)                               | Surface-scoped `cargo-deny`, `cargo-machete`, `cargo-hack` (`core`/`root`), Clippy (`CARGO_BUILD_WARNINGS=deny`), nextest (`ci-code` + 1x `ci-contracts`), doctests, `rslbp-serve`, strict `rustdoc`.                                                                                                          |
-| Tier 2 | `msrv-floor`    | `ubuntu-latest` (`core \|\| root \|\| cli \|\| web`)                             | Verifies `Cargo.toml` declared `rust-version` (`1.98`) compiles across affected targets/features.                                                                                                                                                                                                              |
-| Tier 2 | `semver-checks` | `ubuntu-latest` (`core \|\| root`)                                               | `cargo-semver-checks` across default, minimal, and `--all-features` on changed published library crates (`R04`).                                                                                                                                                                                               |
-| Tier 2 | `install-smoke` | `ubuntu-latest` (`core \|\| root \|\| cli \|\| web \|\| packaging \|\| release`) | Surface-gated `just lib-check`, CLI/web `just install-check`, and checksum-verified `cargo-dist 0.33.0` `dist plan` (`R50`, `R68`).                                                                                                                                                                            |
-| Tier 2 | `coverage`      | `ubuntu-latest` (`core \|\| root \|\| cli \|\| web`)                             | `just coverage` (or `just coverage non-web` when `web` is unchanged) + artifact upload (`R35`).                                                                                                                                                                                                                |
-| Tier 2 | `docker-web`    | `ubuntu-latest` (`core \|\| root \|\| web \|\| docker`)                          | Non-root distroless BuildKit image build + `/healthz` + `SIGTERM` `143` smoke tests (`R51`).                                                                                                                                                                                                                   |
-| Gate   | `ci-ok`         | `ubuntu-slim` (Always, `needs:` every job above)                                 | Single required branch-protection check folding all jobs via positive `jq` allow-list (`R12`) and rendering a Pattern C Markdown summary.                                                                                                                                                                      |
+| Tier 2 | `msrv-floor`    | `RUNNER_UBUNTU` (`core \|\| root \|\| cli \|\| web`)                             | Verifies `Cargo.toml` declared `rust-version` (`1.98`) compiles across affected targets/features.                                                                                                                                                                                                              |
+| Tier 2 | `semver-checks` | `RUNNER_UBUNTU` (`core \|\| root`)                                               | `cargo-semver-checks` across default, minimal, and `--all-features` on changed published library crates (`R04`).                                                                                                                                                                                               |
+| Tier 2 | `install-smoke` | `RUNNER_UBUNTU` (`core \|\| root \|\| cli \|\| web \|\| packaging \|\| release`) | Surface-gated `just lib-check`, CLI/web `just install-check`, and checksum-verified `cargo-dist 0.33.0` `dist plan` (`R50`, `R68`).                                                                                                                                                                            |
+| Tier 2 | `coverage`      | `RUNNER_UBUNTU` (`core \|\| root \|\| cli \|\| web`)                             | `just coverage` (or `just coverage non-web` when `web` is unchanged) + artifact upload (`R35`).                                                                                                                                                                                                                |
+| Tier 2 | `docker-web`    | `RUNNER_UBUNTU` (`core \|\| root \|\| web \|\| docker`)                          | Non-root distroless BuildKit image build + `/healthz` + `SIGTERM` `143` smoke tests (`R51`).                                                                                                                                                                                                                   |
+| Gate   | `ci-ok`         | `RUNNER_UBUNTU` (Always, `needs:` every job above)                               | Single required branch-protection check folding all jobs via positive `jq` allow-list (`R12`) and rendering a Pattern C Markdown summary.                                                                                                                                                                      |
 
 ### Selective CI Controls & Escape Hatches
 
 - **Force full suite on any PR:** add the `ci:full` label (and push a commit, as
   GitHub re-runs replay the original event payload) or set repository variable
   `CI_PR_MODE=full`.
-- **Cross-OS PR matrix:** code PRs run on `[ubuntu-latest, macos-latest]` by
+- **Cross-OS PR matrix:** code PRs run on `[ubuntu, macos]` by
   default. Cost-constrained private child repositories may set repository
-  variable `CI_PR_OS_MATRIX=linux-only` to run PRs on `ubuntu-latest` while
+  variable `CI_PR_OS_MATRIX=linux-only` to run PRs on Linux while
   keeping full cross-OS coverage on `merge_group`, `push` to `main`, `ci:full`,
   and `CI_PR_MODE=full`.
+
+### Choosing a Runner Provider
+
+Change repository variables, not workflow files. For example, to run a private repository's
+ordinary Linux jobs on another provider:
+
+```bash
+gh variable set RUNNER_UBUNTU --repo <owner>/<repo> --body <label>
+```
+
+To return to GitHub, run `gh variable delete RUNNER_UBUNTU --repo <owner>/<repo>`. A new value
+applies to runs that start afterwards. Check which runner the next run used, because a mistyped
+label leaves the job waiting instead of failing. Leave every variable unset in a public
+repository, including the template itself, and leave `RUNNER_PROTECTED_*` unset everywhere. The variables and their defaults are
+listed in [ADR 0006](../adr/0006-runner-labels-from-repository-variables.md).
 
 ### Compile Speed, Caching & Arch-Aware CI Tools
 
@@ -74,17 +88,12 @@ cleanly and report success:
   `actions/cache@v6` key per OS/arch/pin set, `curl --retry 3 --retry-delay 2`
   atomic downloads on cache miss, and **unconditional `sha256sum -c` verification
   on both cache hit and cache miss** to prevent GitHub Actions cache poisoning.
-- **ARM64 Linux runner option (`ubuntu-24.04-arm`, `R09`):** `R09`'s literal runner
-  allowlist includes `ubuntu-24.04-arm` alongside `ubuntu-latest`, `macos-latest`,
-  and `ubuntu-slim`. Dedicated single-OS Linux jobs (`msrv-floor`,
-  `install-smoke`, `bootstrap-acceptance`) can switch to `ubuntu-24.04-arm` for
-  lower private-repo runner cost and 4-vCPU ARM64 throughput because
-  `.github/actions/setup-ci-tools`, `mold`, and `taiki-e/install-action` are
-  arch-aware. In the matrix `check` job, the Linux-only steps (Clippy, nextest
-  test groups, `rslbp-serve` build, and rustdoc) are gated on
-  `runner.os == 'Linux'`, so they still run if the Linux label in `plan`'s
-  `check_matrix` changes. Keep `docker-web` and `cargo-dist` release targets
-  aligned with their target architecture.
+- **ARM64 Linux runner option (`ubuntu-24.04-arm`, `R09`):** set the repository variable
+  `RUNNER_UBUNTU=ubuntu-24.04-arm` for lower private-repo runner cost and 4-vCPU ARM64
+  throughput. This moves every ordinary Linux job. `.github/actions/setup-ci-tools`, `mold`, and
+  `taiki-e/install-action` are arch-aware, and the Linux-only steps in the matrix `check` job are
+  gated on `runner.os == 'Linux'`. Keep `docker-web` and `cargo-dist` release targets aligned
+  with their target architecture.
 - **Docs-only fast path (`R11`):** `plan` classifies `docs/*`, `projects/*`, and
   `research/*` as docs-only (keeping packaged `README.md` and `CHANGELOG.md`
   fail-closed), skipping Tier-2 Rust, macOS, and Docker jobs on planning,

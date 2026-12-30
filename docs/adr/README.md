@@ -25,3 +25,4 @@ Start new records from [template.md](template.md) and register them in
 | [0003](0003-optional-mise-and-flox-setups.md)                     | Optional mise and Flox Setups (`OVERRIDE (OV-19)`)                | Accepted |
 | [0004](0004-press-receipt-large-file-exemption.md)                | Press Receipt Large-File Exemption (`OVERRIDE (OV-20)`)           | Accepted |
 | [0005](0005-default-on-prepush-and-diff-scoped-tia.md)            | Default-ON Pre-Push Gate and Diff-Scoped TIA (`OVERRIDE (OV-21)`) | Accepted |
+| [0006](0006-runner-labels-from-repository-variables.md)           | Runner Labels from Repository Variables (`OVERRIDE (OV-22)`)      | Accepted |

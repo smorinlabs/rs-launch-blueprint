@@ -38,10 +38,14 @@ gh api --method PATCH "repos/{owner}/{repo}" \
 Optional CI repository variables under **Settings -> Secrets and variables ->
 Actions -> Variables**:
 
-- `CI_PR_OS_MATRIX=linux-only` — run code PRs on `ubuntu-latest` only (cost
+- `RUNNER_UBUNTU`, `RUNNER_MACOS` — runner labels for ordinary jobs, such as another
+  provider's. Unset means GitHub-hosted. Set them on one private repository, never on the
+  organization or a public repository, and leave `RUNNER_PROTECTED_*` unset
+  ([ADR 0006](adr/0006-runner-labels-from-repository-variables.md)).
+- `CI_PR_OS_MATRIX=linux-only` — run code PRs on Linux only (cost
   control for private repositories); `merge_group`, `push` to `main`, the
-  `ci:full` PR label, and `CI_PR_MODE=full` still run the full `[ubuntu-latest,
-  macos-latest]` matrix. Default is full cross-OS on every code PR.
+  `ci:full` PR label, and `CI_PR_MODE=full` still run the full `[ubuntu, macos]`
+  matrix. Default is full cross-OS on every code PR.
 - `CI_PR_MODE=full` — disable selective surface skipping on all PRs and always
   run the full cross-OS suite.
 

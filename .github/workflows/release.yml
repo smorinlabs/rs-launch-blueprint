@@ -1,6 +1,6 @@
 # Follower-mode binary distribution via `cargo-dist` (`dist` 0.33.0) (R68, R08, R09, R20).
 #
-# On manual `workflow_dispatch`: runs `dist plan` on `ubuntu-latest` to validate
+# On manual `workflow_dispatch`: runs `dist plan` on Linux to validate
 # `dist-workspace.toml` and the Cargo workspace without publishing (PR `dist plan`
 # validation runs in `.github/workflows/ci.yml` `install-smoke`).
 # On `v*` release tags (created by `release-please` alongside a draft GitHub Release):
@@ -14,8 +14,8 @@
 #      `RELEASE_PLEASE_PRIVATE_KEY` (or `RELEASE_PLEASE_APP_TOKEN`) is configured, undrafting
 #      uses that token so the `release: published` event triggers `publish-container.yml`.
 #
-# Hardened against R08 (`permissions: {}`, `persist-credentials: false`), R09 (literal runner
-# labels / `${{ matrix.os }}`), R20 (checksum-verified `dist` binary install, no `curl | sh`),
+# Hardened against R08 (`permissions: {}`, `persist-credentials: false`), R09 (runner
+# labels from `vars.RUNNER_PROTECTED_*`), R20 (checksum-verified `dist` binary install, no `curl | sh`),
 # `actionlint`, and `zizmor` (`allow-dirty = ["ci"]` in `dist-workspace.toml`).
 name: Release
 
@@ -35,8 +35,8 @@ jobs:
   plan:
     name: plan
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read # Check out repository and run dist plan / host create
@@ -63,7 +63,7 @@ jobs:
           tar -xJf "${tmpdir}/${asset}" -C "${tmpdir}/extract" --strip-components=1
           install -m 755 "${tmpdir}/extract/dist" "${HOME}/.local/bin/dist"
           echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-      - name: Cache cargo-dist binary for downstream ubuntu-latest jobs
+      - name: Cache cargo-dist binary for downstream Linux jobs
         if: ${{ github.event_name == 'push' }}
         uses: actions/upload-artifact@v7
         with:
@@ -107,15 +107,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu
             target: x86_64-unknown-linux-gnu
-          - os: macos-latest
+          - os: macos
             target: x86_64-apple-darwin
-          - os: macos-latest
+          - os: macos
             target: aarch64-apple-darwin
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ${{ matrix.os }}
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ matrix.os == 'macos' && (vars.RUNNER_PROTECTED_MACOS || 'macos-latest') || vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 45
     permissions:
       contents: read # Check out tag source for release binary build
@@ -211,8 +211,8 @@ jobs:
       - build-local-artifacts
     if: ${{ needs.plan.outputs.publishing == 'true' }}
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read # Generate shell installer, source archive, and sha256.sum
@@ -272,8 +272,8 @@ jobs:
       - build-global-artifacts
     if: ${{ needs.plan.outputs.publishing == 'true' }}
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: write # Upload binary assets to the draft GitHub Release and undraft it

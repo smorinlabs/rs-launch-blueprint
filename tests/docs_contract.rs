@@ -307,7 +307,7 @@ fn lychee_config_gitignore_and_workflows_satisfy_r81_and_r82() {
     let docs_wf = read_text(&root, ".github/workflows/docs.yml");
     for required in [
         "permissions: {}",
-        "runs-on: ubuntu-latest",
+        "runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}",
         "persist-credentials: false",
         "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7",
         "mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz",

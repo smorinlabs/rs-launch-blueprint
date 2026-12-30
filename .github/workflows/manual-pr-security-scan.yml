@@ -20,7 +20,7 @@ permissions: {}
 jobs:
   security-review:
     name: osv-security-review
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     environment: security-review
     timeout-minutes: 15
     permissions:

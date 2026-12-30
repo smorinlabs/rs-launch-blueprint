@@ -17,7 +17,7 @@ concurrency:
 jobs:
   cargo-audit:
     name: cargo-audit (RustSec)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read # Check out Cargo.lock and .cargo/audit.toml
@@ -34,7 +34,7 @@ jobs:
 
   cargo-deny:
     name: cargo-deny (advisories, bans, licenses, sources)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read # Check out manifests, Cargo.lock, and deny.toml
@@ -51,7 +51,7 @@ jobs:
 
   osv-scanner:
     name: osv-scanner (OSV + GHSA breadth)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read # Check out repository lockfiles for OSV scan

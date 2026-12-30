@@ -27,6 +27,21 @@ Read, in order: `README.md`, `docs/port/README.md` (verdict vocabulary),
   `uv run --offline --no-project --no-python-downloads --no-cache python3 scripts/research_scan.py --todo`.
   Run `bash scripts/check-research-tree.sh --require-owner-review` before opening a PR.
 
+## CI runners: change variables, not workflows
+
+Every job picks its runner through a repository variable with a GitHub-hosted default. To run a
+private repository's CI on Luxor, Blacksmith, or another provider, set `RUNNER_UBUNTU` or
+`RUNNER_MACOS`: `gh variable set NAME --repo OWNER/REPO --body LABEL`. To return to GitHub,
+delete them.
+
+- Never edit `runs-on` to change provider, and never run `luxor runners migrate`.
+- Set variables on one repository, never on the organization.
+- In a public repository, including the template itself, leave every runner variable unset.
+- Leave `RUNNER_PROTECTED_*` unset everywhere. Those jobs can receive release or AI keys, or
+  publish, and stay on GitHub.
+- A new job uses the same expressions as its neighbors; `just check-workflows` enforces them
+  ([ADR 0006](docs/adr/0006-runner-labels-from-repository-variables.md)).
+
 ## Canonical Development Commands (`just`)
 
 Two-level setup (`R42`): `Makefile` is Level 1 bootstrap (`rustup` + `just`);
