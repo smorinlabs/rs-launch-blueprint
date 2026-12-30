@@ -428,9 +428,16 @@ def queue(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     return {"ready": choices, "count": len(choices), "policy": "research/EXECUTION.json", "paused_providers": sorted(paused)}
 
 
+def empirical_audit_name(root: Path, key: str) -> str:
+    """Published empirical audit file name: the item's recorded seat, codex by default."""
+    seat = policy(root).get("empirical_auditor_overrides", {}).get(key, "codex")
+    if seat not in {"codex", "claude"}: raise RunnerError(f"unknown empirical auditor seat for {key}: {seat!r}")
+    return f"audit-{seat}.md"
+
+
 def allowed_target(root: Path, key: str, target: str) -> Path:
     relative = safe_relative(target); topic = topic_dir(root, key).relative_to(root)
-    allowed = {Path("research/CLAUDE.md"), Path("docs/port/PARAMETERS.md"), Path("docs/port/COMMONALITY.md"), topic / "DECISION.md", topic / "acceptance.json", topic / "audit-codex.md", topic / "audit-fable.md"}
+    allowed = {Path("research/CLAUDE.md"), Path("docs/port/PARAMETERS.md"), Path("docs/port/COMMONALITY.md"), topic / "DECISION.md", topic / "acceptance.json", topic / empirical_audit_name(root, key), topic / "audit-fable.md"}
     generated = relative.parent in {topic / "raw", topic / "evidence"} and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|log)", relative.name)) and relative.suffix == (".md" if relative.parent.name == "raw" else ".log")
     if relative not in allowed and not generated: raise UsageError(f"publication target is not controlled: {target}")
     return under(root, target)

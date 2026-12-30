@@ -342,6 +342,21 @@ class RunnerTests(unittest.TestCase):
         duplicate = json.loads(json.dumps(original)); duplicate["changes"].append(duplicate["changes"][0]); jswrite(manifest, duplicate)
         self.publish(manifest, staged, ok=False, contains="duplicate")
 
+    def test_empirical_audit_target_follows_the_recorded_seat(self):
+        manifest, staged = self.publication(); original = json.loads(manifest.read_text())
+        base = str(topic(self.root, "R01").relative_to(self.root))
+        write(staged / base / "audit-claude.md", "fixture\n")
+        extra = json.loads(json.dumps(original))
+        extra["changes"].append({"target": f"{base}/audit-claude.md", "staged": f"{base}/audit-claude.md", "expected_sha256": "missing"})
+        jswrite(manifest, extra)
+        self.publish(manifest, staged, ok=False, contains=f"publication target is not controlled: {base}/audit-claude.md")
+        # With the override, the seats swap: the codex file is the uncontrolled one.
+        path = self.root / "research/EXECUTION.json"
+        data = json.loads(path.read_text()); data["empirical_auditor_overrides"] = {"R01": "claude"}; jswrite(path, data)
+        self.prepare(name="seat")
+        original["run_id"] = "seat"; jswrite(manifest, original)
+        self.publish(manifest, staged, ok=False, contains=f"publication target is not controlled: {base}/audit-codex.md")
+
     def test_symlink_run_and_raw_escape_refused(self):
         outside = self.root / "outside"; outside.mkdir(); (self.root / "research/runs").symlink_to(outside, target_is_directory=True)
         run(self.root, "prepare", "R01", "--actor", "a", "--model", "m", "--authorization-ref", "offline", "--budget", "0", ok=False, contains="symlink")
