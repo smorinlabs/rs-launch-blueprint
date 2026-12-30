@@ -1540,3 +1540,82 @@ Revisit when: any touch-up reports the r11 value breaks (not renames) a claim.
   R22 (7 files) and R58 (4 files) also have newer versions, held back because they only match newer snapshots that are not
   published either. Other cited scripts and some script inputs are still missing, for example in R11, R13, R32, R39, R40, R59
   and R72, so not every published script can be rerun from this repository alone.
+
+## 2026-12-30 — R09 revision 5 published: reversal to runner variables (txn 8a643c0298f9)
+- Run `2026-12-30T065922Z-358f5e0a1424`. Reverses revision 4 (`13c727034f25`) on an owner direction, not on a fired trigger. The owner's
+  approved statement is in `owner-decisions.md` section 14, and the acceptance row is in `docs/port/OWNER-ACCEPTANCES.md`.
+- Both raw reports carried forward byte for byte (R18 precedent). No provider submission. Decision written by `claude-fable-5-2`.
+- Both audits approve with no unresolved findings: empirical (`claude-opus-5-6`) and judgment (`claude-fable-5-2`). Their remaining
+  non-blocking observations are in the audit files.
+- Seat: the empirical audit used R09's existing `claude` entry in `empirical_auditor_overrides`, so synthesis and both audits are all
+  Anthropic and no cross-family check was made.
+- Tool fix (owner answer R09-1): `research_package.py` and `research_runner.py` hard-coded `audit-codex.md`, so an item on the `claude`
+  seat could not publish. Both now read the item's seat from `empirical_auditor_overrides`. Items without an override still require
+  `audit-codex.md`. `research_scan.py` still reads only `audit-codex.md`; it was not changed.
+- Approve-with-repair (owner answer R09-2, runbook section 7.5): twelve clauses, listed below. Snapshot `review/R09-r5-prerepair.md`.
+  Both audits re-bound with an appendix; no verdict or finding text changed.
+
+| file | sha256 before repair | sha256 published |
+|---|---|---|
+| `DECISION.md` | `3c5a74815c13` | `2c3ebfa4485c` |
+| `audit-claude.md` | `c7207eb76afe` | `8059845fa3d4` |
+| `audit-fable.md` | `91f4b609c340` | `0151c73e004c` |
+
+- Variable read, by the controller through the GitHub API at 2026-12-30T13:05Z: no `RUNNER_*` variable is set on the public rs, py or ts
+  launch blueprint, and none reaches them from the organization. The decision's JA-7 clause describes the older read of 2026-09-26, on
+  which the first `re-verify:` trigger was true. On this read it is not. Other public repositories of the family were not read.
+- Left as written: the decision still says the owner's words are not yet recorded, which stopped being true with section 14.
+
+~~~text
+[JA-1a]
+FIND:    No workflow, linter or test can see a variable's value.
+REPLACE: No linter or test can see a variable's value, and no workflow on `main` checks one.
+
+[JA-1b]
+FIND:    7. The registry wording for `target-os-matrix` and `ci-job-structure` is reconciled with the `ubuntu-slim` defaults.
+REPLACE: 7. The registry wording for `target-os-matrix` and `ci-job-structure` is reconciled with the `ubuntu-slim` defaults.
+8. Two controls that could check the settings mechanically are tried. Neither has been run, and `github.event.repository.private` is not shown to be populated for every trigger. The first is a step that fails when a protected variable is non-empty, or when the repository is public and an ordinary variable is non-empty. The second is an expression that reads the variable only in a private repository, of the form `${{ github.event.repository.private && vars.RUNNER_UBUNTU || 'ubuntu-latest' }}`.
+
+[JA-3a]
+FIND:    the owner now pays for a third-party runner provider in private repositories, and a repository should change provider through its settings, without an edit to any workflow.
+REPLACE: the owner now pays for a third-party runner provider in private repositories.
+
+[JA-3b]
+FIND:    The source is `review/OWNER-DIRECTION.md`, the controller's relayed summary.
+REPLACE: The source is `review/OWNER-DIRECTION.md`, the controller's relayed summary. The purpose, that a repository changes provider through its settings without an edit to any workflow, is stated by ADR 0006 and not by that summary.
+
+[JA-3c]
+FIND:    The last clause is new in this revision and comes from the owner's direction.
+REPLACE: The last clause is new in this revision and comes from ADR 0006.
+
+[JA-3d]
+FIND:    because the owner's purpose is that one settings change works everywhere.
+REPLACE: because the purpose in ADR 0006 is that a provider change is a setting and not a workflow edit.
+
+[JA-5]
+FIND:    9. **The record trails the code.** The implementation was merged before this reversal was audited, and the direction is so far recorded only as a relayed summary.
+REPLACE: 9. **The record trails the code.** The implementation was merged before this reversal was audited, and the direction is so far recorded only as a relayed summary.
+10. **The protected set bounds where a job runs, not where its inputs were produced.** Two flows at `AFTER` cross it. In `docs.yml`, `docs-build` runs on the ordinary variable and uploads the Pages artifact that the protected `docs-deploy` publishes. In `audit-triage.yml`, the protected job `triage` holds a key and reads the logs of failed `weekly-audit` jobs, which run on the ordinary variable. Where these jobs run in a private repository that sets `RUNNER_UBUNTU`, the provider's machine produces both inputs.
+
+[JA-7]
+FIND:    - **Gap G1, carried from revision 4 and still unproven:**
+REPLACE: - On the last recorded observation, the first `re-verify:` trigger below is already true: a read on 2026-09-26 found the Python template public with `RUNNER_*` variables set (item 3 above).
+- A private repository that has set a variable and later becomes public meets the same trigger with nobody setting anything.
+- **Gap G1, carried from revision 4 and still unproven:**
+
+[JA-9]
+FIND:    - A private repository of the same owner already runs this design: its own decision record marks it accepted and merged. This is not publicly checkable. Only that record was read; whether its jobs ran on the provider afterwards was not checked.
+REPLACE: (deleted)
+
+[EA-1a]
+FIND:    Two existing publishing jobs fall outside that rule and are pinned by name in Rust tests (`A14`, `A15`, `A17`).
+REPLACE: Three existing publishing jobs in two workflows fall outside that rule: `docs-deploy`, `publish-version` and `promote-latest`. Rust tests pin `docs-deploy` by name and the other two by a count over `publish-container.yml` (`A14`, `A15`, `A17`).
+
+[EA-1b]
+FIND:    Two jobs pinned by name in `tests/workflows_contract.rs` and `tests/release_contract.rs`
+REPLACE: Three jobs: `docs-deploy` pinned by name in `tests/workflows_contract.rs`, and both jobs of `publish-container.yml` pinned by count in `tests/release_contract.rs`
+
+[EA-1c]
+FIND:    since they alone pin the two publishing jobs that hold no configured secret.
+REPLACE: since they alone pin the three publishing jobs that hold no configured secret.
+~~~

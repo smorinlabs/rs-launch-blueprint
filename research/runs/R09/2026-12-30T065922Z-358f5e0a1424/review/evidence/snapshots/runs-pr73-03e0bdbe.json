@@ -1,0 +1,276 @@
+{
+  "head_sha": "03e0bdbe8a0ddbe1b4073c95408d8f61fa8ad245",
+  "jobs": [
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "bootstrap-acceptance",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567242,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "Bootstrap Acceptance",
+      "workflow_path": ".github/workflows/bootstrap-acceptance.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "check (macos)",
+      "labels": [
+        "macos-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "check (ubuntu)",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "ci-ok",
+      "labels": [
+        "ubuntu-slim"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "coverage",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "docker-web (build and smoke)",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "hygiene",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "install-smoke",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "msrv-floor",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "plan",
+      "labels": [
+        "ubuntu-slim"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "semver-checks",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567500,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CI",
+      "workflow_path": ".github/workflows/ci.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "analyze (rust)",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567300,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CodeQL",
+      "workflow_path": ".github/workflows/codeql.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "inspect repository visibility",
+      "labels": [
+        "ubuntu-slim"
+      ],
+      "run_id": 52699567300,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "CodeQL",
+      "workflow_path": ".github/workflows/codeql.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "dependency-review",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567309,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "Dependency review",
+      "workflow_path": ".github/workflows/dependency-review.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "difftree-pr-comment",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567380,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "Difftree PR Comment",
+      "workflow_path": ".github/workflows/difftree-pr-comment.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "press-verify",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567462,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "Press Verify",
+      "workflow_path": ".github/workflows/press-verify.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "trufflehog (verified secrets)",
+      "labels": [
+        "ubuntu-slim"
+      ],
+      "run_id": 52699567298,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "secret-scan",
+      "workflow_path": ".github/workflows/secret-scan.yml"
+    },
+    {
+      "conclusion": "success",
+      "event": "pull_request",
+      "head_branch": "ci/runner-variables",
+      "job": "receipt-guard",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "run_id": 52699567251,
+      "runner_group_name": "GitHub Actions",
+      "status": "completed",
+      "workflow": "Template Receipt Guard",
+      "workflow_path": ".github/workflows/template-receipt-guard.yml"
+    }
+  ],
+  "note": "Trimmed extract: every job of every workflow run the API listed for head_sha is included, with only the fields below. No account name and no runner name is kept.",
+  "pull_request": {
+    "base_ref": "main",
+    "head_ref": "ci/runner-variables",
+    "head_repo_is_base_repo": true,
+    "head_sha": "03e0bdbe8a0ddbe1b4073c95408d8f61fa8ad245",
+    "merge_commit_sha": null,
+    "merged": false,
+    "merged_at": null,
+    "number": 73,
+    "state": "open"
+  },
+  "repository": {
+    "is_template": true,
+    "visibility": "public"
+  },
+  "retrieved_utc": "2026-12-30, between 07:05Z and 07:14Z",
+  "source": "GitHub REST API, unauthenticated. GET /repos/smorinlabs/rs-launch-blueprint, GET /repos/smorinlabs/rs-launch-blueprint/pulls/73, GET /repos/smorinlabs/rs-launch-blueprint/actions/runs?head_sha=<head_sha>&per_page=50, then GET /repos/smorinlabs/rs-launch-blueprint/actions/runs/<run_id>/jobs?per_page=100 for each run listed.",
+  "workflow_runs": 8
+}

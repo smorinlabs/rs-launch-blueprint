@@ -1,0 +1,46 @@
+{
+  "engine_reports": {
+    "muse": {
+      "actor": "research-muse-2026-09-26T190130Z-c43fa5d1b102",
+      "family": "meta",
+      "model": "muse-spark",
+      "file": "raw/muse.md"
+    },
+    "opus": {
+      "actor": "research-opus-2026-09-26T190130Z-c43fa5d1b102",
+      "family": "anthropic",
+      "model": "claude-opus-5-5",
+      "file": "raw/opus.md"
+    }
+  },
+  "evidence_checks": {},
+  "synthesis": {
+    "actor": "synth-fable-2026-12-30T065922Z-358f5e0a1424-r5",
+    "model": "claude-fable-5-2",
+    "family": "anthropic"
+  },
+  "audits": {
+    "empirical": {
+      "actor": "audit-claude-2026-12-30T065922Z-358f5e0a1424-r5",
+      "model": "claude-opus-5-6",
+      "family": "anthropic",
+      "file": "review/audit-claude.md"
+    },
+    "judgment": {
+      "actor": "audit-fable-2026-12-30T065922Z-358f5e0a1424-r5",
+      "model": "claude-fable-5-2",
+      "family": "anthropic",
+      "file": "review/audit-fable.md"
+    }
+  },
+  "empirical": {
+    "argv": [
+      "bash",
+      "research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-lint.sh"
+    ],
+    "cwd": "The repository root of the worktree. This argv is the first of three scripts the empirical audit reran; r09r5-repo.sh and r09r5-sources.sh in the same directory also exited 0. The output log is the combined audit log of all three plus the auditor's other checks.",
+    "toolchain": "macOS 27.2.1 arm64, actionlint 1.7.12, shellcheck 0.11.0, bash 5.3.20, python3 3.15.3, git 2.54.0, as the empirical audit records.",
+    "output_log": "review/evidence/audit-r09r5.log",
+    "exit_code": 0
+  }
+}

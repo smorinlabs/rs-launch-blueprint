@@ -28,7 +28,6 @@ from research_cli import Parser, UsageError, add_common_arguments, diagnostic, e
 VERSION = "0.1.0"
 IDENTITY_FIELDS = ("actor", "model", "family")
 AUDIT_FIELDS = ("decision-sha256", "actor", "model", "family", "verdict", "unresolved-findings")
-AUDIT_FILES = {"empirical": "audit-codex.md", "judgment": "audit-fable.md"}
 EMPIRICAL_FIELDS = {"argv", "cwd", "toolchain", "output_log", "exit_code"}
 IDENTITIES_FIELDS = {"engine_reports", "evidence_checks", "synthesis", "audits", "empirical"}
 STAGED_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|log)")
@@ -284,8 +283,9 @@ def build(args: argparse.Namespace, root: Path) -> dict[str, Any]:
     engine_reports, evidence_checks = reports
 
     audits, executed_by = [], None
+    audit_files = {"empirical": runner.empirical_audit_name(root, key), "judgment": "audit-fable.md"}
     recorded_audits = named(identities, "audits")
-    require(set(recorded_audits) == set(AUDIT_FILES),
+    require(set(recorded_audits) == set(audit_files),
             "review/identities.json audits must contain exactly empirical, judgment")
     for kind in ("empirical", "judgment"):
         label = "review/identities.json audits.%s" % kind
@@ -300,7 +300,7 @@ def build(args: argparse.Namespace, root: Path) -> dict[str, Any]:
         require(fields["verdict"] == "approve", "%s audit verdict is '%s', not approve" % (kind, fields["verdict"]))
         require(fields["unresolved-findings"] == "none",
                 "%s audit has unresolved findings: %s" % (kind, fields["unresolved-findings"]))
-        target = "%s/%s" % (topic, AUDIT_FILES[kind])
+        target = "%s/%s" % (topic, audit_files[kind])
         audits.append({"kind": kind, "path": staged.write(target, source.read_bytes()),
                        "sha256": staged.digests[target], "identity": who, "decision_sha256": decision_sha,
                        "verdict": "approve", "unresolved_findings": []})

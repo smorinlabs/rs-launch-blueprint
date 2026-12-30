@@ -190,6 +190,27 @@ class PackageTests(unittest.TestCase):
         }
         write(self.run_dir / "review/identities.json", json.dumps(identities, indent=2) + "\n")
 
+    def set_seat(self, item, seat):
+        """Name an item's empirical seat in the temporary copy's execution policy."""
+        path = self.root / "research/EXECUTION.json"
+        data = json.loads(path.read_text())
+        data.setdefault("empirical_auditor_overrides", {})[item] = seat
+        write(path, json.dumps(data))
+
+    def file_claude_audit(self):
+        """Refile the run's empirical audit as the claude seat would write it."""
+        (self.run_dir / "review/audit-codex.md").unlink(missing_ok=True)
+        actor, model = "audit-claude-%s" % self.run_id, "claude-opus-5"
+        write(self.run_dir / "review/audit-claude.md", self.audit_text(actor, model, "anthropic"))
+        path = self.run_dir / "review/identities.json"
+        identities = json.loads(path.read_text())
+        identities["audits"]["empirical"] = self.identity(actor, model, "anthropic", "review/audit-claude.md")
+        write(path, json.dumps(identities, indent=2) + "\n")
+
+    def apply(self, expect_ok=True):
+        return self.runner("publication", "apply", "--file", str(self.staged / "manifest.json"),
+                           "--staged-dir", str(self.staged), expect_ok=expect_ok)
+
     def overlay(self):
         """A copy of the repository with every staged file applied over it."""
         target = self.work / ("overlay-%d" % self.staged_count)
@@ -252,6 +273,50 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertEqual(self.runner("run", "status", "R38", "--run-id", self.run_id)["result"]["state"], "published")
         self.assertEqual(validator.validate_topic(self.root, "R38"), [])
+
+    def test_claude_seat_item_publishes_and_replaces_its_existing_audit(self):
+        self.set_seat("R38", "claude")
+        self.file_claude_audit()
+        topic = "research/topics/38-commit-message-linter"
+        self.build()
+        self.assertTrue((self.staged / topic / "audit-claude.md").is_file())
+        self.assertFalse((self.staged / topic / "audit-codex.md").exists())
+        self.assertTrue(self.apply()["ok"])
+        self.assertEqual(validator.validate_topic(self.root, "R38"), [])
+
+        # A revision: the topic already holds the seat's audit file.
+        published = self.root / topic / "audit-claude.md"
+        old_audit, old_decision = sha(published), (self.root / topic / "DECISION.md").read_text()
+        self.run_id = "package-revision"
+        self.prepare("R38")
+        self.write_run("R38", "crate", ["codex", "opus", "doxa"], owns={"commit-message-convention": CONVENTION})
+        decision = self.run_dir / "review/DECISION.md"
+        write(decision, "# 2026-12-30\n\n" + decision.read_text() + "\n## Supersedes\n" + old_decision)
+        self.restore_audits()
+        self.file_claude_audit()
+        self.build()
+        changes = {c["target"]: c for c in json.loads((self.staged / "manifest.json").read_text())["changes"]}
+        self.assertEqual(changes[topic + "/audit-claude.md"]["expected_sha256"], old_audit)
+        # An audit file edited after packaging is not silently overwritten.
+        kept = published.read_text()
+        write(published, kept + "edited\n")
+        self.assertIn("CAS failed", self.apply(expect_ok=False)["error"]["message"])
+        write(published, kept)
+        self.assertTrue(self.apply()["ok"])
+        self.assertEqual(sha(published), sha(self.run_dir / "review/audit-claude.md"))
+        self.assertEqual(validator.validate_topic(self.root, "R38"), [])
+
+    def test_claude_audit_without_the_override_is_refused(self):
+        self.file_claude_audit()
+        self.build()
+        self.assertIn("empirical family must be openai", self.apply(expect_ok=False)["error"]["message"])
+        self.assertFalse((self.topic("R38") / "DECISION.md").exists())
+
+    def test_codex_audit_for_a_claude_seat_item_is_refused(self):
+        self.set_seat("R38", "claude")
+        self.build()
+        self.assertIn("empirical family must be anthropic", self.apply(expect_ok=False)["error"]["message"])
+        self.assertFalse((self.topic("R38") / "DECISION.md").exists())
 
     def test_refuses_rejecting_audit_and_stale_prompt(self):
         write(self.run_dir / "review/audit-fable.md",

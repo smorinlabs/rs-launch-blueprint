@@ -1,0 +1,40 @@
+# Runner labels come from repository variables with GitHub-hosted defaults
+# (R09 revision 5). config-variables is a global allow-list: it must name
+# every vars.* that any workflow reads, so a misspelled name fails the lint
+# instead of silently taking the default. No self-hosted-runner key: no
+# workflow writes a non-GitHub-hosted label literally.
+config-variables:
+  - RUNNER_UBUNTU
+  - RUNNER_MACOS
+  # Leave unset in every repository: jobs that can receive keys or publish.
+  - RUNNER_PROTECTED_UBUNTU
+  - RUNNER_PROTECTED_MACOS
+  - ANTHROPIC_FEDERATION_RULE_ID
+  - ANTHROPIC_ORGANIZATION_ID
+  - ANTHROPIC_SERVICE_ACCOUNT_ID
+  - CI_PR_MODE
+  - CI_PR_OS_MATRIX
+  - CRATES_IO_TRUSTED_PUBLISHING
+
+# actionlint <= 1.7.12 bundles pre-v3 metadata for
+# actions/create-github-app-token, so the client-id form trips two false
+# positives (rhysd/actionlint#648). One paths: entry per workflow file that
+# invokes the action, and no other entry. Delete this block on the first
+# actionlint release whose bundled metadata accepts client-id.
+paths:
+  .github/workflows/release-please.yml:
+    ignore:
+      - >-
+        missing input "app-id" which is required by action
+        "actions/create-github-app-token@v3"
+      - >-
+        input "client-id" is not defined in action
+        "actions/create-github-app-token@v3"
+  .github/workflows/release.yml:
+    ignore:
+      - >-
+        missing input "app-id" which is required by action
+        "actions/create-github-app-token@v3"
+      - >-
+        input "client-id" is not defined in action
+        "actions/create-github-app-token@v3"

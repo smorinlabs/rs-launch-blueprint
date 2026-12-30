@@ -1,0 +1,234 @@
+cwd: repository root of the R09 reversal worktree, HEAD 2e59ff783c54ddc343d1e5c56618030b468989c7
+started: 2026-12-30T07:56:06Z
+
+$ uname -srm
+Darwin 27.2.0 arm64
+exit: 0
+
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+exit: 0
+
+$ bash --version
+GNU bash, version 5.3.20(1)-release (aarch64-apple-darwin25.6.0)
+Copyright (C) 2025 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
+
+This is free software; you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+exit: 0
+
+$ actionlint --version
+1.7.12
+installed by downloading from release page
+built with go1.26.1 compiler for darwin/arm64
+exit: 0
+
+$ shellcheck --version
+ShellCheck - shell script analysis tool
+version: 0.11.0
+license: GNU General Public License, version 3
+website: https://www.shellcheck.net
+exit: 0
+
+$ python3 --version
+Python 3.15.3
+exit: 0
+
+$ git --version
+git version 2.54.0 (Apple Git-157)
+exit: 0
+
+$ bash research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-lint.sh
+INFO: actionlint 1.7.12
+PASS: L01 actionlint is 1.7.12, the version every result below was measured on
+PASS: L02 candidate config lists 10 variable names and has no self-hosted-runner key
+PASS: L03 six adopted runs-on forms, candidate config -> exit 0, no output
+PASS: L04 six adopted runs-on forms, no config file -> exit 0, no output
+PASS: L05 six adopted runs-on forms, list of the four runner names only -> exit 0, no output
+PASS: L06 a workflow reading vars.CI_PR_MODE, list of the four runner names only -> exit 1, 1 finding(s)
+      .github/workflows/other.yml:5:13: undefined configuration variable "ci_pr_mode". defined configuration variables in actionlint.yaml are "RUNNER_MACOS", "RUNNER_PROTECTED_MACOS", "RUNNER_PROTECTED_UBUN
+PASS: L07 the same two workflows, candidate config -> exit 0, no output
+PASS: L08 misspelled variable name RUNNER_UBUNTUU, candidate config -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:18: undefined configuration variable "runner_ubuntuu". defined configuration variables in actionlint.yaml are "ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID", "A
+PASS: L09 misspelled variable name RUNNER_UBUNTUU, no config file (NOT caught) -> exit 0, no output
+PASS: L10 misspelled default label 'ubuntu-lates' inside the expression (NOT caught) -> exit 0, no output
+PASS: L11 control: the same misspelling written as a literal label -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:14: label "ubuntu-lates" is unknown. available labels are "windows-latest", "windows-latest-8-cores", "windows-2025", "windows-2025-vs2026", "windows-2022", "windows-11-arm"
+PASS: L12 an unknown label as a string where the variable would stand (NOT caught) -> exit 0, no output
+PASS: L13 runner variable with no default label (NOT caught) -> exit 0, no output
+PASS: L14 adopted expression, config-variables: [] -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:18: no configuration variable is allowed since the variables list is empty in actionlint.yaml. you may forget adding the variable "runner_ubuntu" to the list [expression]
+PASS: L15 misspelled default label, candidate config plus a labels block (block changes nothing) -> exit 0, no output
+PASS: L16 control: literal label example-runner-4cpu, candidate config -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:14: label "example-runner-4cpu" is unknown. available labels are "windows-latest", "windows-latest-8-cores", "windows-2025", "windows-2025-vs2026", "windows-2022", "windows-
+PASS: L17 control: the same literal label, candidate config plus a labels block -> exit 0, no output
+PASS: L18 client-id form of create-github-app-token@v3 in release.yml, no config file -> exit 1, 2 finding(s)
+      .github/workflows/release.yml:7:15: missing input "app-id" which is required by action "actions/create-github-app-token@v3". all required inputs are "app-id", "private-key" [action]
+      .github/workflows/release.yml:9:11: input "client-id" is not defined in action "actions/create-github-app-token@v3". available inputs are "app-id", "github-api-url", "owner", "permission-actions", "pe
+PASS: L19 the same step in release.yml, candidate config -> exit 0, no output
+PASS: L20 the same step in a file the candidate config does not list -> exit 1, 2 finding(s)
+      .github/workflows/unlisted.yml:7:15: missing input "app-id" which is required by action "actions/create-github-app-token@v3". all required inputs are "app-id", "private-key" [action]
+      .github/workflows/unlisted.yml:9:11: input "client-id" is not defined in action "actions/create-github-app-token@v3". available inputs are "app-id", "github-api-url", "owner", "permission-actions", "p
+PASS: L21 release.yml passed as ./.github/workflows/release.yml, candidate config -> exit 1, 2 finding(s)
+      ./.github/workflows/release.yml:7:15: missing input "app-id" which is required by action "actions/create-github-app-token@v3". all required inputs are "app-id", "private-key" [action]
+      ./.github/workflows/release.yml:9:11: input "client-id" is not defined in action "actions/create-github-app-token@v3". available inputs are "app-id", "github-api-url", "owner", "permission-actions", "
+SUMMARY: PASS=21 FAIL=0 SKIP=0
+exit: 0
+
+$ bash research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-repo.sh
+INFO: actionlint 1.7.12
+PASS: G01 AFTER is a merge commit whose parents are BEFORE and PRHEAD
+PASS: G02 PRHEAD and AFTER have the same tree, so the merge changed no file of the pull request
+PASS: G03 both trees extracted with git archive
+PASS: B01 BEFORE has 22 workflow files
+PASS: B02 all 51 runs-on values in BEFORE are ubuntu-latest, ubuntu-slim or the bare matrix value
+      3 ${{ matrix.os }}
+      39 ubuntu-latest
+      9 ubuntu-slim
+PASS: B03 no workflow in BEFORE mentions vars.RUNNER_
+PASS: B04 BEFORE reads exactly six variables, none of them a runner name, and none by index
+      ANTHROPIC_FEDERATION_RULE_ID
+      ANTHROPIC_ORGANIZATION_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID
+      CI_PR_MODE
+      CI_PR_OS_MATRIX
+      CRATES_IO_TRUSTED_PUBLISHING
+PASS: B05 BEFORE's actionlint.yaml has no config-variables key and no self-hosted-runner key
+PASS: B06 BEFORE: the two workflows that invoke create-github-app-token are exactly the two paths: entries
+PASS: B07 BEFORE's contract test forbids vars.RUNNER_ in every workflow
+PASS: B08 actionlint over BEFORE with its own config -> exit 0, no output
+PASS: B09 BEFORE plus a list of the four runner names only -> exit 1, the six other variables reported undefined
+      ANTHROPIC_FEDERATION_RULE_ID
+      ANTHROPIC_ORGANIZATION_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID
+      CI_PR_MODE
+      CI_PR_OS_MATRIX
+      CRATES_IO_TRUSTED_PUBLISHING
+PASS: B10 actionlint over BEFORE with the candidate config -> exit 0, no output
+PASS: A01 AFTER has 22 workflow files
+PASS: A02 50 of AFTER's 51 runs-on values are one of the six adopted expressions; the other is one literal ubuntu-latest in difftree-pr-comment.yml
+      2 ${{ matrix.os == 'macos' && (vars.RUNNER_MACOS || 'macos-latest') || vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+      1 ${{ matrix.os == 'macos' && (vars.RUNNER_PROTECTED_MACOS || 'macos-latest') || vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
+      20 ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
+      5 ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-slim' }}
+      18 ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+      4 ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}
+      1 ubuntu-latest
+PASS: A03 the ten variables AFTER's workflows read, AFTER's config-variables list and the candidate list are the same set
+      ANTHROPIC_FEDERATION_RULE_ID
+      ANTHROPIC_ORGANIZATION_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID
+      CI_PR_MODE
+      CI_PR_OS_MATRIX
+      CRATES_IO_TRUSTED_PUBLISHING
+      RUNNER_MACOS
+      RUNNER_PROTECTED_MACOS
+      RUNNER_PROTECTED_UBUNTU
+      RUNNER_UBUNTU
+PASS: A04 neither AFTER's actionlint.yaml nor the candidate has a self-hosted-runner key
+PASS: A05 actionlint over AFTER with its own config -> exit 0, no output
+PASS: A06 actionlint over AFTER with the candidate config -> exit 0, no output
+PASS: A07 AFTER: the two app-token workflows are exactly the paths: entries of its config and of the candidate, and use protected forms only
+PASS: A08 AFTER with a list of the four runner names only -> exit 1, the six other variables reported undefined
+PASS: A09 a misspelled variable name in one workflow, AFTER's config -> exit 1, RUNNER_UBUNTUU reported undefined
+      .github/workflows/dependency-review.yml:21:18: undefined configuration variable "runner_ubuntuu". defined configuration variables in actionlint.yaml are "ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGA
+PASS: A10 the same misspelling with a config that has no config-variables list -> exit 0, no output (NOT caught)
+PASS: A11 scripts/check_runner_labels.py over AFTER -> exit 0, no output
+PASS: A12 a misspelled default label in one workflow: actionlint exit 0 (NOT caught), label guard exit 1
+      FAIL [R09 runner labels]: dependency-review.yml:21: runs-on `${{ vars.RUNNER_UBUNTU || 'ubuntu-lates' }}`: use a RUNNER_* repository variable with a GitHub-hosted default (R09, docs/adr/0006)
+PASS: A13 an ordinary variable in release.yml, which names a configured secret: label guard exit 1
+      FAIL [R09 runner labels]: release.yml:39: runs-on `${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}`: this workflow can receive a configured secret, so use a RUNNER_PROTECTED_* variable (R09, docs/adr/000
+PASS: A14 nine workflows name a configured secret and use protected forms only; two more hold protected jobs the guard's secret rule does not reach
+      docs.yml 1 of 2
+      publish-container.yml 2 of 2
+PASS: A15 an ordinary variable on a publishing job of publish-container.yml and of docs.yml: label guard exit 0 (NOT caught by the guard)
+PASS: A16 a new workflow with id-token: write, no configured secret and an ordinary variable: label guard exit 0 (NOT caught by the guard)
+PASS: A17 AFTER's Rust contract tests replace the vars.RUNNER_ ban and name docs-deploy and publish-container.yml as protected (text read, tests not run)
+PASS: A18 AFTER's ADR 0006 records the change as OV-22, says the public template sets no variables, and says nothing in CI stops a protected variable being set
+PASS: A19 four jobs on an ordinary variable hold a GITHUB_TOKEN with one write scope each; the only workflow-level write scope is in difftree-pr-comment.yml, whose label is fixed; id-token: write appears on four jobs, all protected
+      canary.yml / report / issues
+      codeql.yml / analyze / security-events
+      dependency-review.yml / dependency-review / pull-requests
+      manual-pr-security-scan.yml / security-review / pull-requests
+PASS: A20 the label guard rejects an expression with no default (exit 1) and a misspelled variable name (exit 1)
+      FAIL [R09 runner labels]: dependency-review.yml:21: runs-on `${{ vars.RUNNER_UBUNTU }}`: use a RUNNER_* repository variable with a GitHub-hosted default (R09, docs/adr/0006)
+      FAIL [R09 runner labels]: dependency-review.yml:21: runs-on `${{ vars.RUNNER_UBUNTUU || 'ubuntu-latest' }}`: use a RUNNER_* repository variable with a GitHub-hosted default (R09, docs/adr/0006)
+PASS: R01 record at PRHEAD (public repository, pull request 73 still open): 18 jobs of 8 pull_request runs, all successful, all in runner group 'GitHub Actions'
+      1 macos-latest
+      13 ubuntu-latest
+      4 ubuntu-slim
+PASS: R02 record at AFTER (pull request 73 merged as AFTER at 2026-12-30T07:22:32Z): 21 jobs of 8 push runs on main; 19 ran, all successful and in runner group 'GitHub Actions'; 2 were skipped
+      1 macos-latest
+      16 ubuntu-latest
+      4 ubuntu-slim
+PASS: R03 each of the 39 recorded jobs was given a label that its workflow at AFTER writes as a default
+PASS: R04 three jobs behind a protected variable ran at AFTER, each on ubuntu-latest in runner group 'GitHub Actions'; none ran at PRHEAD
+      docs.yml / docs-deploy -> ubuntu-latest in GitHub Actions
+      release-please.yml / credential-preflight -> ubuntu-latest in GitHub Actions
+      update-contributors.yml / credential-preflight -> ubuntu-latest in GitHub Actions
+SUMMARY: PASS=37 FAIL=0 SKIP=0
+exit: 0
+
+$ bash research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-sources.sh
+PASS: S01 all 14 files under snapshots/ match their SHA256SUMS entries
+PASS: S02 an unset configuration variable reads as an empty string
+PASS: S03 GitHub's own example of the vars context sets runs-on from a variable
+PASS: S04 the vars context is available in jobs.<job_id>.runs-on
+PASS: S05 an empty string is falsy in an expression
+PASS: S06 the expressions page lists || as 'Or' and says nothing more about the value it yields (no 'ternary', no 'short-circuit')
+PASS: S07 a repository-level variable overrides an organization-level variable of the same name
+PASS: S08 GitHub recommends self-hosted runners for private repositories only
+PASS: S09 the security page says self-hosted runners should almost never be used for public repositories
+PASS: S10 a fork can propose workflow changes, and on self-hosted runners that code runs once approval is passed
+PASS: S11 the three variables pages, the vars example and the vars section of the contexts page (13 lines) never mention forks
+PASS: S12 the rule about runs from forks names secrets and does not mention variables
+PASS: S13 neither the fork section of the pull-request events page nor the approval text mentions configuration variables or the vars context
+SUMMARY: PASS=13 FAIL=0 SKIP=0
+exit: 0
+
+$ shellcheck research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-lint.sh research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-repo.sh research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence/r09r5-sources.sh
+exit: 0
+
+$ git diff --name-only 2e59ff78 adfeef6a -- research docs/port docs/planning
+exit: 0
+
+$ cmp research/runs/R09/2026-12-30T065922Z-358f5e0a1424/inputs/PARAMETERS.md docs/port/PARAMETERS.md
+exit: 0
+
+
+$ python3 -B <check_history, reverify_of, _validate_decision_text on the decision>
+check_history -> None
+truncated raised: decision revision must preserve prior DECISION.md bytes verbatim under ## Supersedes
+reverify_of -> when any RUNNER_UBUNTU, RUNNER_MACOS or RUNNER_PROTECTED variable is set on a public repository of the family or on the organization; when a workflow gains a job that publishes or receives a key; when actionlint releases a version after 1.7.12; or when GitHub documents how the vars context behaves in runs from forks
+_validate_decision_text errors -> []
+exit: 0
+
+$ (cd / && /bin/bash r09r5-lint.sh) | diff - r09r5-lint.log
+exit: 0 (script), 0 (diff)
+
+$ (cd / && /bin/bash r09r5-repo.sh) | diff - r09r5-repo.log
+exit: 0 (script), 0 (diff)
+
+$ (cd / && /bin/bash r09r5-sources.sh) | diff - r09r5-sources.log
+exit: 0 (script), 0 (diff)
+
+--- auditor's own probes (temporary copies, deleted) ---
+control, unmodified: r09r5-repo.sh exit 0
+candidate config without CI_PR_MODE: lint exit 1 (L02 L07); repo exit 1 (B10 A03 A06)
+candidate config without its release.yml entry: lint exit 1 (L19); repo exit 1 (B10 A06 A07)
+candidate config plus a self-hosted-runner key: repo exit 1 (A04)
+AFTER pointed at BEFORE: repo exit 1 (G01 G02 G03, most A checks, R02 R03 R04)
+one recorded main label changed to vendor-4cpu: repo exit 1 (R02 R03)
+one recorded pull-request runner group changed: repo exit 1 (R01)
+text appended to the forked-secrets snapshot: sources exit 1 (S01 S12)
+vars example snapshot reworded: sources exit 1 (S01 S02 S03 S11)
+secure-use snapshot reworded: sources exit 1 (S01 S09)
+misspelled protected name in the six-form fixture: lint exit 1 (L03 L05 L06 L07)
+literal-label control corrected to ubuntu-latest: lint exit 1 (L11)
+label guard at AFTER, ordinary variable plus toJSON(secrets): exit 0 (not caught)
+label guard at AFTER, job written as a flow mapping {runs-on: vendor-4cpu, ...}: exit 0 (not caught)
+label guard at AFTER, runs-on as a group mapping: exit 1 (caught)
+curl: 11 of 11 github/docs sources at 4810584f returned 200 and equal the snapshots byte for byte
