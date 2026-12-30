@@ -31,8 +31,8 @@ jobs:
   verify:
     name: verify-crates
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: read # Read-only checkout and tag history verification
@@ -179,8 +179,8 @@ jobs:
   credential-preflight:
     name: credential-preflight
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-slim
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-slim' }}
     timeout-minutes: 5
     permissions: {}
     outputs:
@@ -220,8 +220,8 @@ jobs:
       needs.credential-preflight.outputs.auth == 'oidc' ||
       needs.credential-preflight.outputs.auth == 'token'
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 20
     environment: crates-io
     permissions:

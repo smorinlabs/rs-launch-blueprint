@@ -17,7 +17,7 @@ concurrency:
 jobs:
   docs-build:
     name: docs-build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -82,7 +82,9 @@ jobs:
     name: docs-deploy
     needs: docs-build
     if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'smorinlabs/rs-launch-blueprint' && needs.docs-build.outputs.pages-enabled == 'true' }}
-    runs-on: ubuntu-latest
+    # Keep on a GitHub-hosted runner: this job publishes the public docs site.
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       pages: write

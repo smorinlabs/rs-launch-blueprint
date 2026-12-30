@@ -22,7 +22,7 @@ env:
 jobs:
   canary:
     name: canary (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos' && (vars.RUNNER_MACOS || 'macos-latest') || vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: read # Check out workspace for freshness test
@@ -31,19 +31,19 @@ jobs:
       matrix:
         include:
           - name: latest-deps-linux
-            os: ubuntu-latest
+            os: ubuntu
             toolchain: stable
             lane: latest-deps
           - name: latest-deps-macos
-            os: macos-latest
+            os: macos
             toolchain: stable
             lane: latest-deps
           - name: next-toolchain-linux
-            os: ubuntu-latest
+            os: ubuntu
             toolchain: beta
             lane: next-toolchain
           - name: minimal-versions-linux
-            os: ubuntu-latest
+            os: ubuntu
             toolchain: nightly
             lane: minimal-versions
     steps:
@@ -103,7 +103,7 @@ jobs:
     name: report scheduled failure
     needs: [canary, docs-external-links]
     if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read # Required for gh CLI repository context
@@ -131,7 +131,7 @@ jobs:
 
   docs-external-links:
     name: docs external links (R82)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read # Check out Markdown corpus for scheduled external URL checks

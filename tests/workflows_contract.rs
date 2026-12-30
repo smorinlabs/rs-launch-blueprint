@@ -3,7 +3,7 @@
 //! Validates:
 //! - R08: uniform top-level `permissions: {}`, `persist-credentials: false` / commented exception,
 //!   and `difftree-pr-comment.yml` exact-name exemption (`scripts/check-workflow-permissions.sh`)
-//! - R09: literal GitHub-hosted runner labels (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest`, `ubuntu-slim`, `${{ matrix.os }}`)
+//! - R09: runner labels from `vars.RUNNER_*` with GitHub-hosted defaults (`OV-22`)
 //! - R11: fail-closed `plan` surface detector (including renames, packaging inputs, nested
 //!   Markdown, pipe-buffer stress, py P12 release-please fast-path, docs-only push/merge_group
 //!   fast-path, crate/surface scoping, and `ci:full`/`CI_PR_MODE`/`CI_PR_OS_MATRIX`) and no trigger `paths:`
@@ -741,37 +741,94 @@ fn third_party_action_pinning_r20_and_comment_script_controls() {
 }
 
 #[test]
-fn runner_labels_follow_r09_hosted_literals() {
+fn runner_labels_come_from_repository_variables_r09() {
     let root = repo_root();
-    for path in workflow_files(&root) {
-        let name = path.file_name().unwrap().to_string_lossy();
-        let text = fs::read_to_string(&path).expect("read workflow");
-        assert!(
-            !text.contains("vars.RUNNER_"),
-            "{name} must not reference vars.RUNNER_* indirection (R09)"
+    let script = root.join("scripts/check_runner_labels.py");
+    let check = |dir: &Path| {
+        Command::new("python3")
+            .args(["-B", script.to_str().unwrap(), dir.to_str().unwrap()])
+            .output()
+            .expect("run scripts/check_runner_labels.py")
+    };
+    let live = check(&root.join(".github/workflows"));
+    assert!(
+        live.status.success(),
+        "{}",
+        String::from_utf8_lossy(&live.stderr)
+    );
+
+    let ordinary = "${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}";
+    let protected = "${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}";
+    let secret = "${{ secrets.SOME_KEY }}";
+    let token = "${{ secrets.GITHUB_TOKEN }}";
+    for (case, runs_on, env, expect_ok) in [
+        ("ordinary", ordinary, token, true),
+        ("protected", protected, secret, true),
+        ("protected-without-secret", protected, token, true),
+        ("ordinary-with-secret", ordinary, secret, false),
+        (
+            "indexed-secret",
+            ordinary,
+            "${{ secrets['SOME_KEY'] }}",
+            false,
+        ),
+        ("luxor-literal", "luxor-ubuntu-small-2c-4g", token, false),
+        ("github-literal", "ubuntu-latest", token, false),
+        ("bare-matrix", "${{ matrix.os }}", token, false),
+        ("no-default", "${{ vars.RUNNER_UBUNTU }}", token, false),
+        (
+            "misspelled-variable",
+            "${{ vars.RUNNER_UBUNT || 'ubuntu-latest' }}",
+            token,
+            false,
+        ),
+        ("folded-expression", ">-", token, false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("case.yml"),
+            format!("jobs:\n  j:\n    runs-on: {runs_on}\n    env:\n      K: {env}\n"),
+        )
+        .unwrap();
+        let out = check(dir.path());
+        assert_eq!(
+            out.status.success(),
+            expect_ok,
+            "R09 control `{case}`: {}",
+            String::from_utf8_lossy(&out.stderr)
         );
-        for (idx, line) in text.lines().enumerate() {
-            let trimmed = line.trim();
-            if trimmed.starts_with('#') {
-                continue;
-            }
-            if let Some(rest) = trimmed.strip_prefix("runs-on:") {
-                let value = rest.split('#').next().unwrap_or("").trim();
-                assert!(
-                    matches!(
-                        value,
-                        "ubuntu-latest"
-                            | "ubuntu-24.04-arm"
-                            | "macos-latest"
-                            | "ubuntu-slim"
-                            | "${{ matrix.os }}"
-                    ),
-                    "{name}:{} disallowed runs-on label `{value}` (R09 allows only ubuntu-latest, ubuntu-24.04-arm, macos-latest, ubuntu-slim, or `${{{{ matrix.os }}}}`)",
-                    idx + 1
-                );
-            }
+    }
+
+    // These workflows do not run on pull requests, so pin the choice here.
+    for name in [
+        "audit-triage.yml",
+        "claude-code-review.yml",
+        "claude.yml",
+        "codex-code-review.yml",
+        "codex.yml",
+        "publish.yml",
+        "release-please.yml",
+        "release.yml",
+    ] {
+        let text = read_workflow(&root, name);
+        let runners: Vec<_> = text
+            .lines()
+            .filter(|line| line.trim().starts_with("runs-on:"))
+            .collect();
+        assert!(!runners.is_empty(), "{name} has no jobs");
+        for line in runners {
+            assert!(
+                line.contains("vars.RUNNER_PROTECTED_UBUNTU ||"),
+                "{name} can receive keys or publish, so it must use RUNNER_PROTECTED_*: {line}"
+            );
         }
     }
+    let docs = read_workflow(&root, "docs.yml");
+    let deploy = docs.split("\n  docs-deploy:").nth(1).unwrap();
+    assert!(
+        deploy.contains("runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU ||"),
+        "docs-deploy publishes the docs site, so it must use RUNNER_PROTECTED_*"
+    );
 }
 
 #[test]
@@ -1132,7 +1189,7 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     assert_eq!(rp_deleted_cargo["code"], "true");
 
     // Case 10: Strictly docs-only PR sets contracts=false too, whereas .vscode/.github/ISSUE_TEMPLATE
-    // close the contract blind spot (contracts=true, code=false, ubuntu-latest only).
+    // close the contract blind spot (contracts=true, code=false, Linux only).
     let pure_docs = test_pr_change("feat/pure-docs", "smorinlabs/rs-launch-blueprint", &|r| {
         fs::write(r.join("docs/guide.md"), "# pure docs\n").unwrap();
     });
@@ -1161,10 +1218,10 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     });
     assert_eq!(vscode_only["code"], "false");
     assert_eq!(vscode_only["contracts"], "true");
-    assert_eq!(vscode_only["check_matrix"], r#"{"os":["ubuntu-latest"]}"#);
+    assert_eq!(vscode_only["check_matrix"], r#"{"os":["ubuntu"]}"#);
 
     // Case 11: CLI-only PR skips web/docker/semver and defaults to full cross-OS matrix,
-    // while opt-in CI_PR_OS_MATRIX=linux-only narrows check_matrix to ubuntu-latest.
+    // while opt-in CI_PR_OS_MATRIX=linux-only narrows check_matrix to Linux.
     let cli_only = test_pr_change("feat/cli", "smorinlabs/rs-launch-blueprint", &|r| {
         fs::write(r.join("crates/cli/src/main.rs"), "fn main() {}\n").unwrap();
     });
@@ -1174,10 +1231,7 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     assert_eq!(cli_only["root"], "false");
     assert_eq!(cli_only["web"], "false");
     assert_eq!(cli_only["docker"], "false");
-    assert_eq!(
-        cli_only["check_matrix"],
-        r#"{"os":["ubuntu-latest","macos-latest"]}"#
-    );
+    assert_eq!(cli_only["check_matrix"], r#"{"os":["ubuntu","macos"]}"#);
 
     let cli_linux_only = run_plan_detector_env(
         &detector,
@@ -1191,10 +1245,7 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
             extra: &[("CI_PR_OS_MATRIX", "linux-only")],
         },
     );
-    assert_eq!(
-        cli_linux_only["check_matrix"],
-        r#"{"os":["ubuntu-latest"]}"#
-    );
+    assert_eq!(cli_linux_only["check_matrix"], r#"{"os":["ubuntu"]}"#);
 
     // Force-full overrides (`ci:full` label or `CI_PR_MODE=full`) always run full cross-OS matrix.
     let force_label = run_plan_detector_env(
@@ -1214,10 +1265,7 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     );
     assert_eq!(force_label["ci_full"], "true");
     assert_eq!(force_label["web"], "true");
-    assert_eq!(
-        force_label["check_matrix"],
-        r#"{"os":["ubuntu-latest","macos-latest"]}"#
-    );
+    assert_eq!(force_label["check_matrix"], r#"{"os":["ubuntu","macos"]}"#);
 
     // Case 12: Web-only PR sets web/docker/openapi without core/root/cli.
     let web_only = test_pr_change("feat/web", "smorinlabs/rs-launch-blueprint", &|r| {
@@ -1238,7 +1286,7 @@ fn ci_plan_detector_fails_closed_and_supports_release_fast_path_r11() {
     assert_eq!(docker_only["code"], "false");
     assert_eq!(docker_only["docker"], "true");
     assert_eq!(docker_only["contracts"], "true");
-    assert_eq!(docker_only["check_matrix"], r#"{"os":["ubuntu-latest"]}"#);
+    assert_eq!(docker_only["check_matrix"], r#"{"os":["ubuntu"]}"#);
 
     // Case 14 (RP-12): `projects/*` and `research/*` take the docs-only fast path on PR,
     // `push`, and `merge_group`, while mixing them with `Cargo.toml`, `README.md`, or
@@ -1664,7 +1712,7 @@ fn security_contract_and_freshness_workflows_satisfy_r13_r14_r16_r17_r19_r34_r38
     let codeql = read_workflow(&root, "codeql.yml");
     for required in [
         "github.event.repository.visibility == 'public'",
-        "runs-on: ubuntu-slim",
+        "runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}",
         "github/codeql-action/init@v4.37.9",
         "github/codeql-action/analyze@v4.37.9",
         "languages: rust",
@@ -1898,7 +1946,7 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         "ci.yml check job must inherit workflow-level CARGO_PROFILE_DEV_DEBUG=0 (RP-01)"
     );
     for required in [
-        "startsWith(matrix.os, 'ubuntu-')",
+        "matrix.os == 'ubuntu'",
         "-C linker=clang -C link-arg=-fuse-ld=mold",
         "mold@3.0.0",
         "uses: ./.github/actions/setup-ci-tools",
@@ -1962,7 +2010,7 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
         "ci.yml coverage job must not enable sccache-action (RP-02)"
     );
 
-    // `hygiene` wires setup-ci-tools (RP-03), test_ci_scripts.py (RP-05), and R09 ubuntu-24.04-arm (RP-07).
+    // `hygiene` wires setup-ci-tools (RP-03), test_ci_scripts.py (RP-05), and the R09 runner check (RP-07).
     let hygiene_section = ci_yml
         .split("\n  hygiene:")
         .nth(1)
@@ -1971,7 +2019,7 @@ fn ci_compile_speed_caching_and_setup_ci_tools_satisfy_rp01_rp02_rp03_rp05_rp07(
     for required in [
         "uses: ./.github/actions/setup-ci-tools",
         "python3 -m unittest discover -s scripts -p 'test_ci_scripts.py' -v",
-        "ubuntu-24\\.04-arm",
+        "scripts/check_runner_labels.py",
     ] {
         assert!(
             hygiene_section.contains(required),

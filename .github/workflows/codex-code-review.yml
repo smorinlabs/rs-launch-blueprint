@@ -28,8 +28,8 @@ jobs:
       github.event.pull_request.user.type != 'Bot' &&
       github.event.sender.type != 'Bot'
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-slim
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-slim' }}
     permissions: {}
     timeout-minutes: 5
     outputs:
@@ -68,8 +68,8 @@ jobs:
     needs: credential-preflight
     if: needs.credential-preflight.outputs.credential == 'present'
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     permissions:
       contents: read # Check out trusted base branch and fetch PR head ref
     timeout-minutes: 20
@@ -105,8 +105,8 @@ jobs:
     needs: codex-review
     if: needs.codex-review.outputs.final_message != ''
     # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
-    # Do not move it to Luxor, Blacksmith, or another third-party runner.
-    runs-on: ubuntu-latest
+    # Leave `RUNNER_PROTECTED_*` unset; never point it at Luxor, Blacksmith, or similar (OV-22).
+    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
     # No model credential reaches this job; it only publishes finished text.
     permissions:
       pull-requests: write # Post the completed Codex review comment on the PR

@@ -1157,6 +1157,7 @@ check-workflows:
     zizmor .github/
     bash scripts/check-workflow-permissions.sh
     bash scripts/check-action-pin-comments.sh
+    python3 -B scripts/check_runner_labels.py
 
 # Run all non-compiling CI hygiene gates (formatting, ast-grep security, workflows, shell, mdBook, lychee)
 [group('dev')]

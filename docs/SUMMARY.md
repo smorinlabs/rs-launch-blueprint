@@ -60,6 +60,7 @@
   - [0003 — Optional mise and Flox Setups](adr/0003-optional-mise-and-flox-setups.md)
   - [0004 — Press Receipt Large-File Exemption](adr/0004-press-receipt-large-file-exemption.md)
   - [0005 — Default-ON Pre-Push Gate and Diff-Scoped TIA](adr/0005-default-on-prepush-and-diff-scoped-tia.md)
+  - [0006 — Runner Labels from Repository Variables](adr/0006-runner-labels-from-repository-variables.md)
 - [Design Specifications](design/README.md)
 - [Research Notes](research/README.md)
   - [0001 — Property-Based Testing & Hegel Evaluation](research/0001-property-based-testing-hegel-evaluation.md)

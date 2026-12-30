@@ -1,9 +1,24 @@
+# Runner labels live in repository variables, not here (R09, OV-22). This list covers every
+# `vars.*` name used by any workflow, so a misspelled name fails instead of using the default.
+config-variables:
+  - RUNNER_UBUNTU
+  - RUNNER_MACOS
+  # Leave unset: these jobs can receive release or AI keys, or publish.
+  - RUNNER_PROTECTED_UBUNTU
+  - RUNNER_PROTECTED_MACOS
+  - ANTHROPIC_FEDERATION_RULE_ID
+  - ANTHROPIC_ORGANIZATION_ID
+  - ANTHROPIC_SERVICE_ACCOUNT_ID
+  - CI_PR_MODE
+  - CI_PR_OS_MATRIX
+  - CRATES_IO_TRUSTED_PUBLISHING
+
 # actionlint <= 1.7.12 bundles an action schema for
 # `actions/create-github-app-token@v3` that predates the non-deprecated
 # `client-id` input (live v3 action.yml deprecates `app-id`: "Use 'client-id'
 # instead"). Tracked upstream: rhysd/actionlint#648.
 #
-# Remove these narrow path-scoped ignores (and this file) once an actionlint
+# Remove these narrow path-scoped ignores once an actionlint
 # release ships regenerated bundled metadata for create-github-app-token@v3.
 paths:
   .github/workflows/release-please.yml:

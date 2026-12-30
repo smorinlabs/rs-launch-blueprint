@@ -18,7 +18,7 @@ concurrency:
 jobs:
   dependency-review:
     if: ${{ github.event.repository.visibility == 'public' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read # Check out repository manifests and probe Dependency Graph availability

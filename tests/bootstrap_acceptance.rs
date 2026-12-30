@@ -275,7 +275,7 @@ fn template_receipt_guard_and_bootstrap_workflows_satisfy_contract() {
     let guard_wf = read_text(&root, ".github/workflows/template-receipt-guard.yml");
     for required in [
         "permissions: {}",
-        "runs-on: ubuntu-latest",
+        "runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}",
         "persist-credentials: false",
         "press/press-receipt.toml",
         "::error::press-receipt.toml committed in the template",
@@ -323,7 +323,7 @@ fn template_receipt_guard_and_bootstrap_workflows_satisfy_contract() {
     let acc_wf = read_text(&root, ".github/workflows/bootstrap-acceptance.yml");
     for required in [
         "permissions: {}",
-        "runs-on: ubuntu-latest",
+        "runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}",
         "persist-credentials: false",
         "schedule:",
         "workflow_dispatch:",
@@ -510,7 +510,7 @@ fn contributors_config_roster_and_workflow_satisfy_r07_r21_f209() {
         "contents: write",
         "pull-requests: write",
         "issues: write",
-        "runs-on: ubuntu-latest",
+        "runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}",
         "fetch-depth: 0",
         "persist-credentials: false",
         "smorinlabs/contributors-please-action@3c6dbff9ef21190aa1f63b3c400ed4f0ab404ac1 # v1.3.9",

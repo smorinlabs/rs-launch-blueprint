@@ -930,6 +930,14 @@ fn release_publish_and_container_workflows_and_docs_match_p11_contract() {
 
     // 4. publish-container.yml + scripts/publish_container.py (owner 1a-A OVERRIDE of R51)
     let pc_wf = read_repo_file(&root, ".github/workflows/publish-container.yml");
+    // It publishes with GITHUB_TOKEN, so `check_runner_labels.py` cannot tell it needs protection.
+    assert_eq!(
+        pc_wf.matches("    runs-on:").count(),
+        pc_wf
+            .matches("    runs-on: ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}")
+            .count(),
+        "publish-container.yml publishes images, so it must use RUNNER_PROTECTED_* (R09)"
+    );
     for required in [
         "permissions: {}",
         "1a-A",
