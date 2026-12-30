@@ -19,6 +19,8 @@ concurrency:
 jobs:
   credential-preflight:
     name: credential-preflight
+    # Keep on a GitHub-hosted runner: this workflow can receive a GitHub App key.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -48,6 +50,8 @@ jobs:
     name: update-contributors
     needs: credential-preflight
     if: ${{ needs.credential-preflight.outputs.mode == 'app' || needs.credential-preflight.outputs.mode == 'pat' }}
+    # Keep on a GitHub-hosted runner: this workflow can receive a GitHub App key.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

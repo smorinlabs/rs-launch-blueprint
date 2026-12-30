@@ -27,6 +27,8 @@ jobs:
       github.event.pull_request.draft == false &&
       github.event.pull_request.user.type != 'Bot' &&
       github.event.sender.type != 'Bot'
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-slim
     permissions: {}
     timeout-minutes: 5
@@ -65,6 +67,8 @@ jobs:
   codex-review:
     needs: credential-preflight
     if: needs.credential-preflight.outputs.credential == 'present'
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     permissions:
       contents: read # Check out trusted base branch and fetch PR head ref
@@ -100,6 +104,8 @@ jobs:
   post-review:
     needs: codex-review
     if: needs.codex-review.outputs.final_message != ''
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     # No model credential reaches this job; it only publishes finished text.
     permissions:

@@ -38,6 +38,8 @@ jobs:
       && github.event.pull_request.draft == false
       && github.event.pull_request.user.type != 'Bot'
       && github.event.sender.type != 'Bot'
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
@@ -87,6 +89,8 @@ jobs:
     if: >-
       needs.credential-preflight.outputs.credential == 'static'
       || needs.credential-preflight.outputs.credential == 'federation'
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

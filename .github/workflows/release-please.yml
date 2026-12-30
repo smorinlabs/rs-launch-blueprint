@@ -29,6 +29,8 @@ concurrency:
 jobs:
   credential-preflight:
     name: credential-preflight
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -67,6 +69,8 @@ jobs:
     if: >-
       needs.credential-preflight.outputs.auth == 'app' ||
       needs.credential-preflight.outputs.auth == 'pat'
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
