@@ -27,6 +27,8 @@ jobs:
       github.event.sender.type != 'Bot' &&
       (github.event_name == 'pull_request_review_comment' ||
        (github.event_name == 'issue_comment' && github.event.issue.pull_request != null))
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-slim
     permissions: {}
     timeout-minutes: 5
@@ -65,6 +67,8 @@ jobs:
   codex-assistant:
     needs: credential-preflight
     if: needs.credential-preflight.outputs.credential == 'present'
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     permissions:
       contents: read # Check out default branch for read-only inspection
@@ -144,6 +148,8 @@ jobs:
   post-reply:
     needs: codex-assistant
     if: needs.codex-assistant.outputs.final_message != ''
+    # Keep on a GitHub-hosted runner: this workflow can receive release or AI keys.
+    # Do not move it to Luxor, Blacksmith, or another third-party runner.
     runs-on: ubuntu-latest
     # No model credential reaches this job; it only publishes finished text.
     permissions:
