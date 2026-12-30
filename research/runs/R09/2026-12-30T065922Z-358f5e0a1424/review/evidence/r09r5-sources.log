@@ -1,0 +1,14 @@
+PASS: S01 all 14 files under snapshots/ match their SHA256SUMS entries
+PASS: S02 an unset configuration variable reads as an empty string
+PASS: S03 GitHub's own example of the vars context sets runs-on from a variable
+PASS: S04 the vars context is available in jobs.<job_id>.runs-on
+PASS: S05 an empty string is falsy in an expression
+PASS: S06 the expressions page lists || as 'Or' and says nothing more about the value it yields (no 'ternary', no 'short-circuit')
+PASS: S07 a repository-level variable overrides an organization-level variable of the same name
+PASS: S08 GitHub recommends self-hosted runners for private repositories only
+PASS: S09 the security page says self-hosted runners should almost never be used for public repositories
+PASS: S10 a fork can propose workflow changes, and on self-hosted runners that code runs once approval is passed
+PASS: S11 the three variables pages, the vars example and the vars section of the contexts page (13 lines) never mention forks
+PASS: S12 the rule about runs from forks names secrets and does not mention variables
+PASS: S13 neither the fork section of the pull-request events page nor the approval text mentions configuration variables or the vars context
+SUMMARY: PASS=13 FAIL=0 SKIP=0

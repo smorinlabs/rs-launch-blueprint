@@ -1,0 +1,91 @@
+INFO: actionlint 1.7.12
+PASS: G01 AFTER is a merge commit whose parents are BEFORE and PRHEAD
+PASS: G02 PRHEAD and AFTER have the same tree, so the merge changed no file of the pull request
+PASS: G03 both trees extracted with git archive
+PASS: B01 BEFORE has 22 workflow files
+PASS: B02 all 51 runs-on values in BEFORE are ubuntu-latest, ubuntu-slim or the bare matrix value
+      3 ${{ matrix.os }}
+      39 ubuntu-latest
+      9 ubuntu-slim
+PASS: B03 no workflow in BEFORE mentions vars.RUNNER_
+PASS: B04 BEFORE reads exactly six variables, none of them a runner name, and none by index
+      ANTHROPIC_FEDERATION_RULE_ID
+      ANTHROPIC_ORGANIZATION_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID
+      CI_PR_MODE
+      CI_PR_OS_MATRIX
+      CRATES_IO_TRUSTED_PUBLISHING
+PASS: B05 BEFORE's actionlint.yaml has no config-variables key and no self-hosted-runner key
+PASS: B06 BEFORE: the two workflows that invoke create-github-app-token are exactly the two paths: entries
+PASS: B07 BEFORE's contract test forbids vars.RUNNER_ in every workflow
+PASS: B08 actionlint over BEFORE with its own config -> exit 0, no output
+PASS: B09 BEFORE plus a list of the four runner names only -> exit 1, the six other variables reported undefined
+      ANTHROPIC_FEDERATION_RULE_ID
+      ANTHROPIC_ORGANIZATION_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID
+      CI_PR_MODE
+      CI_PR_OS_MATRIX
+      CRATES_IO_TRUSTED_PUBLISHING
+PASS: B10 actionlint over BEFORE with the candidate config -> exit 0, no output
+PASS: A01 AFTER has 22 workflow files
+PASS: A02 50 of AFTER's 51 runs-on values are one of the six adopted expressions; the other is one literal ubuntu-latest in difftree-pr-comment.yml
+      2 ${{ matrix.os == 'macos' && (vars.RUNNER_MACOS || 'macos-latest') || vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+      1 ${{ matrix.os == 'macos' && (vars.RUNNER_PROTECTED_MACOS || 'macos-latest') || vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
+      20 ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
+      5 ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-slim' }}
+      18 ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+      4 ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}
+      1 ubuntu-latest
+PASS: A03 the ten variables AFTER's workflows read, AFTER's config-variables list and the candidate list are the same set
+      ANTHROPIC_FEDERATION_RULE_ID
+      ANTHROPIC_ORGANIZATION_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID
+      CI_PR_MODE
+      CI_PR_OS_MATRIX
+      CRATES_IO_TRUSTED_PUBLISHING
+      RUNNER_MACOS
+      RUNNER_PROTECTED_MACOS
+      RUNNER_PROTECTED_UBUNTU
+      RUNNER_UBUNTU
+PASS: A04 neither AFTER's actionlint.yaml nor the candidate has a self-hosted-runner key
+PASS: A05 actionlint over AFTER with its own config -> exit 0, no output
+PASS: A06 actionlint over AFTER with the candidate config -> exit 0, no output
+PASS: A07 AFTER: the two app-token workflows are exactly the paths: entries of its config and of the candidate, and use protected forms only
+PASS: A08 AFTER with a list of the four runner names only -> exit 1, the six other variables reported undefined
+PASS: A09 a misspelled variable name in one workflow, AFTER's config -> exit 1, RUNNER_UBUNTUU reported undefined
+      .github/workflows/dependency-review.yml:21:18: undefined configuration variable "runner_ubuntuu". defined configuration variables in actionlint.yaml are "ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGA
+PASS: A10 the same misspelling with a config that has no config-variables list -> exit 0, no output (NOT caught)
+PASS: A11 scripts/check_runner_labels.py over AFTER -> exit 0, no output
+PASS: A12 a misspelled default label in one workflow: actionlint exit 0 (NOT caught), label guard exit 1
+      FAIL [R09 runner labels]: dependency-review.yml:21: runs-on `${{ vars.RUNNER_UBUNTU || 'ubuntu-lates' }}`: use a RUNNER_* repository variable with a GitHub-hosted default (R09, docs/adr/0006)
+PASS: A13 an ordinary variable in release.yml, which names a configured secret: label guard exit 1
+      FAIL [R09 runner labels]: release.yml:39: runs-on `${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}`: this workflow can receive a configured secret, so use a RUNNER_PROTECTED_* variable (R09, docs/adr/000
+PASS: A14 nine workflows name a configured secret and use protected forms only; two more hold protected jobs the guard's secret rule does not reach
+      docs.yml 1 of 2
+      publish-container.yml 2 of 2
+PASS: A15 an ordinary variable on a publishing job of publish-container.yml and of docs.yml: label guard exit 0 (NOT caught by the guard)
+PASS: A16 a new workflow with id-token: write, no configured secret and an ordinary variable: label guard exit 0 (NOT caught by the guard)
+PASS: A17 AFTER's Rust contract tests replace the vars.RUNNER_ ban and name docs-deploy and publish-container.yml as protected (text read, tests not run)
+PASS: A18 AFTER's ADR 0006 records the change as OV-22, says the public template sets no variables, and says nothing in CI stops a protected variable being set
+PASS: A19 four jobs on an ordinary variable hold a GITHUB_TOKEN with one write scope each; the only workflow-level write scope is in difftree-pr-comment.yml, whose label is fixed; id-token: write appears on four jobs, all protected
+      canary.yml / report / issues
+      codeql.yml / analyze / security-events
+      dependency-review.yml / dependency-review / pull-requests
+      manual-pr-security-scan.yml / security-review / pull-requests
+PASS: A20 the label guard rejects an expression with no default (exit 1) and a misspelled variable name (exit 1)
+      FAIL [R09 runner labels]: dependency-review.yml:21: runs-on `${{ vars.RUNNER_UBUNTU }}`: use a RUNNER_* repository variable with a GitHub-hosted default (R09, docs/adr/0006)
+      FAIL [R09 runner labels]: dependency-review.yml:21: runs-on `${{ vars.RUNNER_UBUNTUU || 'ubuntu-latest' }}`: use a RUNNER_* repository variable with a GitHub-hosted default (R09, docs/adr/0006)
+PASS: R01 record at PRHEAD (public repository, pull request 73 still open): 18 jobs of 8 pull_request runs, all successful, all in runner group 'GitHub Actions'
+      1 macos-latest
+      13 ubuntu-latest
+      4 ubuntu-slim
+PASS: R02 record at AFTER (pull request 73 merged as AFTER at 2026-12-30T07:22:32Z): 21 jobs of 8 push runs on main; 19 ran, all successful and in runner group 'GitHub Actions'; 2 were skipped
+      1 macos-latest
+      16 ubuntu-latest
+      4 ubuntu-slim
+PASS: R03 each of the 39 recorded jobs was given a label that its workflow at AFTER writes as a default
+PASS: R04 three jobs behind a protected variable ran at AFTER, each on ubuntu-latest in runner group 'GitHub Actions'; none ran at PRHEAD
+      docs.yml / docs-deploy -> ubuntu-latest in GitHub Actions
+      release-please.yml / credential-preflight -> ubuntu-latest in GitHub Actions
+      update-contributors.yml / credential-preflight -> ubuntu-latest in GitHub Actions
+SUMMARY: PASS=37 FAIL=0 SKIP=0

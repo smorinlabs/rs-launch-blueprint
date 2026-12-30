@@ -517,3 +517,20 @@ Same rule as section 10: an acceptance binds the recommendation at one `review/D
 | W1-R24 | R24 changelog-section-mapping | A accept | 2026-09-18 | `bc5dcafa…` (revision 1) | total ordered changelog-sections list, five visible / six hidden types, default headings; judgment-only under W1-CODEX3 |
 | W1-R11 | R11 ci-workflow-job-structure + the F033 floor question | A accept, floor on Linux only | 2026-09-18 | `5fbd77d0…` (revision 1) | plan-gated compile-tier CI, six job ids; the MSRV floor verified on ubuntu-latest only (BASELINE-REVIEW open owner question 4 resolved); judgment-only under W1-CODEX3 |
 
+## 14. R09 reversal: runner labels from repository variables (2026-12-30) -- ANSWERED
+
+Context: R09 revision 5 reverses revision 4, which required fixed GitHub-hosted runner labels. Both carried raw reports recommend against the reversal, and none of revision 4's three conditions for it is recorded as met. Both fresh audits approved revision 5. The session that launched the run asked the questions in a dialog and relayed the answers to the controller, who wrote this section.
+
+The owner approved this exact statement. The launching session drafted it as one of several options and the owner selected it, so it is an approved statement and not the owner's spontaneous prose:
+
+> I pay for a third-party runner provider in private repositories and want to change provider through repository settings. Runner labels come from variables with GitHub defaults. Key-holding and publishing jobs use separate protected variables that stay unset. I accept that fork safety on public repositories depends on leaving the variables unset.
+
+The selected option also said that larger GitHub-hosted runners were not evaluated, and that the owner accepts the reversal anyway. The owner gave no reason in this answer for choosing protected variables over fixed labels on the protected jobs. Earlier in the same session the owner had asked for that change in these words: "RUNNER_UBUNTU to RUNNER_PROTECTED_UBUNTU".
+
+| question | answer | date | effect |
+|---|---|---|---|
+| R09-1: the publication tools could not publish an item whose empirical audit is on the `claude` seat | A: make the tools follow the existing seat policy | 2026-12-30 | `scripts/research_package.py` and `scripts/research_runner.py` read `empirical_auditor_overrides`; items without an override still require `audit-codex.md` |
+| R09-2: whether to repair the audits' non-blocking wording findings before publication | A: apply clause-level repairs for JA-1, JA-3, JA-5, JA-7, JA-9 and EA-1 | 2026-12-30 | twelve clauses applied under runbook section 7.5; both audits re-bound; the recommendation did not change |
+| R09-3: the owner's own record of the direction | the statement above | 2026-12-30 | R09 revision 5 accepted; bound to `2c3ebfa4…` in `docs/port/OWNER-ACCEPTANCES.md` |
+
+The dialog showed the owner the statement and described the wording repairs. It did not show the final `DECISION.md` hash. The controller made the binding under this approval.

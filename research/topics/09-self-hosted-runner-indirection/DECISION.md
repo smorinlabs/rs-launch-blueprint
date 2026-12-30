@@ -1,3 +1,321 @@
+# 2026-12-30 — R09 — self-hosted-runner-indirection (bundle, Focused) — decision (revision 5)
+
+Actor `synth-fable-2026-12-30T065922Z-358f5e0a1424-r5`, model `claude-fable-5-2`. This is a fresh synthesis context: the actor produced none of R09's raw reports, earlier decisions or audits. Item kind `bundle`, effort tier `focused` (two engines), run `2026-12-30T065922Z-358f5e0a1424`.
+
+**This revision reverses a published decision.** Revision 4 (dated 2026-09-26, published 2026-09-27) told `rs-launch-blueprint` to write fixed GitHub-hosted runner labels, and to reject runner labels read from repository variables. The owner has since directed the opposite. This revision adopts the variable design, states what the evidence does and does not support, and lists what argues against it. Revision 4 is preserved byte for byte in the final section of this file.
+
+**Terms used throughout.**
+
+- A *runner label* is the value of a job's `runs-on`. It selects the machine the job runs on. `ubuntu-latest` and `macos-latest` are labels of runners that GitHub hosts.
+- A *repository variable* is a named plain-text setting of a repository, read in a workflow as `vars.NAME`.
+- `BEFORE` is commit `2e59ff78`, where this run started. `AFTER` is commit `adfeef6a`, the merge of pull request 73 into `main`.
+- Tags such as `L10`, `B09`, `A12`, `R04` and `S11` name checks in the three scripts under `review/evidence/`. `## Empirical check` gives the commands.
+
+Fitness gates 1–6 are inapplicable: no crate is proposed or consumed.
+
+## Decision
+
+**Status.** This decision is a proposal validated in the implementation phase (owner ruling of 2026-09-10, carried from revision 4). The implementation is already ahead of this record:
+
+- When this run started, `main` was `BEFORE`. It had fixed labels and a contract test that forbids `vars.RUNNER_` (`B02`, `B03`, `B07`).
+- Pull request 73 was merged as `AFTER` at 2026-12-30T07:22:32Z, while this revision was being written (`G01`, `R02`). The brief for this revision described the pull request as unmerged. That was true at the start of the run and stopped being true during it.
+- `main` therefore implements the design below, while the published R09 is still revision 4, which rejects it. The merge changed no file under `research/`, `docs/port/` or `docs/planning/`. It records the departure as `OVERRIDE (OV-22)` in `docs/adr/0006-runner-labels-from-repository-variables.md` (`A18`).
+
+This revision does not ratify that merge. It tests the design against the evidence. "What argues against this reversal" below applies whether or not the code is merged.
+
+**What changed since revision 4.** No new evidence prompted the reversal. The owner gave a direction on a new premise: the owner now pays for a third-party runner provider in private repositories. The public templates leave every runner variable unset. The source is `review/OWNER-DIRECTION.md`, the controller's relayed summary. The purpose, that a repository changes provider through its settings without an edit to any workflow, is stated by ADR 0006 and not by that summary. The owner's own words are not yet recorded in `docs/planning/p02/owner-decisions.md`.
+
+This is **not a fired trigger.** Revision 4 named three conditions for adopting its runner-up, and none is recorded as met:
+
+| Condition in revision 4 | Recorded state |
+|---|---|
+| The owner funds faster runners for this repository | Not met: the funding is for private repositories |
+| Larger GitHub-hosted runners are considered and ruled out first | No record found in this repository |
+| The owner accepts self-hosted-class runners for pull requests from forks | Not met, and not asked for: public repositories leave the variables unset |
+
+**What the two raw reports say.** Both date from 2026-09-26 and are carried forward byte for byte (`review/CARRIED-FROM.md`). Both recommend **against** this design and rank it runner-up:
+
+- `raw/muse.md:366-374` gives the winning condition as an owner-run fleet "for the template's own repo", with larger GitHub-hosted runners "ruled out first".
+- `raw/opus.md:215-217` says the case would change if the owner funded faster runners "for the template repository itself" and accepted self-hosted-class execution of fork pull requests, or made the repository private.
+
+Neither condition describes today. The reports cover the variable mechanism, its lint behaviour and its cost. They do not cover three things this revision depends on:
+
+- the split between ordinary and protected variables, which is in neither report;
+- the private-repository premise;
+- this repository's workflows, which did not exist on 2026-09-26.
+
+**Recommendation: the pattern `variable-selected runners, hosted defaults, unset protected set`.**
+
+1. Every job's `runs-on` is an exact expression that names a repository variable and a GitHub-hosted default label. The default applies when the variable is unset. The design needs four forms:
+
+   ```text
+   ordinary   ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+   ordinary   ${{ matrix.os == 'macos' && (vars.RUNNER_MACOS || 'macos-latest') || vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+   protected  ${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
+   protected  ${{ matrix.os == 'macos' && (vars.RUNNER_PROTECTED_MACOS || 'macos-latest') || vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-latest' }}
+   ```
+
+   `main` carries two more forms, which default small jobs to `ubuntu-slim`: `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and `${{ vars.RUNNER_PROTECTED_UBUNTU || 'ubuntu-slim' }}`. This decision records those two and does not adopt them. `ubuntu-slim` is outside the registered `target-os-matrix`, it entered `main` before this reversal, and nothing here authorises it (see `## Parameters`).
+
+2. A job that can receive a configured secret, or that publishes, uses a protected expression. `RUNNER_PROTECTED_UBUNTU` and `RUNNER_PROTECTED_MACOS` stay unset in every repository, so those jobs stay on GitHub-hosted runners.
+3. A public repository, this template included, leaves all four variables unset. A private repository that wants another provider sets `RUNNER_UBUNTU` or `RUNNER_MACOS` on that one repository, never on the organization.
+4. `.github/actionlint.yaml` lists under `config-variables` every `vars.*` name that any workflow reads: ten names today. It has no `self-hosted-runner` key. It keeps one `paths:` entry for each workflow that invokes `actions/create-github-app-token@`: two files today.
+5. A label guard beside `actionlint` is part of the design, not an extra. `actionlint` cannot see a misspelled default label or a missing default (`L10`, `L13`). The guard on `main` accepts only the six expressions listed above, plus a fixed label in one named file, and rejects an ordinary expression in any workflow that names a configured secret.
+
+`review/evidence/actionlint.candidate.yml` holds a complete `.github/actionlint.yaml` of this shape. It has the same ten names and the same two `paths:` entries as the file on `main` at `AFTER` (`A03`, `A07`), and it lints both trees clean (`B10`, `A06`). In outline, with the `paths:` values abbreviated:
+
+```text
+config-variables:
+  - RUNNER_UBUNTU
+  - RUNNER_MACOS
+  - RUNNER_PROTECTED_UBUNTU      # leave unset in every repository
+  - RUNNER_PROTECTED_MACOS       # leave unset in every repository
+  - ANTHROPIC_FEDERATION_RULE_ID
+  - ANTHROPIC_ORGANIZATION_ID
+  - ANTHROPIC_SERVICE_ACCOUNT_ID
+  - CI_PR_MODE
+  - CI_PR_OS_MATRIX
+  - CRATES_IO_TRUSTED_PUBLISHING
+paths:
+  .github/workflows/release-please.yml: {ignore: [two stale-metadata messages]}
+  .github/workflows/release.yml: {ignore: [the same two messages]}
+```
+
+**Ledger rows this decision settles: F031, F056, F057, F058** (`docs/port/COMMONALITY.md`). The verdict column stays `DIVERGENT` for all four. Each row now resolves as follows:
+
+| Row | Revision 4 | Revision 5 |
+|---|---|---|
+| F031, runner selection through repository variables | rs does not adopt | rs adopts, with a protected set that stays unset |
+| F056, `self-hosted-runner.labels` in `actionlint.yaml` | absent | absent, unchanged. Labels reach `runs-on` only inside expressions, where that block does nothing (`L15`–`L17`) |
+| F057, `config-variables` in `actionlint.yaml` | absent | present: every `vars.*` name any workflow reads, ten today (`A03`) |
+| F058, suppression scope for `create-github-app-token` | one `paths:` entry per invoking workflow; one file | the same rule; two files today, `release-please.yml` and `release.yml` (`A07`) |
+
+No `BASELINE-REVIEW:` finding is raised. Revision 4's three follow-ons for the Python and TypeScript templates stand. One of them, O3, now bears on this decision and is item 3 below.
+
+**What argues against this reversal.** None of these stops the design from working in this repository. Each is a cost or a risk the owner accepts by directing it.
+
+1. **Both engines recommended against it, and no surveyed project uses it.** Neither survey found a runner label read from `vars`: 0 of 7 Rust projects (`raw/muse.md:31`) and 0 of 12 (`raw/opus.md:211`). The only new input is the owner's premise.
+2. **No recorded condition was met.** In particular, nothing records that larger GitHub-hosted runners were considered for the private repositories before a third-party provider.
+3. **Fork safety now rests on settings discipline, and the last recorded observation of that discipline was negative.** Under fixed labels, no setting could move a public repository's jobs. Under this design, one variable set on a public repository, or on the organization, moves every ordinary job. The Opus leg's live read on 2026-09-26 found the Python template, which is public, with `RUNNER_*` variables set to third-party labels (revision 4, follow-on O3). That state was not re-read here.
+4. **Nothing enforces "stays unset".** No linter or test can see a variable's value, and no workflow on `main` checks one. ADR 0006 says so itself: someone could set a `RUNNER_PROTECTED_*` variable to a third party and "nothing in CI prevents that" (`A18`). A fixed label on the protected jobs would be immune to that mistake. ADR 0006 rejects fixed labels there because a provider's migration command rewrites fixed labels and leaves expressions alone. That is the pull request author's claim and was not verified here.
+5. **Lint coverage is lost.** A misspelled variable value is invisible to every check (`L12`). ADR 0006 says the job then waits for a runner that does not exist; that was not run here. A misspelled default label and a missing default pass `actionlint` (`L10`, `L13`). Only a repository-specific guard catches them, and every generated repository must keep that guard.
+6. **"Jobs that publish" has no mechanical detector.** The guard recognises a protected job only by a configured secret in the same workflow file. Three existing publishing jobs in two workflows fall outside that rule: `docs-deploy`, `publish-version` and `promote-latest`. Rust tests pin `docs-deploy` by name and the other two by a count over `publish-container.yml` (`A14`, `A15`, `A17`). A new workflow that publishes with an identity token and no configured secret passes the guard on an ordinary variable (`A16`).
+7. **"Keys" leaves out the built-in token.** The guard exempts `GITHUB_TOKEN`. Four jobs on an ordinary variable declare one write scope each for that token: `security-events`, `issues`, and `pull-requests` twice (`A19`). In a private repository that sets `RUNNER_UBUNTU`, those jobs and their tokens run on the provider. No job on an ordinary variable may request an identity token: `id-token: write` is declared on four jobs, all protected (`A19`).
+8. **The public template gains nothing itself.** All four variables stay unset here. The template carries an expression on 50 of its 51 `runs-on` lines (`A02`) so that private copies can differ by settings alone. Every public repository generated from it carries the same cost.
+9. **The record trails the code.** The implementation was merged before this reversal was audited, and the direction is so far recorded only as a relayed summary.
+10. **The protected set bounds where a job runs, not where its inputs were produced.** Two flows at `AFTER` cross it. In `docs.yml`, `docs-build` runs on the ordinary variable and uploads the Pages artifact that the protected `docs-deploy` publishes. In `audit-triage.yml`, the protected job `triage` holds a key and reads the logs of failed `weekly-audit` jobs, which run on the ordinary variable. Where these jobs run in a private repository that sets `RUNNER_UBUNTU`, the provider's machine produces both inputs.
+
+### Principles and implementation
+
+**Shared requirement.** CI runner selection that keeps every required check meaningful on any copy of the template, keeps untrusted and key-holding work on GitHub-hosted runners, and lets a private repository change provider without an edit to a workflow. The last clause is new in this revision and comes from ADR 0006.
+
+The five principles are revision 4's. The third column is what changed.
+
+| # | Principle | How it holds under this design | Evidence and limit |
+|---|---|---|---|
+| P1 | Every job resolves to a runner in the owner-fixed OS families | **By default only.** The four forms this decision needs default to `ubuntu-latest` and `macos-latest`. A set variable can name any label | `A02`. Nine lines on `main` default to `ubuntu-slim`, which this decision does not adopt: see `## Parameters` |
+| P2 | Pull-request code from forks of a public repository runs only on GitHub-hosted runners | **By settings discipline, no longer by construction.** It holds while `RUNNER_UBUNTU` and `RUNNER_MACOS` resolve to nothing in every public repository | All 37 recorded jobs that ran did so in the runner group `GitHub Actions` (`R01`, `R02`). See "Residual risk to P2" |
+| P3 | The lint configuration declares exactly what the workflows use | **By construction of the list.** `config-variables` equals the set of names read, and there is no inert labels block | `A03`, `A04`, `L15` |
+| P4 | A known false positive is suppressed per file and per message, with a removal trigger | **Unchanged.** The `paths:` entries equal the files that invoke the action | `A07`, `L18`–`L21` |
+| P5 | A repository generated from the template works with no repository configuration | **By construction for repository variables.** They are not copied into a generated repository (`raw/opus.md:178`), so every job takes its default. An organization-level variable would still reach a repository generated into that organization | `S02`; defaults observed in `R01`–`R04` |
+
+**What must agree, and what may vary.** P2 and P5 must hold as outcomes in every public repository of the family. P3 and P4 are properties of each repository's lint file. The names and the expressions should be identical across repositories, because the purpose in ADR 0006 is that a provider change is a setting and not a workflow edit. The `paths:` entries and the other variable names vary with each repository's workflows. The Python template already uses the ordinary half of this mechanism and the TypeScript template uses fixed labels (revision 4 and both raw reports; neither repository was re-read). Bringing them into line remains the follow-on project's call.
+
+**Alternatives compared.**
+
+| Alternative | Fork safety (P2) | Provider change in a private repository | Verdict |
+|---|---|---|---|
+| A1, fixed labels (revision 4) | By construction | Edit about ten workflows, their tests and the docs, and the same again to return (ADR 0006) | Superseded by the owner's direction. Still the stronger design for a repository that will never leave GitHub-hosted runners |
+| **A2 with a protected set (this revision)** | By settings discipline | One variable per OS family; key-holding and publishing jobs do not move | **Adopted** |
+| A2 without a protected set (the Python template's shape) | By settings discipline | One variable moves every job, including those that hold keys | Rejected: no boundary around keys |
+| A2 with fixed labels on protected jobs | By settings discipline for ordinary jobs; by construction for protected jobs | As adopted | Not chosen. It is safer against a settings mistake (item 4 above). The direction names the variable form, and the reason given against this alternative is unverified |
+| A3 to A6 (identity guard, larger or vendor labels as literals, self-hosted) | As scored in revision 4 | Not applicable | Unchanged from revision 4 |
+
+**What enforces each rule.**
+
+| Rule | Enforced by | Not enforced |
+|---|---|---|
+| Only the listed expressions appear | Label guard: `scripts/check_runner_labels.py` on `main`, exit 0 on the tree and exit 1 on a misspelled default, a missing default and a misspelled variable name (`A11`, `A12`, `A20`) | `actionlint` alone accepts any expression (`L10`, `L12`, `L13`) |
+| A variable name is spelled correctly | `actionlint` with `config-variables` (`L08`, `A09`) | Without the list the misspelling passes and the job silently takes its default (`L09`, `A10`) |
+| A workflow that names a configured secret uses protected expressions only | Label guard (`A13`); true of all nine such workflows (`A14`) | — |
+| A job that publishes without a configured secret uses a protected expression | Three jobs: `docs-deploy` pinned by name in `tests/workflows_contract.rs`, and both jobs of `publish-container.yml` pinned by count in `tests/release_contract.rs` (`A17`; the text was read, the tests were not run) | A new job of this kind is unpinned until someone adds it by name (`A15`, `A16`) |
+| A protected variable stays unset; a public repository sets nothing | Nothing in the repository | Entirely the owner's discipline |
+
+**Lint coverage, before and after.** Revision 4 measured these on fixtures as `A2`, `A6a`, `A11` and `A11b`. Those four names are revision 4's own checks: they are neither this revision's `A` checks nor the alternative A2. This revision re-measures them on fixtures and on the real trees.
+
+| Mistake | Fixed labels | This design, `actionlint` with the list | This design, with the label guard |
+|---|---|---|---|
+| Misspelled label | Caught (`L11`) | **Not caught** when it is the default (`L10`) | Caught (`A12`) |
+| Misspelled variable name | Cannot occur | Caught (`L08`, `A09`) | Caught (`A20`) |
+| Variable with no default | Cannot occur | **Not caught** (`L13`) | Caught (`A20`) |
+| Misspelled variable value | Cannot occur | **Cannot be seen** (`L12`) | **Cannot be seen** |
+| A variable read by any workflow but missing from the list | Cannot occur | Fails the lint for the whole repository (`L06`, `B09`, `A08`) | — |
+
+The last row is the cost of the list. It is one list for all workflows, so the six names that have nothing to do with runners must be on it too, and a new workflow that reads a new variable fails until its name is added.
+
+**What an unset variable does.** GitHub's documentation says an unset configuration variable reads as an empty string (`S02`), that an empty string is falsy (`S05`), and that `vars` is available in `runs-on` (`S03`, `S04`). It does not say what value `||` yields (`S06`). That step rests on observation instead. The record holds 39 jobs: 18 at the head of pull request 73 and 21 on `main` at `AFTER`. One of them is the fixed-label job in `difftree-pr-comment.yml`. Each of the other 38 was given a label that its workflow writes as a default inside an expression (`R03`). The 37 jobs that ran did so in the runner group `GitHub Actions`. The other 2 were skipped: the record shows their default label and no runner (`R01`, `R02`). Three of the jobs that ran sit behind a protected variable (`R04`). These records cover `pull_request` runs from a branch of the same repository and `push` runs, at one moment. They do not show that the variables are unset: nobody read them, and a variable set to its own default would look the same.
+
+**Residual risk to P2.**
+
+- A repository-level or organization-level `RUNNER_UBUNTU` or `RUNNER_MACOS` that reaches a public repository moves its ordinary jobs. A repository-level value overrides an organization-level one (`S07`), so the organization level is the wider hazard: one value would reach every repository in its scope, public templates included.
+- GitHub recommends self-hosted runners for private repositories only, and says they should almost never be used for public ones (`S08`, `S09`). Revision 4 and both raw reports treat a third-party provider's runners as belonging to that class.
+- The claim this revision can support is narrow: with the variables unset, the committed expressions resolve to GitHub-hosted labels. It does not claim that fork code cannot reach another runner. A fork can propose changes to the workflows themselves (`S10`), so under any design the real bound is whether a runner of that class is registered where a public repository can reach it. That was not checkable here.
+- On the last recorded observation, the first `re-verify:` trigger below is already true: a read on 2026-09-26 found the Python template public with `RUNNER_*` variables set (item 3 above).
+- A private repository that has set a variable and later becomes public meets the same trigger with nobody setting anything.
+- **Gap G1, carried from revision 4 and still unproven:** whether `vars` is populated in a `pull_request` run that comes from a fork. The eleven documentation sources snapshotted here are silent, and no wider search of GitHub's documentation is recorded. The three variables pages, the `vars` example and the `vars` section of the contexts page never mention forks (`S11`), and the rule about forks names secrets only (`S12`, `S13`). The rule for secrets must not be read across to variables. G1 does not affect this template while its variables are unset, because the outcome is the default either way. It decides how bad a mistakenly set variable on a public repository would be. One run would prove it: open a pull request from a fork against a repository that has a runner variable set, and read the labels its jobs were given.
+
+**Acceptance criteria.**
+
+| # | Criterion | State |
+|---|---|---|
+| AC1 | With no runner variable set, every job is given a GitHub-hosted label | Observed for 38 jobs in 10 of the 21 workflows that carry an expression (`R01`–`R04`). The other 11 have no recorded run with these expressions |
+| AC2 | `actionlint` exits 0 on the tree with the adopted configuration, and exits 1 on a misspelled variable name | `A05`, `A06`, `A09` |
+| AC3 | The label guard exits 0 on the tree, and exits 1 on a misspelled default and on an ordinary expression beside a configured secret | `A11`–`A13` |
+| AC4 | Every job that can receive a configured secret or that publishes uses a protected expression | `A14`, plus `A17` by text |
+| AC5 | No public repository of the family, and not the organization, has any of the four variables set | **Not verified.** It needs a read of repository and organization settings |
+| AC6 | The `paths:` entries equal the workflows that invoke `create-github-app-token` | `A07` |
+
+**Reference implementations.**
+
+- `main` at `AFTER`. Of its 51 `runs-on` values, 50 are one of the six expressions listed above: 41 in the four needed forms and 9 in the two `ubuntu-slim` forms. The exception is a literal `ubuntu-latest` in `difftree-pr-comment.yml`, which ADR 0006 describes as an unmodified copy of a shared file (`A02`).
+- The Python template uses the ordinary half (carried from revision 4 and the raw reports).
+- GitHub's own example of the `vars` context sets `runs-on: ${{ vars.RUNNER }}` (`S03`).
+
+**The prompt's five questions, as they now stand.**
+
+1. *Does the TypeScript template's rationale against a third-party provider on a public template apply to rs?* Yes, and this design is meant to keep its outcome: public templates leave the variables unset, so they are not meant to run on the provider. That is unverified as a setting (AC5). All 37 recorded jobs that ran here did so in the runner group `GitHub Actions`. What is reversed is the mechanism that rationale rejected.
+2. *Does `actionlint.yaml` shrink to zero entries for F056 and F057?* For F056, yes. For F057, no: the list has ten names, four of them runner names.
+3. *What must agree across the three templates?* P2 and P5 as outcomes. Revision 4 found the argument independent of language. Whether the Python and TypeScript templates follow this direction is the follow-on project's call; neither was re-read.
+4. *The idiomatic shape if the indirection is adopted.* The shape above. It differs from revision 4's sketch in two ways: the protected names, and the three variables the workflows read today that postdate the raw reports.
+5. *F058 scope.* The census rule, unchanged.
+
+**Confidence.** High that the design works as described in this repository with the variables unset: it is merged, linted and observed. High for the lint and guard measurements. Low for every statement about settings, because none was read. The decision to adopt is the owner's; the evidence neither requires it nor forbids it.
+
+re-verify: when any RUNNER_UBUNTU, RUNNER_MACOS or RUNNER_PROTECTED variable is set on a public repository of the family or on the organization; when a workflow gains a job that publishes or receives a key; when actionlint releases a version after 1.7.12; or when GitHub documents how the vars context behaves in runs from forks
+
+## Parameters
+
+- assumes msrv-policy = stable minus 2 minor versions, raised only in a minor release, declared as rust-version in Cargo.toml and tested in CI
+- assumes rust-edition = 2024
+- assumes target-os-matrix = ubuntu-latest, macos-latest
+- assumes license = MIT OR Apache-2.0
+- owns: none
+
+Each `assumes` line is the registry value from `inputs/PARAMETERS.md`, written by script. That file is byte-identical to the live `docs/port/PARAMETERS.md`. This item owns no parameter. Its outputs are the four ledger resolutions above.
+
+**No `CONFLICT:` line is raised.** Neither raw report raises one. The four forms this decision needs default to `ubuntu-latest` and `macos-latest`, so the recommendation needs no registered value changed. Two points of friction with registered values are recorded here, so that nobody mistakes silence for agreement:
+
+- **`target-os-matrix` and `ubuntu-slim`.** The registered value is `ubuntu-latest, macos-latest`. `main` defaults nine `runs-on` lines to `ubuntu-slim`: as fixed labels at `BEFORE` (`B02`) and inside expressions at `AFTER` (`A02`). That departure predates the reversal and is not caused by it. This decision does not adopt it. The Opus leg judged that `ubuntu-slim` "would need the fixed parameter changed" (`raw/opus.md:183`), and no owner record authorising it was found, other than one sentence in ADR 0006. It needs its own owner decision: either the registry admits `ubuntu-slim`, or those nine lines return to `ubuntu-latest`. A variable set in a private repository can also name a label outside the registered pair. That is the purpose of the design, and it is outside this template's own matrix.
+- **`ci-job-structure`, owned by R11.** R09 does not consume it: the prompt's `- consumes:` line is empty and names R11 only as related. R11's value places several jobs "on ubuntu-latest". Under this design that phrase means "defaults to `ubuntu-latest`". With the variables unset, the jobs land where R11 says, apart from the `ubuntu-slim` jobs above. R11's decision and acceptance hashes match this run's `inputs/prerequisites.json`. R11 is now at revision 8.
+
+## Empirical check
+
+**Host and toolchain, every version read from the tool.** macOS 27.2.1 on `arm64` (`Darwin 27.2.0 arm64`). `actionlint` 1.7.12, the same version revision 4 used. `shellcheck` 0.11.0. `bash` 5.3.20 for the logged runs, and the system `/bin/bash` 3.2.57 for one rerun. `python3` 3.15.3. `git` 2.54.0.
+
+**Working directory.** The repository root of a worktree checked out at `BEFORE` on branch `docs/reverse-r09-runner-decision`. The scripts do not depend on the working directory: each finds its inputs from its own location, and `r09r5-repo.sh` finds the repository with `git rev-parse --show-toplevel`.
+
+**Commands, from the repository root.** `E` stands for `research/runs/R09/2026-12-30T065922Z-358f5e0a1424/review/evidence`.
+
+| Command | Exit | Checks | Log |
+|---|---|---|---|
+| `bash E/r09r5-lint.sh` | 0 | 21 PASS, 0 FAIL | `E/r09r5-lint.log` |
+| `bash E/r09r5-repo.sh` | 0 | 37 PASS, 0 FAIL | `E/r09r5-repo.log` |
+| `bash E/r09r5-sources.sh` | 0 | 13 PASS, 0 FAIL | `E/r09r5-sources.log` |
+| `shellcheck E/r09r5-lint.sh E/r09r5-repo.sh E/r09r5-sources.sh` | 0 | no findings | — |
+
+That is 71 checks. Every check asserts on content and can fail. No check uses the network, a credential, or any file under `inputs/`, `raw/` or the published topic directory.
+
+| Script | What it measures |
+|---|---|
+| `r09r5-lint.sh` | `actionlint` on fixtures: the six expressions found on `main` lint clean (`L03`–`L05`); the list is global (`L06`, `L07`); what is and is not caught (`L08`–`L14`); the labels block acts on literal labels only (`L15`–`L17`); the two `create-github-app-token` false positives and their per-file suppression (`L18`–`L21`) |
+| `r09r5-repo.sh` | This repository at three pinned commits, read with `git archive`: the commits (`G01`–`G03`); the tree at `BEFORE` (`B01`–`B10`); the tree at `AFTER`, with planted mistakes (`A01`–`A20`); and the runner labels that recorded jobs were given (`R01`–`R04`) |
+| `r09r5-sources.sh` | Snapshots of GitHub's documentation: an unset variable, the expression, precedence, GitHub's position on self-hosted runners, and silence on forks (`S01`–`S13`) |
+
+The scripts and their logs call the six expressions on `main` "adopted". They mean adopted on `main`. This decision adopts four of them and records the other two (item 1 of the recommendation).
+
+**Reruns.** Each script was run to produce its log, run again under `bash` 5.3.20 from the repository root, and run a third time under `/bin/bash` 3.2.57 from a different working directory. Each rerun was compared with its log by `diff`, and all six comparisons were empty. Nothing varies between runs. The logs hold no date, no path outside the repository, and no host detail except the line `INFO: actionlint 1.7.12`. A different `actionlint` version would fail `L01` and could change the findings quoted in the logs.
+
+**Sources read over the network, outside the pass/fail checks.** All were read without credentials on 2026-12-30 (UTC). `E/snapshots/PROVENANCE.md` gives each address, and `E/SHA256SUMS` guards each file (`S01`).
+
+- Eleven Markdown sources of GitHub's documentation, from `github/docs` at commit `4810584f`.
+- Two extracts of the GitHub REST API for this public repository: the workflow runs and jobs at the head of pull request 73, and those on `main` at `AFTER`.
+
+**One-off commands, run from the repository root.**
+
+| Command | Result |
+|---|---|
+| `git diff --name-only 2e59ff78 adfeef6a -- research docs/port docs/planning` | exit 0, no output: the merge changed nothing there |
+| `cmp research/runs/R09/2026-12-30T065922Z-358f5e0a1424/inputs/PARAMETERS.md docs/port/PARAMETERS.md` | exit 0: identical |
+| `python3 -B`, calling `check_history` from `scripts/research_runner.py` with the published `DECISION.md` and this file's bytes | returned without raising. With the final 100 bytes of this file removed, it raised, as it should |
+| `python3 -B`, calling `reverify_of` from `scripts/research_package.py` on this file | returned the trigger text of the `re-verify:` line |
+| `python3 -B`, calling `_validate_decision_text` from `scripts/research_validation.py` on this file, with that trigger text as the expected value | reported no error |
+
+**Not run.** The Rust contract tests (`cargo test`), `just check`, and `scripts/check-research-tree.sh`, which revision 4 records as taking the publication lock. No GitHub Actions job was started for this revision.
+
+**What no check here establishes.**
+
+- Whether any runner variable is set on this repository, on another repository of the family, or on the organization.
+- Gap G1.
+- That a job runs on the third-party provider when a variable is set, or that protected jobs stay on GitHub-hosted runners in a repository that sets one.
+- The label that jobs of the 11 workflows with no recorded run will be given. They include `release.yml`, `publish.yml` and `publish-container.yml`.
+- Anything about the Python or TypeScript templates today.
+
+## Engines
+
+- muse `raw/muse.md`: 1,082 lines, sha256 `ff66a8232b452fb1cc5fdef273312982ef6f14e8cb2af0c77ef9ca5ac114100b`. Family Meta. It stands in for Codex under the `engine_overrides` entry of `research/EXECUTION.json`.
+- opus `raw/opus.md`: 952 lines, sha256 `287f51a9c3db69da9362bc4c61a19851913d9e45eae4284b69f4dd0044a3346f`. Family Anthropic. It self-reports `claude-opus-5-5`.
+
+**Each engine's position.** Both recommend fixed labels and rank the variable design runner-up. Neither was asked about the owner's new premise, and neither describes a protected set. This revision does not claim either engine supports the reversal.
+
+**Provenance of the carried reports.**
+
+- The Opus report records the prompt hash `a06202eb…`. This run's prompt hash is `f112cb8d…`. The two prompt texts differ in two lines, both about the engine list: `- engines: codex, opus` became `- engines: muse, opus`, and one sentence about that substitution was added. The questions are identical.
+- The Muse report read R11 at decision hash `410e88e5…`. R11 is now revision 8, hash `2018fcdb…`. Nothing this revision takes from the Muse report depends on R11's text.
+
+**Revision 4's six disagreements, and what the reversal does to each.**
+
+| # | Disagreement | Revision 4 | Now |
+|---|---|---|---|
+| D1 | `BASELINE-REVIEW:` lines: none (Muse) or three (Opus) | None raised for rs; three follow-ons O1 to O3 for the other templates | Unchanged. O3, the Python template's set variables, now contradicts the stated policy for public templates and needs an owner review |
+| D2 | Does the variable design need a labels block? | No: the block does nothing under expressions | Unchanged: no labels block. Re-measured (`L15`–`L17`) |
+| D3 | What `config-variables` holds | Five names: two runner names and three read by the review workflows | The same rule, every name read, now gives ten: two protected names and three names that postdate the reports (`A03`) |
+| D4 | A comment documenting the escape hatch | One line, narrowed | Moot: the escape hatch is now the mechanism, documented in ADR 0006 and `AGENTS.md` |
+| D5 | Is `ci-job-structure` an `assumes` line? | No | Unchanged; see `## Parameters` |
+| D6 | Larger GitHub-hosted runners as the first speed lever | Outside the fixed matrix | A variable can hold a larger GitHub-hosted label as easily as a third-party one, so this is no longer a design question. No record shows it was considered for the private repositories |
+
+**ADR 0006's account of revision 4.** The ADR says R09 "judged that the indirection bought nothing, because every repository would run on GitHub anyway". Revision 4's case also rested on fork safety and on lint coverage. The ADR's risk section covers both a mistyped value and a protected variable being set, so nothing is hidden, but its summary of the earlier decision is partial.
+
+**Gaps.**
+
+- G1, described under "Residual risk to P2". Unproven.
+- The state of every runner variable in the family and in the organization. Unread.
+- Whether the provider's migration command behaves as ADR 0006 says. Unverified.
+- The owner's own words for this direction. Not yet recorded.
+
+**What the implementation phase must validate.**
+
+1. The first run of each of the 11 workflows with no recorded run is given a GitHub-hosted label. `release.yml` matters most: it is the only user of the protected macOS expression.
+2. A read of repository and organization variables shows none of the four names set for any public repository of the family. The Python template's state of 2026-09-26 needs this first.
+3. The run that settles G1.
+4. The Rust contract tests pass, since they alone pin the three publishing jobs that hold no configured secret.
+5. In a private repository that sets a variable: the next run's ordinary jobs carry the provider's label, and its protected jobs still run on GitHub-hosted runners.
+6. The owner's direction is recorded in `docs/planning/p02/owner-decisions.md`, including whether larger GitHub-hosted runners were considered.
+7. The registry wording for `target-os-matrix` and `ci-job-structure` is reconciled with the `ubuntu-slim` defaults.
+8. Two controls that could check the settings mechanically are tried. Neither has been run, and `github.event.repository.private` is not shown to be populated for every trigger. The first is a step that fails when a protected variable is non-empty, or when the repository is public and an ordinary variable is non-empty. The second is an expression that reads the variable only in a private repository, of the form `${{ github.event.repository.private && vars.RUNNER_UBUNTU || 'ubuntu-latest' }}`.
+
+## Supersedes
+
+**Revision 4, dated 2026-09-26 and published 2026-09-27 in commit `e23a8e15`, sha256 `13c727034f25b4e0c245f5ff402661ac79d7e9469416b0ff3a6810fcc95184e5`, superseded 2026-12-30 by owner direction.** It recommended fixed GitHub-hosted runner labels and no `config-variables` key, and it ranked the variable design runner-up.
+
+**What revision 5 reversed**, in one line each:
+
+- F031: from "rs does not adopt" to "rs adopts, with a protected set that stays unset".
+- F057: from an absent `config-variables` key to a list of every `vars.*` name the workflows read.
+
+**What revision 5 kept:** F056 absent, and the F058 census rule.
+
+The complete revision-4 entry follows, preserved verbatim.
+
 # 2026-09-26 — R09 — self-hosted-runner-indirection (bundle, Focused) — decision (revision 4)
 
 Actor `synth-r09-2026-09-26T190130Z-c43fa5d1b102-r4` (fresh resynthesis context; produced neither raw report nor any audit for this item), item kind `bundle`, effort tier `focused` (two engines). Nothing has been published for R09, so there is no `## Supersedes`.

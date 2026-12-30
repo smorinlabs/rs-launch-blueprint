@@ -1,0 +1,34 @@
+INFO: actionlint 1.7.12
+PASS: L01 actionlint is 1.7.12, the version every result below was measured on
+PASS: L02 candidate config lists 10 variable names and has no self-hosted-runner key
+PASS: L03 six adopted runs-on forms, candidate config -> exit 0, no output
+PASS: L04 six adopted runs-on forms, no config file -> exit 0, no output
+PASS: L05 six adopted runs-on forms, list of the four runner names only -> exit 0, no output
+PASS: L06 a workflow reading vars.CI_PR_MODE, list of the four runner names only -> exit 1, 1 finding(s)
+      .github/workflows/other.yml:5:13: undefined configuration variable "ci_pr_mode". defined configuration variables in actionlint.yaml are "RUNNER_MACOS", "RUNNER_PROTECTED_MACOS", "RUNNER_PROTECTED_UBUN
+PASS: L07 the same two workflows, candidate config -> exit 0, no output
+PASS: L08 misspelled variable name RUNNER_UBUNTUU, candidate config -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:18: undefined configuration variable "runner_ubuntuu". defined configuration variables in actionlint.yaml are "ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID", "A
+PASS: L09 misspelled variable name RUNNER_UBUNTUU, no config file (NOT caught) -> exit 0, no output
+PASS: L10 misspelled default label 'ubuntu-lates' inside the expression (NOT caught) -> exit 0, no output
+PASS: L11 control: the same misspelling written as a literal label -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:14: label "ubuntu-lates" is unknown. available labels are "windows-latest", "windows-latest-8-cores", "windows-2025", "windows-2025-vs2026", "windows-2022", "windows-11-arm"
+PASS: L12 an unknown label as a string where the variable would stand (NOT caught) -> exit 0, no output
+PASS: L13 runner variable with no default label (NOT caught) -> exit 0, no output
+PASS: L14 adopted expression, config-variables: [] -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:18: no configuration variable is allowed since the variables list is empty in actionlint.yaml. you may forget adding the variable "runner_ubuntu" to the list [expression]
+PASS: L15 misspelled default label, candidate config plus a labels block (block changes nothing) -> exit 0, no output
+PASS: L16 control: literal label example-runner-4cpu, candidate config -> exit 1, 1 finding(s)
+      .github/workflows/ci.yml:5:14: label "example-runner-4cpu" is unknown. available labels are "windows-latest", "windows-latest-8-cores", "windows-2025", "windows-2025-vs2026", "windows-2022", "windows-
+PASS: L17 control: the same literal label, candidate config plus a labels block -> exit 0, no output
+PASS: L18 client-id form of create-github-app-token@v3 in release.yml, no config file -> exit 1, 2 finding(s)
+      .github/workflows/release.yml:7:15: missing input "app-id" which is required by action "actions/create-github-app-token@v3". all required inputs are "app-id", "private-key" [action]
+      .github/workflows/release.yml:9:11: input "client-id" is not defined in action "actions/create-github-app-token@v3". available inputs are "app-id", "github-api-url", "owner", "permission-actions", "pe
+PASS: L19 the same step in release.yml, candidate config -> exit 0, no output
+PASS: L20 the same step in a file the candidate config does not list -> exit 1, 2 finding(s)
+      .github/workflows/unlisted.yml:7:15: missing input "app-id" which is required by action "actions/create-github-app-token@v3". all required inputs are "app-id", "private-key" [action]
+      .github/workflows/unlisted.yml:9:11: input "client-id" is not defined in action "actions/create-github-app-token@v3". available inputs are "app-id", "github-api-url", "owner", "permission-actions", "p
+PASS: L21 release.yml passed as ./.github/workflows/release.yml, candidate config -> exit 1, 2 finding(s)
+      ./.github/workflows/release.yml:7:15: missing input "app-id" which is required by action "actions/create-github-app-token@v3". all required inputs are "app-id", "private-key" [action]
+      ./.github/workflows/release.yml:9:11: input "client-id" is not defined in action "actions/create-github-app-token@v3". available inputs are "app-id", "github-api-url", "owner", "permission-actions", "
+SUMMARY: PASS=21 FAIL=0 SKIP=0

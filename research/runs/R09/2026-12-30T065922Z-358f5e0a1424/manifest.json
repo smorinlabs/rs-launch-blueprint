@@ -1,0 +1,50 @@
+{
+  "actor": "controller-opus-r09-reversal-2026-12-29",
+  "authorization_ref": "Owner direction 2026-12-29 to reverse R09 in favour of A2, relayed to this controller by the launching session; owner's own words not yet recorded in docs/planning/p02/owner-decisions.md",
+  "created_at": "2026-12-30T06:59:22Z",
+  "events": [
+    {
+      "actor": "controller-opus-r09-reversal-2026-12-29",
+      "at": "2026-12-30T06:59:22Z",
+      "state": "ready"
+    },
+    {
+      "at": "2026-12-30T13:05:10Z",
+      "publication": {
+        "acceptance_sha256": "876f1eeb84bab591e03e880f95557b5780564299838ed067131e3adaf330e116",
+        "decision_sha256": "2c3ebfa4485c406abd51051271e16cbd2c16f36fd174f4e36ab86731de350fd6",
+        "transaction": "8a643c0298f94a058a7f71ac8989b0d4"
+      },
+      "state": "published"
+    }
+  ],
+  "input_hashes": {
+    "parameters": "c6756cc185da32237432a2ecb4d71168898adb71f23715a40734dc616292d9f2",
+    "parameters_semantic": "398bc6aa62e61e8af813fa3acfdc79fe97e016f2454e4ef7bcd0bc0fcd8ae9c4",
+    "parameters_semantic_file": "3dc6038cf8e0c4e6d220184b727048c09cec6d38fa24e14c2cc7670342bfb0f1",
+    "policy": "988a774d75b00455052cae5582b82b945177acdbe18b14030dfb17cff333e210",
+    "policy_item": "0f765bdaf1b9f40e1a3e04984d6213c8508fb87b63c9ed425a5f393ef16f2631",
+    "prerequisites": "606b8998b17e91ac9a3e99001cf1ea1f0d5ade7bedb86d52dc17446a54f8c01f",
+    "prompt": "f112cb8d2e28320b036036c9fe65eade21ce6673c8e9dbbb5320e0df9fed21ad",
+    "registry": "714ede737837b3f0c8aba1073871521d38b728c2151813b32a4106954a208954"
+  },
+  "item": "R09",
+  "model": "claude-opus-5-6",
+  "operations": {},
+  "prompt_source": "research/topics/09-self-hosted-runner-indirection/prompts/self-hosted-runner-indirection.prompt.md",
+  "publication": {
+    "acceptance_sha256": "876f1eeb84bab591e03e880f95557b5780564299838ed067131e3adaf330e116",
+    "decision_sha256": "2c3ebfa4485c406abd51051271e16cbd2c16f36fd174f4e36ab86731de350fd6",
+    "transaction": "8a643c0298f94a058a7f71ac8989b0d4"
+  },
+  "remaining_budget": "USD 0.00 (no provider submission; raw reports carried forward)",
+  "required_engines": [
+    "muse",
+    "opus"
+  ],
+  "run_id": "2026-12-30T065922Z-358f5e0a1424",
+  "schema_version": 1,
+  "state": "published",
+  "tier": "focused",
+  "updated_at": "2026-12-30T13:05:10Z"
+}
