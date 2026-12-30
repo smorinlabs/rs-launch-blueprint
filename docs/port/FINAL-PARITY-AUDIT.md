@@ -47,7 +47,7 @@ All **85 / 85** resolved research items (`R36` vacated in `P01`) are implemented
 | R06 | `unsafe-code-policy` | P04 | `Cargo.toml` (`[workspace.lints.rust] unsafe_code = "forbid"`), `tests/workspace_edges.rs` |
 | R07 | `contributors-bot-trigger-cadence` | P12 | `.github/workflows/update-contributors.yml`, `tests/bootstrap_acceptance.rs` |
 | R08 | `workflow-permission-hardening` | P10 | `scripts/check-workflow-permissions.sh`, `.github/workflows/*.yml`, `zizmor.yml`, `tests/workflows_contract.rs` |
-| R09 | `self-hosted-runner-indirection` | P10 | `.github/workflows/*.yml` (`vars.RUNNER_*` with GitHub-hosted defaults), `.github/actionlint.yaml`, `scripts/check_runner_labels.py`, `tests/workflows_contract.rs` |
+| R09 | `self-hosted-runner-indirection` | P10 | `.github/workflows/*.yml` (`vars.RUNNER_*` with GitHub-hosted defaults), `.github/actionlint.yaml`, `scripts/check_runner_labels.py`, `tests/workflows_contract.rs`. Exceptions: nine `ubuntu-slim` defaults that R09 records but does not adopt, one fixed label in `difftree-pr-comment.yml`, and repository settings, which CI does not check |
 | R10 | `dependency-cache-action` | P10 | `.github/workflows/ci.yml` (`Swatinem/rust-cache@6323deb...` with `ImageOS`, `v1-rslbp`) |
 | R11 | `ci-workflow-job-structure` | P10 | `.github/workflows/ci.yml` (fail-closed `plan`, `hygiene`, `workflow-lint`, OS-matrix `check`, `msrv-floor`, `install-smoke`, `coverage`), `tests/workflows_contract.rs` |
 | R12 | `aggregate-required-status-check` | P10 | `.github/workflows/ci.yml` (`ci-ok` aggregate + `workflow-lint` completeness check), `tests/workflows_contract.rs` |
