@@ -529,11 +529,11 @@ jobs:
           env-vars: "ImageOS"
           cache-on-failure: "true"
           prefix-key: "v2-rslbp"
-          shared-key: ${{ matrix.os == 'macos-latest' && 'check-macos-v2' || 'check' }}
+          shared-key: ${{ runner.os == 'macOS' && 'check-macos-v2' || 'check' }}
           save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' || needs.plan.outputs.ci_full == 'true' }}
       - name: Install cached lefthook for repo-contract integration test (ubuntu-latest only)
         id: lefthook
-        if: ${{ matrix.os == 'ubuntu-latest' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') }}
+        if: ${{ runner.os == 'Linux' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') }}
         uses: ./.github/actions/setup-ci-tools
         with:
           tools: lefthook
@@ -542,19 +542,19 @@ jobs:
         run: echo "ImageOS=${ImageOS:-unknown}"
       - name: Enforce workspace bans, advisories, licenses, and sources (R02)
         id: deny
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
         run: just deny
       - name: Detect unused direct dependencies (cargo-machete)
         id: machete
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.code == 'true' && steps.tools.outcome == 'success' }}
         run: just check-unused-deps
       - name: Feature-powerset check on standalone library crates (cargo-hack)
         id: hack
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
         run: just check-features
       - name: Clippy, default features (R28, R30, ubuntu-latest only)
         id: clippy_default
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' }}
         shell: bash
         env:
           CARGO_BUILD_WARNINGS: deny
@@ -573,7 +573,7 @@ jobs:
           fi
       - name: Clippy, minimal standalone library crates (--no-default-features) (OV-18, R30, ubuntu-latest only)
         id: clippy_minimal
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.toolchain.outcome == 'success' }}
         env:
           CARGO_BUILD_WARNINGS: deny
         run: |
@@ -600,7 +600,7 @@ jobs:
           fi
       - name: Test, minimal standalone library crates (--no-default-features) (OV-18, ubuntu-latest only)
         id: test_minimal
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true') && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -611,7 +611,7 @@ jobs:
           exit "$rc"
       - name: Test, library and CLI packages (zero web crates) (R11, R32, OV-18, ubuntu-latest only)
         id: test_non_web
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true') && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && (needs.plan.outputs.core == 'true' || needs.plan.outputs.root == 'true' || needs.plan.outputs.cli == 'true') && steps.tools.outcome == 'success' }}
         shell: bash
         env:
           SURF_CORE: ${{ needs.plan.outputs.core }}
@@ -630,7 +630,7 @@ jobs:
           exit "$rc"
       - name: Test, web crate default features and OpenAPI snapshot drift (without otel/metrics) (R71, py P10, ubuntu-latest only)
         id: test_web_default
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.web == 'true' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.web == 'true' && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -666,7 +666,7 @@ jobs:
           exit "$rc"
       - name: Test, Dockerfile and .dockerignore contract (docker-only PRs) (R51)
         id: test_docker_contract
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.docker == 'true' && needs.plan.outputs.web != 'true' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.docker == 'true' && needs.plan.outputs.web != 'true' && steps.tools.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -677,7 +677,7 @@ jobs:
           exit "$rc"
       - name: Test, repo-contract suites (1x on ubuntu-latest)
         id: test_contracts
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && (needs.plan.outputs.contracts == 'true' || needs.plan.outputs.code == 'true') && steps.tools.outcome == 'success' && steps.lefthook.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -722,11 +722,11 @@ jobs:
           fi
       - name: Build rslbp-serve binary (ubuntu-latest only)
         id: build_web
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.web == 'true' && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.web == 'true' && steps.toolchain.outcome == 'success' }}
         run: cargo build --locked -p rs-launch-blueprint-web --bin rslbp-serve
       - name: Rustdoc build (warnings denied) (R82, ubuntu-latest only)
         id: rustdoc
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' && steps.tools.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && needs.plan.outputs.code == 'true' && steps.toolchain.outcome == 'success' && steps.tools.outcome == 'success' }}
         shell: bash
         env:
           RUSTDOCFLAGS: -D warnings

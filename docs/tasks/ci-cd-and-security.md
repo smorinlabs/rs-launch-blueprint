@@ -80,13 +80,11 @@ cleanly and report success:
   `install-smoke`, `bootstrap-acceptance`) can switch to `ubuntu-24.04-arm` for
   lower private-repo runner cost and 4-vCPU ARM64 throughput because
   `.github/actions/setup-ci-tools`, `mold`, and `taiki-e/install-action` are
-  arch-aware. For the matrix `check` job, switching only the runner label in
-  `plan`'s `check_matrix` would skip steps gated on
-  `matrix.os == 'ubuntu-latest'` (Clippy, nextest test groups, `rslbp-serve`
-  build, and rustdoc) — either keep `check` on `ubuntu-latest` or update those
-  step conditions to match an explicit primary-Linux matrix flag (and keep
-  `docker-web` and `cargo-dist` release targets aligned with their target
-  architecture).
+  arch-aware. In the matrix `check` job, the Linux-only steps (Clippy, nextest
+  test groups, `rslbp-serve` build, and rustdoc) are gated on
+  `runner.os == 'Linux'`, so they still run if the Linux label in `plan`'s
+  `check_matrix` changes. Keep `docker-web` and `cargo-dist` release targets
+  aligned with their target architecture.
 - **Docs-only fast path (`R11`):** `plan` classifies `docs/*`, `projects/*`, and
   `research/*` as docs-only (keeping packaged `README.md` and `CHANGELOG.md`
   fail-closed), skipping Tier-2 Rust, macOS, and Docker jobs on planning,
