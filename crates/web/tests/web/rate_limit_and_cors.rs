@@ -13,8 +13,8 @@ use axum::http::{HeaderValue, Method, Request, StatusCode, header};
 use rs_launch_blueprint::{InMemoryProjectsPort, ProjectsPort, ProjectsService};
 use rs_launch_blueprint_web::{
     AppState, InMemoryRateLimitStore, RATE_LIMIT_HEADER, RATE_LIMIT_POLICY_HEADER, REQUEST_ID,
-    RETRY_AFTER_HEADER, RateLimitKey, RateLimitPolicy, RateLimitStore, WebSettings, build_router,
-    retry_after_seconds,
+    RETRY_AFTER_HEADER, RateLimitDecision, RateLimitKey, RateLimitPolicy, RateLimitStore,
+    WebSettings, build_router, retry_after_seconds,
 };
 use tower::ServiceExt;
 
@@ -23,6 +23,24 @@ use crate::response_json;
 fn empty_state() -> AppState {
     let port: Arc<dyn ProjectsPort> = Arc::new(InMemoryProjectsPort::new());
     AppState::for_testing(Arc::new(ProjectsService::new(port)))
+}
+
+/// Store that evaluates every request at one fixed instant, so no tokens refill mid-test however
+/// slowly the requests run.
+struct FrozenClockStore {
+    inner: InMemoryRateLimitStore,
+    now: Instant,
+}
+
+impl RateLimitStore for FrozenClockStore {
+    fn check(
+        &self,
+        key: &RateLimitKey,
+        policy: &RateLimitPolicy,
+        _now: Instant,
+    ) -> RateLimitDecision {
+        self.inner.check(key, policy, self.now)
+    }
 }
 
 #[test]
@@ -115,7 +133,10 @@ fn rate_limit_policy_grammar_gcra_burst_independence_and_ceiling() {
 
 #[tokio::test]
 async fn default_rate_limit_enforces_429_isolates_ips_and_keeps_probes_reachable() {
-    let app = build_router(empty_state());
+    let app = build_router(empty_state().with_rate_limit(Arc::new(FrozenClockStore {
+        inner: InMemoryRateLimitStore::default(),
+        now: Instant::now(),
+    })));
     let ip1 = SocketAddr::from(([198, 51, 100, 1], 40001));
     let ip2 = SocketAddr::from(([198, 51, 100, 2], 40002));
 
