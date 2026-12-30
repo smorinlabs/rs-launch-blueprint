@@ -32,7 +32,11 @@ PROTECTED = {
 LITERAL_EXCEPTIONS = {"difftree-pr-comment.yml": {"ubuntu-latest"}}
 
 RUNS_ON = re.compile(r"^\s*(?:-\s+)?[\"']?runs-on[\"']?\s*:\s*(.*?)\s*$")
-CONFIGURED_SECRET = re.compile(r"\bsecrets\s*(?:\.\s*(?!GITHUB_TOKEN\b)\w|\[|:\s*inherit\b)")
+# Any configured secret, or the whole context as in `toJSON(secrets)`.
+CONFIGURED_SECRET = re.compile(
+    r"\bsecrets\s*(?:\.\s*(?!GITHUB_TOKEN\b)\w|\[|:\s*inherit\b)"
+    r"|\$\{\{[^}]*\bsecrets\s*[)}]"
+)
 
 
 def check_workflow(name: str, text: str) -> list[str]:

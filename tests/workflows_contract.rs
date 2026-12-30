@@ -772,6 +772,7 @@ fn runner_labels_come_from_repository_variables_r09() {
             "${{ secrets['SOME_KEY'] }}",
             false,
         ),
+        ("all-secrets", ordinary, "${{ toJSON(secrets) }}", false),
         ("luxor-literal", "luxor-ubuntu-small-2c-4g", token, false),
         ("github-literal", "ubuntu-latest", token, false),
         ("bare-matrix", "${{ matrix.os }}", token, false),
