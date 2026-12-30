@@ -46,6 +46,10 @@ mod enabled {
         REQUEST_ID, RateLimitPolicy,
     };
 
+    /// Serialize tests that assert deltas on the process-global Prometheus recorder under
+    /// single-process `cargo test --all-features`.
+    static METRICS_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     /// Validate Prometheus text exposition 0.0.4 syntax and histogram monotonicity (R79 AC7).
     fn assert_valid_prometheus_text(body: &str) {
         assert!(
@@ -76,6 +80,7 @@ mod enabled {
 
     #[tokio::test]
     async fn metrics_exposition_records_red_histograms_bounds_cardinality_and_excludes_ops() {
+        let _guard = METRICS_TEST_LOCK.lock().await;
         let settings = WebSettings {
             rate_limit_per_ip: "1000/second".parse::<RateLimitPolicy>().unwrap(),
             rate_limit_per_ip_burst: std::num::NonZeroU32::new(1000).unwrap(),
@@ -264,6 +269,7 @@ mod enabled {
 
     #[tokio::test]
     async fn metrics_disabled_setting_returns_404_while_business_routes_serve() {
+        let _guard = METRICS_TEST_LOCK.lock().await;
         // Ensure the global recorder is initialized so this test exercises the case where another
         // router in the same process enabled metrics while this router has metrics_enabled=false.
         let handle = rs_launch_blueprint_web::metrics_recorder();

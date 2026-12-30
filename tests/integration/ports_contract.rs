@@ -2,7 +2,7 @@
 //! (`R01`, `R03`, `R48`).
 //!
 //! Outbound HTTP adapter contract and schema-drift tests (`httpmock`) live in
-//! `tests/http_adapter_boundary.rs`.
+//! `tests/integration/http_adapter_boundary.rs`.
 
 use std::num::NonZeroU32;
 use std::sync::Arc;

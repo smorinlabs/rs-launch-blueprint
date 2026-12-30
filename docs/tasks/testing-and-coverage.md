@@ -18,12 +18,12 @@ just test-contract        # R83 OpenAPI 3.1 proptest contract fuzzing (`contract
 just test-all             # Full suite including slow, live, and doc tests
 ```
 
-Filter a single test file via `just test`, or invoke `cargo nextest` directly
+Filter a single test binary or module via `just test`, or invoke `cargo nextest` directly
 for filter expressions containing parentheses (so the shell preserves quotes):
 
 ```bash
-just test --test error_contract
-cargo nextest run --locked --workspace --features web -E 'test(idempotency)'
+just test --test integration error_contract::
+cargo nextest run --locked --workspace -E 'test(idempotency)'
 ```
 
 ## Test Tiers & Doubles (`R32`, `R33`, `R48`)
@@ -31,23 +31,29 @@ cargo nextest run --locked --workspace --features web -E 'test(idempotency)'
 - **Unit & domain tests:** live alongside modules in `crates/core`, `crates/cli`,
   `crates/web`, and `src/`, using the shipped `InMemoryProjectsPort` and
   `RecordingPort<P>` spy rather than mocking HTTP clients.
-- **Built-binary CLI integration tests (`tests/cli/`):** invoke the compiled
-  `CARGO_BIN_EXE_rslbp` binary via `assert_cmd` and `predicates`, verifying
-  real argv parsing, exit codes, stdout/stderr separation, and `insta` golden
-  snapshots.
-- **Property-based testing (`tests/properties.rs`, `crates/web/tests/web_properties.rs`):**
+- **Root library integration binary (`tests/integration/main.rs`):** consolidates
+  `config_and_secrets_contract`, `error_contract`, `http_adapter_boundary` (`httpmock 0.8.3`),
+  `library_api_contract`, `ports_contract`, and `properties` (`proptest 1.12.0`) into one
+  Matklad multi-module binary with exact feature gates (`config`, `http`).
+- **Built-binary CLI integration binary (`crates/cli/tests/cli/main.rs`):** invokes the
+  compiled `CARGO_BIN_EXE_rslbp` binary via `assert_cmd` and `predicates` alongside
+  `contracts`, `telemetry_contract`, and `insta` golden `help_snapshots`.
+- **Web service integration tests (`crates/web/tests/`):** consolidates `web` router,
+  `contract_mapper`, `telemetry_contract`, `web_properties`, and
+  `web_serve_contract` into `crates/web/tests/web/main.rs`, keeping `openapi.rs`,
+  `contract_fuzz.rs`, `otel_contract.rs`, and `metrics.rs` standalone for targeted
+  `--test` runs and process-global OTel/Prometheus recorder isolation.
+- **Property-based testing (`tests/integration/properties.rs`, `crates/web/tests/web/web_properties.rs`):**
   exercises invariants across generated inputs with `proptest 1.12.0`
   (`default-features = false`, `features = ["std", "bit-set", "handle-panics"]`;
   see [ADR 0002](../adr/0002-property-based-testing-scope-and-hegel-evaluation.md)).
-- **HTTP transport boundary tests (`tests/http_adapter_boundary.rs`):** test
-  `UreqProjectsAdapter` against a local `httpmock 0.8.3` server.
 - **Optional trait mocking (`--features mock`):** enables `mockall 0.15.0`
   automock support on `ProjectsPort` without adding `mockall` to default builds.
-- **Repository contract & hygiene meta-tests:** `tests/workspace_edges.rs`,
-  `tests/justfile_contract.rs`, `tests/repo_hygiene.rs`, `tests/workflows_contract.rs`,
-  `tests/release_contract.rs`, `tests/community_contract.rs`, `tests/press_source.rs`,
-  and `tests/docs_contract.rs` keep configuration, hooks, workflows, and docs in
-  lockstep.
+- **Repository contract & hygiene meta-tests (`tests/contracts/main.rs`):** consolidates
+  `workspace_edges`, `justfile_contract`, `repo_hygiene`, `workflows_contract`,
+  `release_contract`, `community_contract`, `press_source`, and `docs_contract` into
+  one `contracts` binary; template-only `tests/bootstrap_acceptance.rs` and
+  `tests/parity_audit.rs` stay standalone so Template Press strips them cleanly.
 - **Timeouts & CI/TDD profiles:** `.config/nextest.toml` sets a 60-second
   per-test timeout and defines `tdd` (terse failure-only output for
   `just test-changed`), `ci` (JUnit XML output), `ci-code` (feature-sensitive
@@ -73,12 +79,12 @@ Property-based testing follows the scope and engine contract recorded in
   `fork`/`timeout` settings (`fork: true`, non-zero `timeout`, `#[proptest(fork = true)]`,
   `PROPTEST_FORK`, `PROPTEST_TIMEOUT`) never appear in Rust sources, workflows,
   `Justfile`, or `.cargo/config.toml`.
-- **Inline `#[cfg(test)]` preference in larger workspaces:** In the 4-crate
-  template, public-API properties live in `tests/properties.rs` and
-  `crates/web/tests/web_properties.rs`. As a stamped child workspace grows to 10+
-  crates, prefer inline `#[cfg(test)]` property tests (or a consolidated
-  `tests/integration/main.rs` binary) so adding PBTs does not multiply
-  integration-test link cost.
+- **Consolidated integration binaries & inline `#[cfg(test)]`:** Public-API
+  properties live inside the consolidated `tests/integration/main.rs`
+  (`properties.rs`) and `crates/web/tests/web/main.rs` (`web_properties.rs`)
+  binaries so adding PBTs does not multiply integration-test link cost. As a
+  stamped child workspace grows to 10+ crates, continue consolidating per-crate
+  integration suites or placing internal PBTs in inline `#[cfg(test)]` modules.
 - **Committed regression seeds (`proptest-regressions/*.txt`):** Commit generated
   `proptest-regressions/*.txt` files whenever `proptest` shrinks a failure (never
   gitignore them) so CI replays every historical counterexample deterministically

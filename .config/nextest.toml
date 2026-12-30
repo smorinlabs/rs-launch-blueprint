@@ -37,12 +37,12 @@ store-failure-output = true
 # valid after Template Press removes them in stamped child repositories.
 [profile.ci-code]
 inherits = "ci"
-default-filter = "not (package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/))"
+default-filter = "not (package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|contracts|parity_audit)$/))"
 
 # Feature-invariant repo/workflow/docs/packaging contract tests — run 1x on ubuntu-latest.
 [profile.ci-contracts]
 inherits = "ci"
-default-filter = "package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|community_contract|docs_contract|justfile_contract|parity_audit|press_source|release_contract|repo_hygiene|workflows_contract|workspace_edges)$/)"
+default-filter = "package(=rs-launch-blueprint) & binary(/^(bootstrap_acceptance|contracts|parity_audit)$/)"
 
 # A test in a `slow` module raises its own cap, like @pytest.mark.timeout(N).
 [[profile.default.overrides]]

@@ -36,25 +36,18 @@ from pathlib import Path
 # Feature-invariant repository contract test binaries (matches `.config/nextest.toml`).
 CONTRACT_BINARY_NAMES: tuple[str, ...] = (
     "bootstrap_acceptance",
-    "community_contract",
-    "docs_contract",
-    "justfile_contract",
+    "contracts",
     "parity_audit",
-    "press_source",
-    "release_contract",
-    "repo_hygiene",
-    "workflows_contract",
-    "workspace_edges",
 )
 
-CONTRACT_TEST_FILES: frozenset[str] = frozenset(
-    f"tests/{name}.rs" for name in CONTRACT_BINARY_NAMES
+CONTRACT_TEST_EXACT_FILES: frozenset[str] = frozenset(
+    {
+        "tests/bootstrap_acceptance.rs",
+        "tests/parity_audit.rs",
+    }
 )
 
-# Non-workspace-edges contract binaries excluded when only Rust code changed.
-NON_CODE_CONTRACT_NAMES: tuple[str, ...] = tuple(
-    name for name in CONTRACT_BINARY_NAMES if name != "workspace_edges"
-)
+CONTRACT_TEST_PREFIXES: tuple[str, ...] = ("tests/contracts/",)
 
 # Global config/manifest/toolchain files that force a fail-closed full workspace run.
 GLOBAL_CONFIG_FILES: frozenset[str] = frozenset(
@@ -441,6 +434,19 @@ def is_readme_doctest_path(rel: str) -> bool:
     )
 
 
+def is_contract_test_path(rel: str) -> bool:
+    """Return True if ``rel`` is a repo-contract integration test file."""
+    return rel in CONTRACT_TEST_EXACT_FILES or rel.startswith(CONTRACT_TEST_PREFIXES)
+
+
+def is_crate_local_test_path(rel: str, pkg_dir: Path, root: Path) -> bool:
+    """Return True if ``rel`` only affects tests/examples/benches of its owning crate."""
+    if pkg_dir == root:
+        return rel.startswith(("tests/", "examples/", "benches/"))
+    rel_in_pkg = (root / rel).resolve(strict=False).relative_to(pkg_dir).as_posix()
+    return rel_in_pkg.startswith(("tests/", "examples/", "benches/"))
+
+
 def _find_web_package(graph: WorkspaceGraph) -> str | None:
     for name, pdir in sorted(graph.package_dirs.items()):
         rel = pdir.relative_to(graph.root).as_posix() if pdir != graph.root else "."
@@ -491,6 +497,7 @@ def classify_changes(
     web_pkg = _find_web_package(graph)
 
     direct_pkgs: set[str] = set()
+    self_only_pkgs: set[str] = set()
     run_contracts = False
     include_workspace_edges = False
     only_docs = True
@@ -508,7 +515,7 @@ def classify_changes(
                 root_package=graph.root_package,
             )
 
-        if rel in CONTRACT_TEST_FILES:
+        if is_contract_test_path(rel):
             run_contracts = True
             only_docs = False
             continue
@@ -547,24 +554,30 @@ def classify_changes(
         # Match changed path to owning workspace crate (handles deleted files without stat).
         abs_path = (graph.root / rel).resolve(strict=False)
         matched_pkg: str | None = None
+        matched_dir: Path | None = None
         for name, pdir in sorted_pkgs:
             if pdir == graph.root:
                 if rel.startswith(("src/", "tests/", "examples/", "benches/")) or rel == "build.rs":
                     matched_pkg = name
+                    matched_dir = pdir
                     break
             else:
                 try:
                     abs_path.relative_to(pdir)
                     matched_pkg = name
+                    matched_dir = pdir
                     break
                 except ValueError:
                     pass
 
-        if matched_pkg is not None:
+        if matched_pkg is not None and matched_dir is not None:
             if rel.endswith(".md"):
                 continue
-            direct_pkgs.add(matched_pkg)
             only_docs = False
+            if is_crate_local_test_path(rel, matched_dir, graph.root):
+                self_only_pkgs.add(matched_pkg)
+            else:
+                direct_pkgs.add(matched_pkg)
             if (rel.startswith(("src/", "crates/core/src/")) and rel.endswith(".rs")) or rel.endswith(
                 ("/Cargo.toml", "/clippy.toml", "/LICENSE", "/LICENSE-MIT", "/LICENSE-APACHE")
             ):
@@ -583,7 +596,7 @@ def classify_changes(
                 root_package=graph.root_package,
             )
 
-    if only_docs and not direct_pkgs and not run_contracts:
+    if only_docs and not direct_pkgs and not self_only_pkgs and not run_contracts:
         return SelectionPlan(
             scope=scope,
             mode="docs_only",
@@ -595,10 +608,11 @@ def classify_changes(
             root_package=graph.root_package,
         )
 
-    affected = transitive_reverse_deps(direct_pkgs, graph.reverse_deps)
+    affected = sorted(set(transitive_reverse_deps(direct_pkgs, graph.reverse_deps)) | self_only_pkgs)
+    touched_pkgs = direct_pkgs | self_only_pkgs
     reason_parts: list[str] = []
-    if direct_pkgs:
-        reason_parts.append(f"{len(files)} file(s) touching {','.join(sorted(direct_pkgs))}")
+    if touched_pkgs:
+        reason_parts.append(f"{len(files)} file(s) touching {','.join(sorted(touched_pkgs))}")
     if run_contracts:
         reason_parts.append("repo-contract inputs")
     return SelectionPlan(
@@ -632,18 +646,14 @@ def build_nextest_command(plan: SelectionPlan) -> list[str] | None:
         return base_cmd
 
     all_contracts_regex = "|".join(CONTRACT_BINARY_NAMES)
-    non_code_contracts_regex = "|".join(NON_CODE_CONTRACT_NAMES)
     root = plan.root_package
 
     clauses: list[str] = []
     if plan.packages:
         pkg_expr = " | ".join(f"package(={pkg})" for pkg in plan.packages)
         if root is not None and root in plan.packages and not plan.run_contracts:
-            exclude_regex = (
-                non_code_contracts_regex if plan.include_workspace_edges else all_contracts_regex
-            )
             clauses.append(
-                f"(({pkg_expr}) & not (package(={root}) & binary(/^({exclude_regex})$/)))"
+                f"(({pkg_expr}) & not (package(={root}) & binary(/^({all_contracts_regex})$/)))"
             )
         else:
             clauses.append(f"({pkg_expr})")
@@ -651,8 +661,8 @@ def build_nextest_command(plan: SelectionPlan) -> list[str] | None:
     if plan.run_contracts and root is not None:
         if root not in plan.packages:
             clauses.append(f"(package(={root}) & binary(/^({all_contracts_regex})$/))")
-    elif plan.include_workspace_edges and root is not None and root not in plan.packages:
-        clauses.append(f"(package(={root}) & binary(=workspace_edges))")
+    elif plan.include_workspace_edges and root is not None:
+        clauses.append(f"(package(={root}) & binary(=contracts) & test(/^workspace_edges::/))")
 
     if not clauses:
         return base_cmd

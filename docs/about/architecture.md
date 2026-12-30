@@ -99,6 +99,7 @@ Architectural rules are enforced by tools rather than prose:
   `rs-launch-blueprint-core` and `rs-launch-blueprint` in PR CI and release publish.
 - **Safe-code floor (`R06`):** `[workspace.lints.rust] unsafe_code = "forbid"`
   is inherited by every crate via `[lints] workspace = true`.
-- **Contract tests:** `tests/workspace_edges.rs`, `tests/ports_contract.rs`, and
-  `tests/http_adapter_boundary.rs` assert DAG topology, dependency allow-lists,
-  source leak scans, `[lib]`-only root targets, and license parity on every test run.
+- **Contract tests:** `tests/contracts/workspace_edges.rs`,
+  `tests/integration/ports_contract.rs`, and `tests/integration/http_adapter_boundary.rs`
+  assert DAG topology, dependency allow-lists, source leak scans, `[lib]`-only root
+  targets, and license parity on every test run.

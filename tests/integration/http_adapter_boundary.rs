@@ -1,8 +1,6 @@
 //! Loopback HTTP adapter contract and schema-drift tests using `httpmock` (`R01`, `R03`, `R05`,
 //! `R48`).
 
-#![cfg(feature = "http")]
-
 use std::sync::{Arc, Mutex};
 
 use httpmock::prelude::*;

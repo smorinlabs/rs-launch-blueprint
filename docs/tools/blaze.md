@@ -36,14 +36,14 @@ just blaze-run -- --version # Run `rslbp` via Blaze (falls back to `cargo run` i
 Empirical probes recorded in `just blaze-status` show the exact surfaces where
 Blaze accelerates work today versus where Cargo / `bacon` remain required:
 
-| Surface / Command                                         | Status (`blaze 0.20261127.0`)                                                 | Recommended Loop                             |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
-| `blaze test -p rs-launch-blueprint-core`                  | **PASS**                                                                      | Fast local domain unit-test loop             |
-| `blaze build -p rs-launch-blueprint --bin rslbp`          | **PASS**                                                                      | Fast local CLI binary rebuild                |
-| Workspace-wide `blaze check` / `blaze test`               | **Blocked** (`utoipa-axum 0.3.0` `routes!` macro in `crates/web`)             | Fall back to `cargo` / `just check`          |
-| `--features web`, `--features metrics`, `--features otel` | **Unsupported by CLI** (`blaze` rejects `--features`)                         | Use `cargo` / `bacon` (`just serve`)         |
-| `tests/http_adapter_boundary.rs`                          | **Blocked** (`async-lock` `easy_wrapper!` macro)                              | Use `just test --test http_adapter_boundary` |
-| Built-binary CLI / `insta` / `proptest` suites            | **Cargo-authoritative** (`ring` C objects & virtualized `CARGO_MANIFEST_DIR`) | Use `just test`                              |
+| Surface / Command                                         | Status (`blaze 0.20261127.0`)                                                 | Recommended Loop                                           |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `blaze test -p rs-launch-blueprint-core`                  | **PASS**                                                                      | Fast local domain unit-test loop                           |
+| `blaze build -p rs-launch-blueprint --bin rslbp`          | **PASS**                                                                      | Fast local CLI binary rebuild                              |
+| Workspace-wide `blaze check` / `blaze test`               | **Blocked** (`utoipa-axum 0.3.0` `routes!` macro in `crates/web`)             | Fall back to `cargo` / `just check`                        |
+| `--features web`, `--features metrics`, `--features otel` | **Unsupported by CLI** (`blaze` rejects `--features`)                         | Use `cargo` / `bacon` (`just serve`)                       |
+| `tests/integration/http_adapter_boundary.rs`              | **Blocked** (`async-lock` `easy_wrapper!` macro)                              | Use `just test --test integration http_adapter_boundary::` |
+| Built-binary CLI / `insta` / `proptest` suites            | **Cargo-authoritative** (`ring` C objects & virtualized `CARGO_MANIFEST_DIR`) | Use `just test`                                            |
 
 > [!NOTE]
 > Isolated crate probes show upstream `indexable-inc/blaze#598` (`utoipa-gen

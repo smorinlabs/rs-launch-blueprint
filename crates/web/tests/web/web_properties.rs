@@ -1,7 +1,7 @@
 //! Property-based tests for `crates/web` invariants (`R33`, `R72`, `R73`, `R74`, ADR 0002).
 //!
 //! Covers three high-ROI stateful/parser seams in `cargo test --workspace`
-//! (or `cargo test -p rs-launch-blueprint-web --test web_properties`):
+//! (or `cargo test -p rs-launch-blueprint-web --test web web_properties::`):
 //! 1. Opaque base64 cursor pagination (`pagination.rs`)
 //! 2. Compare-and-set stateful idempotency store model check (`idempotency_store.rs`)
 //! 3. Rate-limit policy parsing and GCRA admission/capacity invariants (`rate_limit.rs`)

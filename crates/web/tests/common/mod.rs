@@ -1,5 +1,5 @@
 //! Shared OpenAPI 3.1 schema-to-`proptest::Strategy` mapper for both default-tier mapper unit
-//! tests (`tests/contract_mapper.rs`) and slow-tier contract fuzzing (`tests/contract_fuzz.rs`)
+//! tests (`tests/web/contract_mapper.rs`) and slow-tier contract fuzzing (`tests/contract_fuzz.rs`)
 //! (`R83` revision 6).
 
 #![allow(

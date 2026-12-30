@@ -12,7 +12,7 @@
 # the completeness guard in `hygiene` enforces this automatically.
 #
 # Every job sets `timeout-minutes`, several times its usual duration so a cold cache still fits.
-# `tests/workflows_contract.rs` enforces this.
+# `tests/contracts/workflows_contract.rs` enforces this.
 name: CI
 
 on:
@@ -261,10 +261,7 @@ jobs:
                 code=true; web=true; docker=true; openapi=true
                 case "$f" in *.md) docs=true ;; esac
                 ;;
-              tests/cli/*)
-                code=true; cli=true
-                ;;
-              tests/bootstrap_acceptance.rs|tests/community_contract.rs|tests/docs_contract.rs|tests/justfile_contract.rs|tests/parity_audit.rs|tests/press_source.rs|tests/release_contract.rs|tests/repo_hygiene.rs|tests/workflows_contract.rs|tests/workspace_edges.rs)
+              tests/contracts/*|tests/bootstrap_acceptance.rs|tests/parity_audit.rs)
                 contracts=true
                 ;;
               tests/*)
