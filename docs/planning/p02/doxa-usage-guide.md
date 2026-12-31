@@ -6,15 +6,26 @@ deep-research engines end to end. Command record:
 
 > **Historical record.** This describes Doxa 3.2.1 as of 2026-09-08. P02 moved to
 > Doxa 3.3.0 on 2026-09-09 and is now complete. From 3.3.0, Doxa handles
-> `gpt-5.6-sol` itself, so the launcher's model shim no longer changes anything, and
-> background research on that model defaults to `reasoning_effort` `max`. Costs and
-> latencies below predate that change. See the 2026-09-09 entries in the
-> [execution ledger](execution-ledger.md).
+> `gpt-5.6-sol` itself, and background research on that model defaults to
+> `reasoning_effort` `max`. Costs and latencies below predate that change. See the
+> 2026-09-09 entries in the [execution ledger](execution-ledger.md).
+>
+> The commands below are current: Doxa's own `submit_once` setting replaced the
+> `scripts/doxa_no_retry.py` launcher that P02 used.
 
 ## The one rule
 
-**Every paid Doxa call goes through `scripts/doxa_no_retry.py`. Never call
-`doxa` directly for research.**
+**Every paid Doxa call uses `--config docs/planning/p02/doxa-pilot.config.toml`,
+which sets `submit_once = true`. Confirm the setting is active before you spend.**
+
+```bash
+<doxa-venv>/bin/doxa --config docs/planning/p02/doxa-pilot.config.toml \
+  config get execution.submit_once
+# must print true and exit 0
+```
+
+This check is free. If it prints `key not found` and exits 1, that Doxa is too
+old: it ignores the setting and still retries. Do not submit with it.
 
 Record the intent first. Without it, `run submitted` refuses the operation ID that
 the paid call returns ([runner-guide.md](runner-guide.md)):
@@ -27,7 +38,7 @@ python3 scripts/research_runner.py run intent R## --run-id <run-id> \
 Then submit:
 
 ```bash
-<doxa-venv>/bin/python scripts/doxa_no_retry.py \
+<doxa-venv>/bin/doxa \
   --config docs/planning/p02/doxa-pilot.config.toml \
   ask --mode all_deep_research \
   --prompt-file research/runs/R##/<run-id>/inputs/prompt.md \
@@ -35,16 +46,10 @@ Then submit:
   --combined --async --json
 ```
 
-Unpatched, Doxa stacks three tenacity attempts on two OpenAI SDK retries with
-no idempotency key on OpenAI or Gemini, so an ambiguous timeout can create a
-duplicate paid job that no list endpoint can reconcile. The launcher reduces
-every provider to a single create attempt. Confirm before a batch:
-
-```bash
-<doxa-venv>/bin/python scripts/doxa_no_retry.py --verify --json
-# expect: patched true · openai_sdk_max_retries 0 · every tenacity attempt 1
-#         responses_create_shim true · background_model_gpt_5_6_sol true
-```
+By default Doxa stacks three attempts on two OpenAI SDK retries with no
+idempotency key on OpenAI or Gemini, so an ambiguous timeout can create a
+duplicate paid job that no list endpoint can reconcile. With `submit_once`, Doxa
+sends each create request at most once for every provider.
 
 ## Environment
 
@@ -67,9 +72,8 @@ upstream in doxa-research PR #146 and released to PyPI as 3.2.1 on
 
 `o3-deep-research` and `o4-mini-deep-research` were shut down on 2026-07-23.
 Doxa's builtin modes still name `o3-deep-research`, so the pilot config must
-pin `gpt-5.6-sol`. That model carries no `deep-research` substring, so Doxa
-alone would send it with no tools and an unsupported `temperature`; the
-launcher's shim fixes both and forces background mode.
+pin `gpt-5.6-sol`. Doxa 3.3.0 and later send that model in the background with
+the `web_search` tool and without the unsupported `temperature`.
 
 **Real prompts cost more than these figures.** They are one-sentence questions.
 Perplexity's cost is dominated by searches, not answer length: 40 search
@@ -95,8 +99,8 @@ reasoning_effort = "low"   # flat, NOT [modes.all_deep_research.perplexity.perpl
 ```
 
 `background` is rejected inside a provider namespace
-(`Unsupported provider parameter`); the mode's `kind = "background"` plus the
-shim already force it.
+(`Unsupported provider parameter`); the mode's `kind = "background"` already
+forces it.
 
 **The pilot config currently overrides only the OpenAI namespace**, so the
 Perplexity leg would run at `high`. Decide deliberately whether to add

@@ -18,9 +18,9 @@ run or been resolved.
 | [runner-guide.md](runner-guide.md) | Local state and publication commands; no provider adapter |
 | [dependency-reconciliation.md](dependency-reconciliation.md) | Compatibility review accompanying the prompt migration |
 | [tool-readiness.md](tool-readiness.md) | Observed tool routes; the dated re-inspection records what became verified |
-| [doxa-usage-guide.md](doxa-usage-guide.md) | Historical (Doxa 3.2.1, September 2026): how paid Doxa calls were run; the launcher, config key placement, per-engine cost and latency, recovery by operation ID |
+| [doxa-usage-guide.md](doxa-usage-guide.md) | Historical (Doxa 3.2.1, September 2026): how paid Doxa calls are run; the submit-once check, config key placement, per-engine cost and latency, recovery by operation ID |
 | [paid-envelope.md](paid-envelope.md) | Prepared R38 pilot spend envelope, price references and the exact approval needed |
-| [doxa-pilot.config.toml](doxa-pilot.config.toml) | Doxa configuration for the pilot, always launched through `scripts/doxa_no_retry.py` |
+| [doxa-pilot.config.toml](doxa-pilot.config.toml) | Doxa configuration for the pilot; sets `submit_once = true` so no paid request is resent |
 | [baseline-samples.md](baseline-samples.md) | Source-backed leads; full baseline adjudication is still open |
 | [current-plan.md](current-plan.md), [contract-review.md](contract-review.md) | Captured old plan and findings against it |
 | [item-schedule.md](item-schedule.md), [dependencies.json](dependencies.json), [dependency-review.md](dependency-review.md) | Historical comparison of the old graph with the approved R58 proposal |

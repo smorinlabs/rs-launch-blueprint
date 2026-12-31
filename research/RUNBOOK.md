@@ -137,10 +137,11 @@ collect that exact operation. If submission might have succeeded but no ID
 was received, record `unknown` and reconcile provider inventory. Do not submit
 again merely because the caller timed out. Doxa's inspected OpenAI and Gemini
 clients have internal create retries without proven idempotency, and the OpenAI
-SDK adds two retries of its own. Every paid Doxa invocation therefore runs
-through `scripts/doxa_no_retry.py` under the Doxa virtual environment with
-`--config docs/planning/p02/doxa-pilot.config.toml`; the wrapper rebinds every
-provider submit to a single attempt (`--verify` prints the effective settings).
+SDK adds two retries of its own. Every paid Doxa invocation therefore uses
+`--config docs/planning/p02/doxa-pilot.config.toml`, which sets
+`submit_once = true` so Doxa sends each create request at most once. Before
+submitting, `doxa config get execution.submit_once` with the same `--config` must
+print `true` and exit 0; an older Doxa ignores the setting and still retries.
 A failed create is recorded and reconciled by the controller: Perplexity exposes
 a list endpoint for its async requests; OpenAI and Gemini expose none, so their
 inventories are reconciled from the provider dashboards and the Doxa checkpoint

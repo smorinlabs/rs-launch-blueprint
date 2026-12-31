@@ -142,14 +142,6 @@ file = "scripts/test-derive-port-docs.py"
 reason = "unit tests for template port-documentation generator"
 
 [[remove]]
-file = "scripts/doxa_no_retry.py"
-reason = "template research harness helper"
-
-[[remove]]
-file = "scripts/test-doxa-no-retry.py"
-reason = "unit tests for template research harness helper"
-
-[[remove]]
 file = "scripts/doxa_normalize.py"
 reason = "template research output normalizer"
 
