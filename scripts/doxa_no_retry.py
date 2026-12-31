@@ -5,12 +5,13 @@ P02 runbook §3 forbids resubmitting a paid research request merely because a
 caller timed out. Doxa's OpenAI and Gemini providers wrap their create calls in
 tenacity (three attempts) and the OpenAI SDK adds two more retries of its own;
 neither path sends an idempotency key, so an ambiguous timeout can create a
-duplicate paid job that no list endpoint can reconcile afterwards. Perplexity's
-async submit reuses one idempotency key across its retries, but the API only
-documents the key's purpose, not its deduplication semantics. This launcher
+duplicate paid job that no list endpoint can reconcile afterwards. This launcher
 therefore rebinds every provider submit wrapper to a single attempt before
 handing control to the normal Doxa CLI; a failed create is reported, recorded
-and reconciled by the controller instead of being retried blindly.
+and reconciled by the controller instead of being retried blindly. Perplexity's
+background submit needs no rebinding: it posts once to the Agent API and never
+retries. If Doxa gains a retrying provider method that PATCH_TARGETS does not
+name, the launcher refuses to run.
 
 The launcher also carries a replacement-model shim. OpenAI shut down
 `o3-deep-research` and `o4-mini-deep-research` on 2026-07-23 and names
@@ -43,7 +44,12 @@ PATCH_TARGETS = (
     ("doxa_research.providers.gemini", "GeminiProvider", "_deep_research_submit_with_retry"),
     ("doxa_research.providers.gemini", "GeminiProvider", "_submit_with_retry"),
     ("doxa_research.providers.perplexity", "PerplexityProvider", "_submit_with_retry"),
-    ("doxa_research.providers.perplexity", "PerplexityProvider", "_submit_async_with_retry"),
+)
+
+PROVIDER_MODULES = (
+    "doxa_research.providers.openai",
+    "doxa_research.providers.gemini",
+    "doxa_research.providers.perplexity",
 )
 
 # OpenAI model IDs that replace the shut-down deep-research models and must be
@@ -91,6 +97,21 @@ def shim_responses_create(original):
     return create
 
 
+def retrying_methods() -> list[str]:
+    """Provider methods that tenacity would still call more than once."""
+    found = []
+    for module_name in PROVIDER_MODULES:
+        for cls in vars(_import(module_name)).values():
+            if not isinstance(cls, type) or cls.__module__ != module_name:
+                continue
+            for attr, method in vars(cls).items():
+                if not hasattr(method, "retry_with"):
+                    continue
+                if getattr(method.retry.stop, "max_attempt_number", None) != 1:
+                    found.append(f"{cls.__name__}.{attr}")
+    return found
+
+
 def apply_patches() -> None:
     import openai
     from openai.resources.responses import AsyncResponses
@@ -109,6 +130,8 @@ def apply_patches() -> None:
         cls = getattr(_import(module_name), class_name)
         wrapped = getattr(cls, attr)
         setattr(cls, attr, wrapped.retry_with(stop=stop_after_attempt(1)))
+    if unpatched := retrying_methods():
+        sys.exit(f"refusing to run: Doxa would still retry {', '.join(unpatched)}")
 
     original_is_background_model = _import("doxa_research.config").is_background_model
 
@@ -150,9 +173,6 @@ def effective_settings() -> dict:
         report["tenacity_submit_attempts"][f"{class_name}.{attr}"] = getattr(
             stop, "max_attempt_number", None
         )
-    report["perplexity_async_idempotency_key"] = (
-        "uuid4 generated once per submission; documented purpose only, dedup semantics unspecified"
-    )
     client = genai.Client(
         api_key="verify-only", http_options=genai_types.HttpOptions(timeout=1000)
     )

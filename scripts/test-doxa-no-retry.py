@@ -24,7 +24,6 @@ PATCHED_TARGETS = {
     "GeminiProvider._deep_research_submit_with_retry",
     "GeminiProvider._submit_with_retry",
     "PerplexityProvider._submit_with_retry",
-    "PerplexityProvider._submit_async_with_retry",
 }
 
 
@@ -117,6 +116,52 @@ class NoRetryLauncherTests(unittest.TestCase):
         self.assertTrue(first["background"])
         self.assertEqual(second["temperature"], 0.7)
         self.assertEqual(second["tools"], [{"type": "web_search_preview"}])
+
+    def _run_code(self, code: str, check: bool = True) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [str(DOXA_PYTHON), "-B", "-c", "import sys\nsys.path.insert(0, 'scripts')\n" + code],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=check,
+            cwd=ROOT,
+        )
+
+    def test_launcher_refuses_a_retrying_submit_it_does_not_patch(self):
+        result = self._run_code(
+            "import doxa_no_retry as d\n"
+            "d.PATCH_TARGETS = tuple(t for t in d.PATCH_TARGETS if t[1] != 'PerplexityProvider')\n"
+            "d.main(['--version'])\n",
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("PerplexityProvider._submit_with_retry", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn("Doxa Research", result.stdout)
+
+    def test_perplexity_background_submit_posts_once_on_an_ambiguous_timeout(self):
+        # Offline: the transport is a stub, so no request leaves this machine.
+        result = self._run_code(
+            "import asyncio, httpx2, doxa_no_retry\n"
+            "doxa_no_retry.apply_patches()\n"
+            "from doxa_research.providers.perplexity import PerplexityProvider\n"
+            "posts = []\n"
+            "def handler(request):\n"
+            "    posts.append(request.url.path)\n"
+            "    raise httpx2.ReadTimeout('stub', request=request)\n"
+            "async def go():\n"
+            "    p = PerplexityProvider('stub', {'kind': 'background', 'model': 'sonar-deep-research'})\n"
+            "    p._async_http = httpx2.AsyncClient(\n"
+            "        base_url='https://stub.invalid', transport=httpx2.MockTransport(handler))\n"
+            "    try:\n"
+            "        await p.submit('q', 'deep_research')\n"
+            "    except Exception as exc:\n"
+            "        print(type(exc).__name__, exc)\n"
+            "asyncio.run(go())\n"
+            "print(posts)\n"
+        )
+        self.assertIn("['/v1/agent']", result.stdout)
+        self.assertIn("no retry was made", result.stdout)
 
 
 if __name__ == "__main__":
