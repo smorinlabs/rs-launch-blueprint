@@ -1,48 +1,72 @@
 # P17 — Adopt template-press-rs
 
-Switch to Rust template-press v6, then retry press-verify on ubuntu-slim
+**References**
+- **Trunk:** [PROJECTS.md](../PROJECTS.md)
+- **Depends on:** P12
+- **Tracking:** [template-press-rs](https://github.com/smorinlabs/template-press-rs)
+
+**Status:** `[~]` in progress. The version change is done; the runner retry is a separate pull request.
+
+**Goal/Requirement**: Run the Rust release of `template-press` everywhere, then retry the cheaper CI runner.
+- `press/requirements.in` pins `template-press==6.0.2`, with a hash for each of its five wheels.
+- Every install instruction is correct for 6.0.2, including on Linux ARM64.
+- 6.0.0 is not usable: its release failed, and no registry has it.
+
+**Out of Scope**
+- Changes to `template-press-rs` itself
+- P13 in `py-launch-blueprint` and P16 in `ts-launch-blueprint`, which make the same change there
+
+### Tests & Tasks
+- [x] [P17-TS01] Compare `press verify` and `press rebrand` between 5.0.0 and 6.0.2 on the same commit
+- [x] [P17-T01] Pin 6.0.2 in `press/requirements.in` and regenerate `press/requirements.txt`
+- [x] [P17-T02] Update the version in `tests/bootstrap_acceptance.rs`, the `new-rust-project` skill, and `docs/about/design-decisions.md`
+- [x] [P17-T03] Document the Linux ARM64 limit, and print the alternative when `just press-verify` cannot install the wheel
+- [x] [P17-T04] Record the new `press-verify` job time on `ubuntu-latest`
+- [x] Regression Test Status
+      2026-12-31, macOS arm64: `just check` and both live tests in `tests/bootstrap_acceptance.rs` pass with 6.0.2.
+- [ ] [P17-T05] In a second pull request, set `press-verify.yml` to `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
+- [ ] [P17-T06] Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise revert, and record the time here.
 
 ### Open questions
 
-- Does 6.0.0 give the same `press verify` and `press rebrand` results as 5.0.0 on this repository?
-- Is `press-verify` fast enough on `ubuntu-slim` with 6.0.0 to justify the cheaper runner?
+- Is `press-verify` fast enough on `ubuntu-slim` with 6.0.2 to justify the cheaper runner? PR #35 tried it with 5.0.0 and reverted it: the job took 7m04s there.
 
-### Notes
+### Comparison result (2026-12-31, commit `ef341cdd`, macOS arm64)
 
-**Why:** `template-press-rs` is the Rust port of `template-press`. It ships to
-PyPI under the same package name and keeps the `press` command. Its README
-benchmark for `press verify` on this repository is 120.93s with Python 5.0.0 and
-12.60s with the Rust version, about 9.6× faster.
-This repository gains the most because its `research/` tree is large.
+6.0.2 gives the same results as 5.0.0 on this repository:
 
-**Blocked on:** the `template-press` 6.0.0 release. Its release PR,
-[template-press-rs #24](https://github.com/smorinlabs/template-press-rs/pull/24),
-was still open on 2026-12-30, and PyPI's latest version was 5.0.0. Start when
-<https://pypi.org/project/template-press/> lists 6.0.0 or later.
+| Check | Result |
+| --- | --- |
+| `press verify` | Same JSON output and exit code 0 |
+| `press verify` with planted leaks | Same 13 findings in 3 files, exit code 1 |
+| `press rebrand` | Same output tree and file modes; only the receipt's `completed_at` time differs |
+| `press verify` in the stamped project | Same JSON output and exit code 0 |
+| `press clean` | Same files removed |
 
-**Current state (2026-12-30):** `press/requirements.in` pins
-`template-press==5.0.0`, and `press/requirements.txt` holds the hashes.
-`press-verify.yml` defaults to `ubuntu-latest`. PR #35 tried `ubuntu-slim` and
-reverted it: the job took 7m04s there, against 2m10s–3m05s on `ubuntu-latest`.
+One message differs. When every file in a top-level folder is rewritten and no
+rule covers the folder, `press rebrand` prints an advisory warning. 6.0.2 no
+longer prints it for `.config/`, `ci/`, and `examples/`, which are normal in a
+Cargo project. It still prints it for other folders.
 
-**Next steps, once unblocked:**
+| Time | 5.0.0 | 6.0.2 |
+| --- | ---: | ---: |
+| `press verify`, local (other work was running) | 135.88s | 14.70s |
+| `press rebrand`, local (other work was running) | 181.94s | 20.46s |
+| `press-verify` job on `ubuntu-latest` | 127–222s (last 6 runs) | 22s (2 runs) |
 
-1. Run `press verify` with 5.0.0 and 6.0.0 on the same commit and compare the findings.
-2. Change the pin in `press/requirements.in`, then regenerate
-   `press/requirements.txt` with `uv pip compile --generate-hashes`.
-3. Update the 5.0.0 references in `tests/bootstrap_acceptance.rs`,
-   `.claude/skills/new-rust-project/SKILL.md`, and `docs/about/design-decisions.md`.
-4. Merge the version change on `ubuntu-latest` first, and record the new job time.
-5. In a second PR, retry the cheaper runner: set `press-verify.yml` to
-   `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion
-   in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
-6. Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise
-   revert and record the time here.
+### Linux ARM64
 
-**Done when:** the pin is 6.0.0 or later, `press-verify` and bootstrap
-acceptance pass, and the runner choice is recorded with its measured time.
+6.0.2 has wheels for macOS, Linux x86_64, and Windows x64, and no source
+package. 5.0.0 was pure Python and ran anywhere. On Linux ARM64, `uv pip sync`
+fails, so `just press-verify`, `just ci-local`, and the skill's step 4 need
+`cargo install --locked template-press-cli --version 6.0.2` first. `just setup`
+and the dev container do not install `template-press`, so they are not affected.
 
-**Sibling entries:** P13 in `py-launch-blueprint` and P16 in `ts-launch-blueprint`.
+Tested on Ubuntu 24.04 ARM64: the wheel install fails, the `cargo install` build
+takes 54s, and `press verify` then passes on this repository.
 
-<!-- Idea state. Minimal by convention.
-     Promote with `project-refine P17` when ready. -->
+### Automated Verification
+- `press-verify` and bootstrap acceptance pass in CI
+
+### Manual Verification
+- The runner choice is recorded here with its measured time

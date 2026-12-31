@@ -631,7 +631,11 @@ press-verify:
     tmpdir=$(mktemp -d)
     trap 'rm -rf "$tmpdir"' EXIT
     uv venv --python 3.13 "${tmpdir}/venv"
-    uv pip sync --python "${tmpdir}/venv/bin/python" press/requirements.txt
+    if ! uv pip sync --python "${tmpdir}/venv/bin/python" press/requirements.txt; then
+        version=$(sed -n 's/^template-press==//p' press/requirements.in)
+        echo "If uv found no wheel for this platform (for example, Linux ARM64), run: cargo install --locked template-press-cli --version ${version}" >&2
+        exit 1
+    fi
     "${tmpdir}/venv/bin/press" verify
 
 # Scan staged changes and commits ahead of origin/main for secrets with gitleaks (R39)
