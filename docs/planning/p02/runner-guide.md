@@ -89,11 +89,13 @@ affected consumers in the staged index when their accepted input hashes become
 stale. The publisher rejects a candidate that leaves those consumers resolved.
 
 External execution remains disabled until paid authorization is recorded.
-Paid Doxa calls go through `scripts/doxa_no_retry.py` with the pilot config
-(`docs/planning/p02/doxa-pilot.config.toml`); see
-[paid-envelope.md](paid-envelope.md) for the exact invocation and the approval
-it needs. A publication manifest names the
-prepared `run_id`; the runner refuses it if the copied prompt, that item's
+Paid Doxa calls use the pilot config
+(`docs/planning/p02/doxa-pilot.config.toml`), which sets `submit_once = true`; see
+[doxa-usage-guide.md](doxa-usage-guide.md) for the required check and the exact
+invocation, and [paid-envelope.md](paid-envelope.md) for the approval it needs.
+That envelope is a dated record: its launch command and `--verify` step use the
+removed `scripts/doxa_no_retry.py` launcher, so do not run them.
+A publication manifest names the prepared `run_id`; the runner refuses it if the copied prompt, that item's
 execution-policy record, fixed or consumed parameter values, or accepted
 prerequisite snapshots are no longer current. It retains full policy, index,
 and parameter copies for provenance without blocking unrelated parallel work.
