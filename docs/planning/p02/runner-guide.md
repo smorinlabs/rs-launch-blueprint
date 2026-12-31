@@ -93,6 +93,8 @@ Paid Doxa calls use the pilot config
 (`docs/planning/p02/doxa-pilot.config.toml`), which sets `submit_once = true`; see
 [doxa-usage-guide.md](doxa-usage-guide.md) for the required check and the exact
 invocation, and [paid-envelope.md](paid-envelope.md) for the approval it needs.
+That envelope is a dated record: its launch command and `--verify` step use the
+removed `scripts/doxa_no_retry.py` launcher, so do not run them.
 A publication manifest names the prepared `run_id`; the runner refuses it if the copied prompt, that item's
 execution-policy record, fixed or consumed parameter values, or accepted
 prerequisite snapshots are no longer current. It retains full policy, index,
