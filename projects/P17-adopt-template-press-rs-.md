@@ -21,7 +21,7 @@
 - [x] [P17-T01] Pin 6.0.2 in `press/requirements.in` and regenerate `press/requirements.txt`
 - [x] [P17-T02] Update the version in `tests/bootstrap_acceptance.rs`, the `new-rust-project` skill, and `docs/about/design-decisions.md`
 - [x] [P17-T03] Document the Linux ARM64 limit, and print the alternative when `just press-verify` cannot install the wheel
-- [ ] [P17-T04] Record the new `press-verify` job time on `ubuntu-latest`
+- [x] [P17-T04] Record the new `press-verify` job time on `ubuntu-latest`
 - [ ] [P17-T05] In a second pull request, set `press-verify.yml` to `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
 - [ ] [P17-T06] Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise revert, and record the time here.
 
@@ -50,7 +50,7 @@ Cargo project. It still prints it for other folders.
 | --- | ---: | ---: |
 | `press verify`, local (other work was running) | 135.88s | 14.70s |
 | `press rebrand`, local (other work was running) | 181.94s | 20.46s |
-| `press-verify` job on `ubuntu-latest` | 127–222s (last 6 runs) | not measured yet |
+| `press-verify` job on `ubuntu-latest` | 127–222s (last 6 runs) | 22s, of which `press verify` 13s |
 
 ### Linux ARM64
 
@@ -59,6 +59,9 @@ package. 5.0.0 was pure Python and ran anywhere. On Linux ARM64, `uv pip sync`
 fails, so `just press-verify`, `just ci-local`, and the skill's step 4 need
 `cargo install --locked template-press-cli --version 6.0.2` first. `just setup`
 and the dev container do not install `template-press`, so they are not affected.
+
+Tested on Ubuntu 24.04 ARM64: the wheel install fails, the `cargo install` build
+takes 54s, and `press verify` then passes on this repository.
 
 ### Automated Verification
 - `press-verify` and bootstrap acceptance pass in CI
