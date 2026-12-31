@@ -140,8 +140,9 @@ clients have internal create retries without proven idempotency, and the OpenAI
 SDK adds two retries of its own. Every paid Doxa invocation therefore uses
 `--config docs/planning/p02/doxa-pilot.config.toml`, which sets
 `submit_once = true` so Doxa sends each create request at most once. Before
-submitting, `doxa config get execution.submit_once` with the same `--config` must
-print `true` and exit 0; an older Doxa ignores the setting and still retries.
+submitting, run the two-part check in
+[doxa-usage-guide.md](../docs/planning/p02/doxa-usage-guide.md). An older Doxa
+ignores the setting and still retries, yet prints `true` when asked for its value.
 A failed create is recorded and reconciled by the controller: Perplexity exposes
 a list endpoint for its async requests; OpenAI and Gemini expose none, so their
 inventories are reconciled from the provider dashboards and the Doxa checkpoint

@@ -5,9 +5,9 @@
 # are never recorded).
 #
 # submit_once needs a Doxa release that supports it. An older Doxa only warns
-# about the key and still retries, so before any paid run confirm that
-#   doxa --config docs/planning/p02/doxa-pilot.config.toml config get execution.submit_once
-# prints "true" and exits 0.
+# about the key and still retries. Before any paid run, do the two-part check in
+# docs/planning/p02/doxa-usage-guide.md. Reading the value back is not enough,
+# because an older Doxa also prints "true".
 version = "2.0"
 
 [execution]

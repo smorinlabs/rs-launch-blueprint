@@ -16,16 +16,19 @@ deep-research engines end to end. Command record:
 ## The one rule
 
 **Every paid Doxa call uses `--config docs/planning/p02/doxa-pilot.config.toml`,
-which sets `submit_once = true`. Confirm the setting is active before you spend.**
+which sets `submit_once = true`. Confirm that Doxa supports it before you spend.**
 
 ```bash
-<doxa-venv>/bin/doxa --config docs/planning/p02/doxa-pilot.config.toml \
-  config get execution.submit_once
-# must print true and exit 0
+<doxa-venv>/bin/doxa config get execution.submit_once --layer defaults &&
+  <doxa-venv>/bin/doxa --config docs/planning/p02/doxa-pilot.config.toml \
+    config get execution.submit_once
+# must print false, then true, and exit 0
 ```
 
-This check is free. If it prints `key not found` and exits 1, that Doxa is too
-old: it ignores the setting and still retries. Do not submit with it.
+This check is free. The first command proves that this Doxa supports the setting.
+If it prints `key not found` and exits 1, that Doxa is too old: it ignores the
+setting and still retries. Do not submit with it. The second command alone proves
+nothing, because an older Doxa also prints `true`.
 
 Record the intent first. Without it, `run submitted` refuses the operation ID that
 the paid call returns ([runner-guide.md](runner-guide.md)):
