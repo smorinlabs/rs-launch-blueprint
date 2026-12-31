@@ -65,3 +65,4 @@ Planning system: **Superpowers** — specs/plans live under
 - [x] **P14** — [Build profiles and disk use](projects/P14-build-profiles-and-disk-use.md) — everyday, debugging, and profiling builds, one build command, a fast check, and `target/` cleanup
 - [x] **P15** — [Optional mise and Flox setups](projects/P15-optional-mise-and-flox-setups.md) — the pinned tools through mise or Flox, and a check that the version lists agree
 - [~] **P16** — [CI limits and update coverage](projects/P16-ci-limits-and-update-coverage.md) — a time limit on every CI job, and automatic updates for the container images and Rust toolchain
+- [?] **P17** — [Adopt template-press-rs](projects/P17-adopt-template-press-rs-.md) — Switch to Rust template-press v6, then retry press-verify on ubuntu-slim
