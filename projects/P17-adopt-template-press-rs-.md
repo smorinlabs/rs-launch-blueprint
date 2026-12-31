@@ -22,6 +22,8 @@
 - [x] [P17-T02] Update the version in `tests/bootstrap_acceptance.rs`, the `new-rust-project` skill, and `docs/about/design-decisions.md`
 - [x] [P17-T03] Document the Linux ARM64 limit, and print the alternative when `just press-verify` cannot install the wheel
 - [x] [P17-T04] Record the new `press-verify` job time on `ubuntu-latest`
+- [x] Regression Test Status
+      2026-12-31, macOS arm64: `just check` and both live tests in `tests/bootstrap_acceptance.rs` pass with 6.0.2.
 - [ ] [P17-T05] In a second pull request, set `press-verify.yml` to `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
 - [ ] [P17-T06] Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise revert, and record the time here.
 
@@ -50,7 +52,7 @@ Cargo project. It still prints it for other folders.
 | --- | ---: | ---: |
 | `press verify`, local (other work was running) | 135.88s | 14.70s |
 | `press rebrand`, local (other work was running) | 181.94s | 20.46s |
-| `press-verify` job on `ubuntu-latest` | 127–222s (last 6 runs) | 22s, of which `press verify` 13s |
+| `press-verify` job on `ubuntu-latest` | 127–222s (last 6 runs) | 22s (2 runs) |
 
 ### Linux ARM64
 
