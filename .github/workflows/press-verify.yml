@@ -18,7 +18,7 @@ concurrency:
 jobs:
   press-verify:
     name: press-verify
-    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}
     timeout-minutes: 15
     permissions:
       contents: read
