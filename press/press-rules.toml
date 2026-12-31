@@ -198,6 +198,10 @@ file = "scripts/test-research-runner.py"
 reason = "unit tests for template research runner"
 
 [[remove]]
+file = "scripts/test-research-scan.py"
+reason = "unit tests for template research scanner"
+
+[[remove]]
 file = "scripts/test-research-validation.py"
 reason = "unit tests for template research validator"
 

@@ -27,6 +27,8 @@ import re
 import sys
 from pathlib import Path
 
+from research_runner import empirical_audit_name
+
 ROOT = Path(__file__).resolve().parent.parent
 ITEM_RE = re.compile(r"^R\d\d$")
 VERDICT_RE = re.compile(r"(?m)^verdict:\s*(\w+)\s*$")
@@ -157,7 +159,7 @@ def scan_run(run: Path) -> dict:
         info["parameter_mismatches"] = parameter_mismatches(decision, registry_values(ROOT))
         info["has_identities"] = (review / "identities.json").is_file()
         info["published_sha"] = published_decision_sha(manifest["item"], ROOT)
-        for kind, name in (("empirical", "audit-codex.md"), ("judgment", "audit-fable.md")):
+        for kind, name in (("empirical", empirical_audit_name(ROOT, manifest["item"])), ("judgment", "audit-fable.md")):
             a = audit_of(review / name)
             if a:
                 a["binds_current_decision"] = a["decision_sha256"] == info["decision"]["sha256"]
