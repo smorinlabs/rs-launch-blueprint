@@ -8,7 +8,7 @@
 **Status:** `[x]` done
 
 **Goal/Requirement**: Run the Rust release of `template-press` everywhere, then retry the cheaper CI runner.
-- `press/requirements.in` pins `template-press==7.0.0`, with a hash for each of its seven wheels.
+- `press/requirements.in` pins `template-press==7.0.0`, and the generated `press/requirements.txt` holds a hash for each of its seven wheels.
 - Every install instruction is correct for 7.0.0, including on Linux ARM64.
 - 6.0.0 is not usable: its release failed, and no registry has it.
 

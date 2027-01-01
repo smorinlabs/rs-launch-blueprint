@@ -114,7 +114,7 @@ uv pip sync --python .venv/bin/python press/requirements.txt
 .venv/bin/press check-tools --target .
 ```
 
-`template-press` 6 is a compiled binary built from
+`template-press` is a compiled binary built from
 [`smorinlabs/template-press-rs`](https://github.com/smorinlabs/template-press-rs).
 PyPI has wheels for macOS and Linux (x86_64 and ARM64), and for Windows x64.
 There is no wheel for Windows ARM64, so `uv pip sync` stops there with "no wheels
