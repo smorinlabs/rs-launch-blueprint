@@ -95,7 +95,7 @@ Create an initialization branch off `main` so `main` stays clean for PR review:
 git switch -c chore/initialize-template
 ```
 
-## Step 4 — Fetch Cargo cache and provision pinned Template Press (`template-press==6.0.2`)
+## Step 4 — Fetch Cargo cache and provision pinned Template Press (`template-press==6.1.0`)
 
 Pre-populate the local Cargo registry cache from the committed `Cargo.lock` so
 Template Press's offline `cargo update --workspace --offline` regeneration
@@ -105,7 +105,7 @@ succeeds even on a machine with an empty Cargo cache:
 cargo fetch --locked
 ```
 
-Install the hash-pinned `template-press==6.0.2` release declared in
+Install the hash-pinned `template-press==6.1.0` release declared in
 `press/requirements.txt` into a local virtual environment:
 
 ```bash
@@ -116,14 +116,13 @@ uv pip sync --python .venv/bin/python press/requirements.txt
 
 `template-press` 6 is a compiled binary built from
 [`smorinlabs/template-press-rs`](https://github.com/smorinlabs/template-press-rs).
-PyPI has wheels for macOS (Intel and Apple silicon), Linux x86_64, and Windows
-x64 only. On Linux ARM64, including the dev container on Apple silicon,
-`uv pip sync` stops with "no wheels with a matching platform tag". There, build
-the same version from crates.io instead, and run `press` wherever these steps
-say `.venv/bin/press`:
+PyPI has wheels for macOS and Linux (x86_64 and ARM64), and for Windows x64.
+There is no wheel for Windows ARM64, so `uv pip sync` stops there with "no wheels
+with a matching platform tag". On that platform only, build the same version from
+crates.io instead, and run `press` wherever these steps say `.venv/bin/press`:
 
 ```bash
-cargo install --locked template-press-cli --version 6.0.2
+cargo install --locked template-press-cli --version 6.1.0
 press check-tools --target .
 ```
 

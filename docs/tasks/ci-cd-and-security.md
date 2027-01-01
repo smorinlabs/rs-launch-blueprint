@@ -194,10 +194,9 @@ gap between `Swatinem/rust-cache` and `Bazel`:
 
 - **`press-verify.yml` (`R15`):** standalone required check verifying Template
   Press drift invariants (with fast-path skip for removed-only and verified
-  `release-please` PRs). PyPI has no `template-press` 6 wheel for Linux ARM64, so
-  keep this job on an x86_64 runner. To run `just press-verify` or
-  `just ci-local` on Linux ARM64, first run
-  `cargo install --locked template-press-cli --version 6.0.2`.
+  `release-please` PRs). PyPI has no `template-press` wheel for Windows ARM64.
+  To run `just press-verify` there, first run
+  `cargo install --locked template-press-cli --version 6.1.0`.
 - **`dep-audit.yml` (`R13`):** weekly Monday (`05:00 UTC`) `cargo-audit`,
   `cargo-deny`, and OSV-Scanner audit (`weekly-audit`).
 - **`dependency-review.yml` (`F046`):** blocks PRs introducing vulnerable Cargo

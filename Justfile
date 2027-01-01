@@ -633,7 +633,7 @@ press-verify:
     uv venv --python 3.13 "${tmpdir}/venv"
     if ! uv pip sync --python "${tmpdir}/venv/bin/python" press/requirements.txt; then
         version=$(sed -n 's/^template-press==//p' press/requirements.in)
-        echo "If uv found no wheel for this platform (for example, Linux ARM64), run: cargo install --locked template-press-cli --version ${version}" >&2
+        echo "If uv found no wheel for this platform (for example, Windows ARM64), run: cargo install --locked template-press-cli --version ${version}" >&2
         exit 1
     fi
     "${tmpdir}/venv/bin/press" verify

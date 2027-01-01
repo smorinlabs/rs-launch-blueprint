@@ -397,7 +397,7 @@ fn bootstrap_skill_and_agents_symlink_match_contract() {
         "cargo fetch --locked",
         "--base main",
         "press/requirements.txt",
-        "template-press==6.0.2",
+        "template-press==6.1.0",
         "press check-tools",
         "press clean",
         "press rebrand",
