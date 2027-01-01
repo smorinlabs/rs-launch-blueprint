@@ -5,7 +5,7 @@
 - **Depends on:** P12
 - **Tracking:** [template-press-rs](https://github.com/smorinlabs/template-press-rs)
 
-**Status:** `[~]` in progress. The version change is done; the runner retry is a separate pull request.
+**Status:** `[x]` done
 
 **Goal/Requirement**: Run the Rust release of `template-press` everywhere, then retry the cheaper CI runner.
 - `press/requirements.in` pins `template-press==6.0.2`, with a hash for each of its five wheels.
@@ -24,12 +24,14 @@
 - [x] [P17-T04] Record the new `press-verify` job time on `ubuntu-latest`
 - [x] Regression Test Status
       2026-12-31, macOS arm64: `just check` and both live tests in `tests/bootstrap_acceptance.rs` pass with 6.0.2.
-- [ ] [P17-T05] In a second pull request, set `press-verify.yml` to `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
-- [ ] [P17-T06] Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise revert, and record the time here.
+- [x] [P17-T05] In a second pull request, set `press-verify.yml` to `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
+- [x] [P17-T06] Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise revert, and record the time here.
 
-### Open questions
+### Runner choice (2026-12-31)
 
-- Is `press-verify` fast enough on `ubuntu-slim` with 6.0.2 to justify the cheaper runner? PR #35 tried it with 5.0.0 and reverted it: the job took 7m04s there.
+`press-verify` stays on `ubuntu-slim`. With 6.0.2 the job takes 37–38s there
+(3 runs), against 22s on `ubuntu-latest`. PR #35 tried `ubuntu-slim` with 5.0.0
+and reverted it: the job took 7m04s.
 
 ### Comparison result (2026-12-31, commit `ef341cdd`, macOS arm64)
 
