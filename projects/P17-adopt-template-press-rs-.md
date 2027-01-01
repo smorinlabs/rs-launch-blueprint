@@ -8,8 +8,8 @@
 **Status:** `[x]` done
 
 **Goal/Requirement**: Run the Rust release of `template-press` everywhere, then retry the cheaper CI runner.
-- `press/requirements.in` pins `template-press==6.1.0`, with a hash for each of its seven wheels.
-- Every install instruction is correct for 6.1.0, including on Linux ARM64.
+- `press/requirements.in` pins `template-press==7.0.0`, with a hash for each of its seven wheels.
+- Every install instruction is correct for 7.0.0, including on Linux ARM64.
 - 6.0.0 is not usable: its release failed, and no registry has it.
 
 **Out of Scope**
@@ -26,6 +26,7 @@
       2026-12-31, macOS arm64: `just check` and both live tests in `tests/bootstrap_acceptance.rs` pass with 6.0.2.
 - [x] [P17-T05] In a second pull request, set `press-verify.yml` to `${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}` and update the matching assertion in `tests/contracts/press_source.rs`. `scripts/check_runner_labels.py` already allows that label.
 - [x] [P17-T06] Keep `ubuntu-slim` only if the measured job time is acceptable. Otherwise revert, and record the time here.
+- [x] [P17-T07] Move the pin, hashes and instructions to 7.0.0. It removes sample commands this repository never used; `press verify --json` output is identical to 6.1.0.
 
 ### Runner choice (2026-12-31)
 
@@ -60,7 +61,7 @@ Cargo project. It still prints it for other folders.
 
 6.1.0 (2027-01-01) adds Linux ARM64 wheels, so `uv pip sync` works there and the
 workaround below is gone from the instructions. Windows ARM64 still has no wheel
-and still needs `cargo install --locked template-press-cli --version 6.1.0`.
+and still needs `cargo install --locked template-press-cli --version 7.0.0`.
 
 The limit in 6.0.2, for the record:
 
