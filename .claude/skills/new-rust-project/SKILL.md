@@ -95,7 +95,7 @@ Create an initialization branch off `main` so `main` stays clean for PR review:
 git switch -c chore/initialize-template
 ```
 
-## Step 4 — Fetch Cargo cache and provision pinned Template Press (`template-press==6.1.0`)
+## Step 4 — Fetch Cargo cache and provision pinned Template Press (`template-press==7.0.0`)
 
 Pre-populate the local Cargo registry cache from the committed `Cargo.lock` so
 Template Press's offline `cargo update --workspace --offline` regeneration
@@ -105,7 +105,7 @@ succeeds even on a machine with an empty Cargo cache:
 cargo fetch --locked
 ```
 
-Install the hash-pinned `template-press==6.1.0` release declared in
+Install the hash-pinned `template-press==7.0.0` release declared in
 `press/requirements.txt` into a local virtual environment:
 
 ```bash
@@ -114,7 +114,7 @@ uv pip sync --python .venv/bin/python press/requirements.txt
 .venv/bin/press check-tools --target .
 ```
 
-`template-press` 6 is a compiled binary built from
+`template-press` is a compiled binary built from
 [`smorinlabs/template-press-rs`](https://github.com/smorinlabs/template-press-rs).
 PyPI has wheels for macOS and Linux (x86_64 and ARM64), and for Windows x64.
 There is no wheel for Windows ARM64, so `uv pip sync` stops there with "no wheels
@@ -122,7 +122,7 @@ with a matching platform tag". On that platform only, build the same version fro
 crates.io instead, and run `press` wherever these steps say `.venv/bin/press`:
 
 ```bash
-cargo install --locked template-press-cli --version 6.1.0
+cargo install --locked template-press-cli --version 7.0.0
 press check-tools --target .
 ```
 
