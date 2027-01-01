@@ -46,6 +46,46 @@ const INHERITED_GIT_ENV_VARS: &[&str] = &[
     "GIT_PREFIX",
 ];
 
+/// Names for one generated project.
+struct NameSet {
+    id: &'static str,
+    package: &'static str,
+    repo: &'static str,
+    app: &'static str,
+    display: &'static str,
+    author: &'static str,
+}
+
+/// CI runs each set as its own job (`RSLBP_NAME_SET`); without it, every set runs.
+const NAME_SETS: &[NameSet] = &[
+    NameSet {
+        id: "same-shape",
+        package: "harbor_sample",
+        repo: "harbor-sample",
+        app: "harborctl",
+        display: "Harbor Sample",
+        author: "Example Maintainer",
+    },
+    // The repository sets the package name here; nothing else is related, and no
+    // name is a dictionary word.
+    NameSet {
+        id: "unrelated",
+        package: "beaconry_service_monorepo",
+        repo: "beaconry-service-monorepo",
+        app: "orbitctl",
+        display: "Maplewick Desk",
+        author: "Quillon Vexley",
+    },
+    NameSet {
+        id: "one-word",
+        package: "zephyr",
+        repo: "zephyr",
+        app: "zephyr",
+        display: "Zephyr",
+        author: "Example Maintainer",
+    },
+];
+
 fn repo_root() -> PathBuf {
     if let Some(dir) = env::var_os("CARGO_MANIFEST_DIR") {
         let candidate = PathBuf::from(dir);
@@ -328,7 +368,7 @@ fn template_receipt_guard_and_bootstrap_workflows_satisfy_contract() {
         "schedule:",
         "workflow_dispatch:",
         "pull_request:",
-        "release-please--",
+        "merge_group:",
         "astral-sh/setup-uv@",
         "bootstrap_acceptance",
     ] {
@@ -336,6 +376,207 @@ fn template_receipt_guard_and_bootstrap_workflows_satisfy_contract() {
             acc_wf.contains(required),
             "bootstrap-acceptance.yml missing `{required}`"
         );
+    }
+}
+
+/// The dedented `run: |` script of the step with this `id`.
+fn step_script(workflow: &str, id: &str) -> String {
+    let after_id = workflow
+        .split_once(&format!("        id: {id}\n"))
+        .unwrap_or_else(|| panic!("bootstrap-acceptance.yml has no step `{id}`"))
+        .1;
+    let body = after_id
+        .split_once("        run: |\n")
+        .unwrap_or_else(|| panic!("step `{id}` has no script"))
+        .1;
+    body.lines()
+        .take_while(|line| line.is_empty() || line.starts_with("          "))
+        .map(|line| line.get(10..).unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn run_script(script: &str, cwd: &Path, vars: &[(&str, &str)]) -> std::process::Output {
+    Command::new("bash")
+        .args(["-c", script])
+        .current_dir(cwd)
+        .env_clear()
+        .env("PATH", env::var_os("PATH").expect("PATH"))
+        .envs(vars.iter().copied())
+        .output()
+        .expect("run workflow step")
+}
+
+#[test]
+fn bootstrap_acceptance_is_safe_to_require() {
+    let workflow = read_text(&repo_root(), ".github/workflows/bootstrap-acceptance.yml");
+    let trigger = workflow
+        .split_once("\non:\n")
+        .and_then(|(_, rest)| rest.split_once("\npermissions:"))
+        .expect("`on:` block")
+        .0;
+    for absent in ["paths:", "paths-ignore:"] {
+        assert!(
+            !trigger.contains(absent),
+            "a required check must always start"
+        );
+    }
+
+    let sets: Vec<&str> = NAME_SETS.iter().map(|set| set.id).collect();
+    let matrix = format!("name-set: [{}]", sets.join(", "));
+    assert!(
+        workflow.contains(&matrix),
+        "the workflow must run `{matrix}`"
+    );
+
+    let gate = workflow
+        .split_once("\n  bootstrap-acceptance:\n")
+        .expect("bootstrap-acceptance job")
+        .1;
+    for required in [
+        "    name: bootstrap-acceptance\n",
+        "    needs: [plan, press]\n",
+        "    if: always()\n",
+    ] {
+        assert!(gate.contains(required), "result job missing `{required}`");
+    }
+
+    // `cargo test -- --exact` passes when a name matches no test.
+    let source = read_text(&repo_root(), "tests/bootstrap_acceptance.rs");
+    let named: Vec<&str> = workflow
+        .split("live::")
+        .skip(1)
+        .filter_map(|rest| rest.split([')', ' ', '\n']).next())
+        .collect();
+    assert_eq!(named.len(), 3, "{named:?}");
+    for name in named {
+        assert!(source.contains(&format!("fn {name}()")), "no test `{name}`");
+    }
+
+    let scratch = TempDir::new("acceptance-gate");
+    for (plan, run, press, passes) in [
+        ("success", "true", "success", true),
+        ("success", "false", "skipped", true),
+        ("success", "true", "failure", false),
+        ("success", "true", "cancelled", false),
+        ("success", "true", "skipped", false),
+        ("failure", "", "skipped", false),
+        ("cancelled", "", "skipped", false),
+        ("success", "", "skipped", false),
+    ] {
+        let out = run_script(
+            &step_script(&workflow, "gate"),
+            scratch.path(),
+            &[
+                ("GITHUB_STEP_SUMMARY", "/dev/null"),
+                ("PLAN_RESULT", plan),
+                ("RUN", run),
+                ("PRESS_RESULT", press),
+            ],
+        );
+        assert_eq!(out.status.success(), passes, "{plan}/{run}/{press}");
+    }
+}
+
+#[test]
+fn presses_are_skipped_only_when_no_change_can_affect_them() {
+    type Change = fn(&Path);
+    fn edit(root: &Path, rel: &str) {
+        let path = root.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "new\n").unwrap();
+    }
+
+    let root = repo_root();
+    let workflow = read_text(&root, ".github/workflows/bootstrap-acceptance.yml");
+    let script = step_script(&workflow, "decide");
+
+    let removed = script
+        .lines()
+        .find_map(|line| line.strip_prefix("removed='")?.strip_suffix('\''))
+        .expect("removed='...' list");
+    let rules = read_text(&root, "press/press-rules.toml");
+    for dir in removed.split('|') {
+        assert!(
+            rules.contains(&format!("[[remove]]\ndir = \"{dir}\"\n")),
+            "`{dir}` is skipped, but the press does not remove it"
+        );
+    }
+
+    let cases: [(&str, &str, Change); 8] = [
+        ("edit in a removed folder", "false", |r| {
+            edit(r, "projects/a.md")
+        }),
+        ("addition to one", "false", |r| edit(r, "docs/port/b.md")),
+        ("no change", "true", |_| {}),
+        ("edit elsewhere", "true", |r| edit(r, "README.md")),
+        ("both", "true", |r| {
+            edit(r, "projects/a.md");
+            edit(r, "docs/c.md");
+        }),
+        // Both make press refuse: a stale [[remove]] rule, and a link there.
+        ("deletion in a removed folder", "true", |r| {
+            fs::remove_file(r.join("projects/a.md")).unwrap();
+        }),
+        ("symlink in a removed folder", "true", |r| {
+            std::os::unix::fs::symlink("a.md", r.join("projects/link")).unwrap();
+        }),
+        ("folder with a similar name", "true", |r| {
+            edit(r, "projects-x/a.md")
+        }),
+    ];
+    for (label, expected, change) in cases {
+        let repo = TempDir::new("acceptance-plan");
+        let git = |args: &[&str]| -> String {
+            let mut cmd = Command::new("git");
+            cmd.args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(["-c", "commit.gpgSign=false"])
+                .args(args)
+                .current_dir(repo.path());
+            for var in INHERITED_GIT_ENV_VARS {
+                cmd.env_remove(var);
+            }
+            let out = cmd.output().expect("run git");
+            assert!(out.status.success(), "git {args:?}: {out:?}");
+            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+        };
+        git(&["init", "-q"]);
+        edit(repo.path(), "projects/keep.md");
+        fs::write(repo.path().join("projects/a.md"), "old\n").unwrap();
+        fs::write(repo.path().join("README.md"), "old\n").unwrap();
+        git(&["add", "--all"]);
+        git(&["commit", "-q", "-m", "base"]);
+        let base = git(&["rev-parse", "HEAD"]);
+        change(repo.path());
+        git(&["add", "--all"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "change"]);
+
+        let output = repo.path().join(".git/github-output");
+        let missing = "f".repeat(40);
+        for (event, base_sha, want) in [
+            ("pull_request", base.as_str(), expected),
+            ("pull_request", "", "true"),
+            ("pull_request", missing.as_str(), "true"),
+            ("merge_group", base.as_str(), "true"),
+            ("schedule", "", "true"),
+        ] {
+            fs::write(&output, "").unwrap();
+            let out = run_script(
+                &script,
+                repo.path(),
+                &[
+                    ("GITHUB_OUTPUT", output.to_str().unwrap()),
+                    ("EVENT_NAME", event),
+                    ("BASE_SHA", base_sha),
+                ],
+            );
+            assert!(out.status.success(), "{label}: {out:?}");
+            assert_eq!(
+                fs::read_to_string(&output).unwrap().trim(),
+                format!("run={want}"),
+                "{label}, {event}"
+            );
+        }
     }
 }
 
@@ -583,6 +824,13 @@ mod live {
         );
     }
 
+    const GIT_IDENTITY: [(&str, &str); 4] = [
+        ("GIT_AUTHOR_NAME", "Bootstrap Acceptance"),
+        ("GIT_AUTHOR_EMAIL", "acceptance@example.org"),
+        ("GIT_COMMITTER_NAME", "Bootstrap Acceptance"),
+        ("GIT_COMMITTER_EMAIL", "acceptance@example.org"),
+    ];
+
     fn run_checked(
         cwd: &Path,
         program: &Path,
@@ -645,9 +893,102 @@ mod live {
         }
     }
 
+    /// A committed copy of the template, as GitHub creates it for a new repository.
+    fn instantiate_template(root: &Path, child: &Path, git: &Path, repo: &str) {
+        fs::create_dir_all(child).expect("create child dir");
+        copy_tracked_tree(root, child);
+        let origin = format!("https://github.com/example-labs/{repo}.git");
+        for args in [
+            &["init", "--initial-branch=main"][..],
+            &["config", "commit.gpgSign", "false"],
+            &["add", "--all"],
+            &["commit", "-m", "chore: instantiate template"],
+            &["remote", "add", "origin", &origin],
+        ] {
+            run_checked(child, git, args, &GIT_IDENTITY);
+        }
+    }
+
+    fn write_answers(path: &Path, names: &NameSet) {
+        fs::write(
+            path,
+            format!(
+                "[answers]\n\
+                 package_name = \"{}\"\n\
+                 repo_name = \"{}\"\n\
+                 app_name = \"{}\"\n\
+                 author = \"{}\"\n\
+                 email = \"maintainer@example.com\"\n\
+                 owner = \"example-labs\"\n\
+                 display_name = \"{}\"\n",
+                names.package, names.repo, names.app, names.author, names.display
+            ),
+        )
+        .expect("write answers");
+    }
+
+    /// The root crate is named after both `repo_name` and `package_name`, so they must
+    /// match. This is a documented limit: press must refuse before it writes anything.
+    #[test]
+    #[ignore = "live: provisions pinned template-press via uv and presses a template copy"]
+    fn press_refuses_a_package_name_that_does_not_match_the_repository() {
+        let root = repo_root();
+        let git = find_on_path("git").expect("git on PATH");
+        let scratch = TempDir::new("acceptance-refusal");
+        let press = provision_press_bin(&root, scratch.path());
+        let child = scratch.path().join("child");
+        let names = NameSet {
+            id: "refused",
+            package: "zephyr",
+            repo: "zephyr-service-monorepo",
+            app: "orbitctl",
+            display: "Zephyr",
+            author: "Example Maintainer",
+        };
+        instantiate_template(&root, &child, &git, names.repo);
+        let answers = scratch.path().join("press-answers.toml");
+        write_answers(&answers, &names);
+
+        let out = Command::new(&press)
+            .args(["rebrand", "--target", ".", "--config"])
+            .arg(&answers)
+            .current_dir(&child)
+            .output()
+            .expect("run press rebrand");
+        let report = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(out.status.code(), Some(2), "{report}");
+        assert!(report.contains("cargo_names"), "{report}");
+        assert_eq!(
+            run_checked(&child, &git, &["status", "--porcelain"], &GIT_IDENTITY),
+            "",
+            "a refused press must not change the project"
+        );
+    }
+
     #[test]
     #[ignore = "live: stamps a fresh child repo into a temp dir, runs full `just check`, packaging, CLI and web /healthz smoke"]
     fn stamped_child_rebrands_cleanly_and_passes_just_check() {
+        let requested = env::var("RSLBP_NAME_SET").ok();
+        let selected: Vec<&NameSet> = NAME_SETS
+            .iter()
+            .filter(|set| requested.as_deref().is_none_or(|id| id == set.id))
+            .collect();
+        assert!(
+            !selected.is_empty(),
+            "unknown RSLBP_NAME_SET: {requested:?}"
+        );
+        for names in selected {
+            println!("name set: {}", names.id);
+            press_and_exercise_child(names);
+        }
+    }
+
+    fn press_and_exercise_child(names: &NameSet) {
+        let (repo, app) = (names.repo, names.app);
         let root = repo_root();
         let git = find_on_path("git").expect("git on PATH");
         let just = find_on_path("just").expect("just on PATH");
@@ -655,61 +996,18 @@ mod live {
 
         let scratch = TempDir::new("p12-bootstrap-acceptance");
         let press = provision_press_bin(&root, scratch.path());
-        let child = scratch.path().join("harbor-sample");
+        let child = scratch.path().join(repo);
         let child_target = env::var_os("RSLBP_BOOTSTRAP_TARGET_DIR")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| scratch.path().join("cargo-target"));
-        fs::create_dir_all(&child).expect("create child dir");
 
-        copy_tracked_tree(&root, &child);
+        instantiate_template(&root, &child, &git, repo);
         let expected_difftree = read_text(&child, ".github/workflows/difftree-pr-comment.yml");
-
-        let git_env = [
-            ("GIT_AUTHOR_NAME", "Bootstrap Acceptance"),
-            ("GIT_AUTHOR_EMAIL", "acceptance@example.org"),
-            ("GIT_COMMITTER_NAME", "Bootstrap Acceptance"),
-            ("GIT_COMMITTER_EMAIL", "acceptance@example.org"),
-        ];
-        run_checked(&child, &git, &["init", "--initial-branch=main"], &git_env);
-        run_checked(
-            &child,
-            &git,
-            &["config", "commit.gpgSign", "false"],
-            &git_env,
-        );
-        run_checked(&child, &git, &["add", "--all"], &git_env);
-        run_checked(
-            &child,
-            &git,
-            &["commit", "-m", "chore: instantiate template"],
-            &git_env,
-        );
-        run_checked(
-            &child,
-            &git,
-            &[
-                "remote",
-                "add",
-                "origin",
-                "https://github.com/example-labs/harbor-sample.git",
-            ],
-            &git_env,
-        );
+        let git_env = GIT_IDENTITY;
 
         let answers = scratch.path().join("press-answers.toml");
-        fs::write(
-            &answers,
-            "[answers]\n\
-             package_name = \"harbor_sample\"\n\
-             repo_name = \"harbor-sample\"\n\
-             app_name = \"harborctl\"\n\
-             author = \"Example Maintainer\"\n\
-             email = \"maintainer@example.org\"\n\
-             owner = \"example-labs\"\n\
-             display_name = \"Harbor Sample\"\n",
-        )
-        .expect("write answers");
+        write_answers(&answers, names);
 
         run_checked(&child, &press, &["check-tools", "--target", "."], &[]);
         run_checked(&child, &press, &["clean", "--target", ".", "--show"], &[]);
@@ -751,19 +1049,13 @@ mod live {
         let receipt_doc: toml::Value =
             toml::from_str(&read_text(&child, "press/press-receipt.toml")).expect("parse receipt");
         assert_eq!(receipt_doc["press"]["verified"].as_bool(), Some(true));
-        assert_eq!(
-            receipt_doc["press"]["to"]["repo_name"].as_str(),
-            Some("harbor-sample")
-        );
-        assert_eq!(
-            receipt_doc["press"]["to"]["app_name"].as_str(),
-            Some("harborctl")
-        );
+        assert_eq!(receipt_doc["press"]["to"]["repo_name"].as_str(), Some(repo));
+        assert_eq!(receipt_doc["press"]["to"]["app_name"].as_str(), Some(app));
         let new_source: toml::Value = toml::from_str(&read_text(&child, "press/press-source.toml"))
             .expect("parse new source");
         assert_eq!(
             new_source["identity"]["package_name"].as_str(),
-            Some("harbor_sample")
+            Some(names.package)
         );
 
         // difftree-pr-comment.yml preserved verbatim via keep_names (#618).
@@ -850,10 +1142,12 @@ mod live {
         let cli_ver = run_checked(
             &child,
             &cargo,
-            &["run", "--locked", "--bin", "harborctl", "--", "--version"],
+            &["run", "--locked", "--bin", app, "--", "--version"],
             &target_env,
         );
-        assert_eq!(cli_ver.trim(), "harborctl 0.1.0");
+        assert_eq!(cli_ver.trim(), format!("{app} 0.1.0"));
+
+        let serve = format!("{app}-serve");
 
         let serve_ver = run_checked(
             &child,
@@ -862,42 +1156,43 @@ mod live {
                 "run",
                 "--locked",
                 "-p",
-                "harbor-sample-web",
+                &format!("{repo}-web"),
                 "--bin",
-                "harborctl-serve",
+                &serve,
                 "--",
                 "--version",
             ],
             &target_env,
         );
-        assert_eq!(serve_ver.trim(), "harborctl-serve 0.1.0");
+        assert_eq!(serve_ver.trim(), format!("{serve} 0.1.0"));
 
-        // Boot harborctl-serve on an ephemeral loopback port and verify /healthz.
+        // Boot the web server on an ephemeral loopback port and verify /healthz.
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
         let port = listener.local_addr().unwrap().port();
         drop(listener);
 
-        let serve_bin = child_target.join("debug/harborctl-serve");
+        let serve_bin = child_target.join("debug").join(&serve);
         assert!(
             serve_bin.is_file(),
             "expected built {}",
             serve_bin.display()
         );
+        let env_prefix = app.to_uppercase().replace('-', "_");
         let mut server = Command::new(&serve_bin)
             .current_dir(&child)
-            .env("HARBORCTL_WEB_HOST", "127.0.0.1")
-            .env("HARBORCTL_WEB_PORT", port.to_string())
+            .env(format!("{env_prefix}_WEB_HOST"), "127.0.0.1")
+            .env(format!("{env_prefix}_WEB_PORT"), port.to_string())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("spawn harborctl-serve");
+            .expect("spawn web server");
 
         let deadline = Instant::now() + Duration::from_secs(15);
         let mut health_body = None;
         while Instant::now() < deadline {
             assert!(
                 server.try_wait().expect("poll server").is_none(),
-                "harborctl-serve exited before becoming ready"
+                "web server exited before becoming ready"
             );
             if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) {
                 let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
@@ -924,7 +1219,7 @@ mod live {
         let _ = server.kill();
         let _ = server.wait();
 
-        let body = health_body.expect("harborctl-serve /healthz did not respond within 15s");
+        let body = health_body.expect("web server /healthz did not respond within 15s");
         let health: serde_json::Value =
             serde_json::from_str(&body).unwrap_or_else(|e| panic!("invalid JSON `{body}`: {e}"));
         assert_eq!(health["status"].as_str(), Some("ok"));
