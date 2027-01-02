@@ -99,9 +99,8 @@ git switch -c chore/initialize-template
 
 ## Step 4 — Fetch Cargo cache and provision pinned Template Press (`template-press==7.1.0`)
 
-Pre-populate the local Cargo registry cache from the committed `Cargo.lock` so
-Template Press's offline `cargo update --workspace --offline` regeneration
-succeeds even on a machine with an empty Cargo cache:
+Download the packages from the committed `Cargo.lock` now, so that a network problem
+shows up before Template Press changes any files:
 
 ```bash
 cargo fetch --locked

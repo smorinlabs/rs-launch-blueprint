@@ -52,10 +52,12 @@ file = "crates/web/Cargo.toml"
 command = ["python3", "scripts/reset_workspace_version.py", "crates/web/Cargo.toml"]
 expect = 'version = "0.1.0"'
 
-# Cargo.lock is excluded from text rewrites and regenerated offline under the new identity.
+# Cargo.lock is excluded from text rewrites and regenerated under the new identity. Without
+# `--offline`, this also works when Cargo has not downloaded the packages yet. `--workspace` keeps
+# the locked versions of every other package.
 [[regenerate]]
 file = "Cargo.lock"
-command = ["cargo", "update", "--workspace", "--offline"]
+command = ["cargo", "update", "--workspace"]
 env = ["CARGO_HOME", "RUSTUP_HOME"]
 
 # Template-only workflows, governance state, bootstrap skill, acceptance tests,
