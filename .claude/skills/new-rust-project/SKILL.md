@@ -154,7 +154,7 @@ Confirm `git status --short` is empty after `--dry-run`.
 
 ## Step 6 — Apply Template Press clean and rebrand
 
-Apply cleanup and rebranding, regenerate `Cargo.lock` offline, write
+Apply cleanup and rebranding, regenerate `Cargo.lock`, write
 `press/press-receipt.toml`, and remove transient files:
 
 ```bash
