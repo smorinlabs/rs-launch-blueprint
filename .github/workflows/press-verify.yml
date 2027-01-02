@@ -140,6 +140,10 @@ jobs:
         if: ${{ steps.gate.outputs.run == 'true' }}
         run: |
           set -euo pipefail
+          # Rebranding removes this workflow marker. Generated projects keep their fixed release.
+          if [ -f .github/workflows/bootstrap-acceptance.yml ]; then
+            exec uvx --prerelease disallow --from template-press@latest press verify
+          fi
           uv venv --python 3.13 .venv
           uv pip sync --python .venv/bin/python press/requirements.txt
           .venv/bin/press verify

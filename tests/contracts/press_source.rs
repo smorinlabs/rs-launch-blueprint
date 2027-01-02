@@ -184,6 +184,19 @@ fn press_verify_workflow_ships_clean_and_requirements_are_hash_pinned() {
         "press/requirements.txt must carry --hash=sha256: digests (uv pip compile --generate-hashes)"
     );
 
+    let recipe = read_text(&root, "Justfile");
+    let template = recipe
+        .split_once("\npress-verify:\n")
+        .unwrap()
+        .1
+        .split_once("if [ -x .venv/bin/press ]")
+        .unwrap()
+        .0;
+    assert!(template.contains(".github/workflows/bootstrap-acceptance.yml"));
+    assert!(
+        template.contains("uvx --prerelease disallow --from template-press@latest press verify")
+    );
+
     // press-verify.yml carries NO source identity literals so it ships verbatim to children (R15 P3).
     let wf = read_text(&root, ".github/workflows/press-verify.yml");
     for required in [
@@ -191,6 +204,8 @@ fn press_verify_workflow_ships_clean_and_requirements_are_hash_pinned() {
         "runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}",
         "persist-credentials: false",
         "astral-sh/setup-uv@",
+        ".github/workflows/bootstrap-acceptance.yml",
+        "uvx --prerelease disallow --from template-press@latest press verify",
         "press/requirements.txt",
         "press verify",
     ] {
