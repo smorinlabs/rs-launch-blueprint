@@ -194,12 +194,12 @@ gap between `Swatinem/rust-cache` and `Bazel`:
 
 - **`press-verify.yml` (`R15`):** standalone required check verifying Template
   Press drift invariants (with fast-path skip for removed-only and verified
-  `release-please` PRs). Template CI, `just press-verify` in the template and project creation use the latest
-  stable Press release. The generated project uses its hash-pinned
+  `release-please` PRs). Template CI, `just press-verify` in the template and project creation use the newest
+  stable Press release below version 8. The generated project uses its hash-pinned
   `press/requirements.txt` in CI. PyPI has no `template-press` wheel for Windows ARM64.
   On Windows ARM64, install a source build before running `just press-verify`.
-  Use `cargo install --locked template-press-cli` for the template and add
-  `--version 7.1.0` for a project with that fixed version.
+  Use `cargo install --locked template-press-cli --version '<8'` for the template
+  and `--version 7.1.0` for a project with that fixed version.
 - **`dep-audit.yml` (`R13`):** weekly Monday (`05:00 UTC`) `cargo-audit`,
   `cargo-deny`, and OSV-Scanner audit (`weekly-audit`).
 - **`dependency-review.yml` (`F046`):** blocks PRs introducing vulnerable Cargo
@@ -240,9 +240,14 @@ pipeline (`release-please.yml`, `publish.yml`, `release.yml`,
 **OVERRIDE (OV-23)** applies to R15 when creating a project and testing the template.
 
 **Argument:** A fixed generator forces a change to each template after every
-release. Template CI now tests the latest stable version that new projects use.
+release. Template CI now tests the newest stable version below 8, which new projects use.
 Each generation run installs Press once so preview and apply agree.
 
+The limit below 8 exists because `template-press` 8.0.0 is a breaking release
+that this template does not support yet. The template's 8.0.0 update removes it.
+The `uvx` commands pass `--isolated`, which ignores an installed `template-press`
+tool, and `--refresh-package`, which rechecks PyPI instead of trusting uv's cache.
+
 **Options:** Pinning the generator would keep testing an older version.
-Using the latest release in generated projects would change their checks
+Using the newest release in generated projects would change their checks
 without a project change. They keep the hash-pinned requirements instead.

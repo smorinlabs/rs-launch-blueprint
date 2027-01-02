@@ -194,7 +194,7 @@ fn press_verify_workflow_ships_clean_and_requirements_are_hash_pinned() {
         .0;
     assert!(template.contains(".github/workflows/bootstrap-acceptance.yml"));
     assert!(
-        template.contains("uvx --prerelease disallow --from template-press@latest press verify")
+        template.contains("uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press<8' press verify")
     );
 
     // press-verify.yml carries NO source identity literals so it ships verbatim to children (R15 P3).
@@ -205,7 +205,7 @@ fn press_verify_workflow_ships_clean_and_requirements_are_hash_pinned() {
         "persist-credentials: false",
         "astral-sh/setup-uv@",
         ".github/workflows/bootstrap-acceptance.yml",
-        "uvx --prerelease disallow --from template-press@latest press verify",
+        "uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press<8' press verify",
         "press/requirements.txt",
         "press verify",
     ] {
