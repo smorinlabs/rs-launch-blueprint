@@ -196,7 +196,7 @@ gap between `Swatinem/rust-cache` and `Bazel`:
   Press drift invariants (with fast-path skip for removed-only and verified
   `release-please` PRs). PyPI has no `template-press` wheel for Windows ARM64.
   To run `just press-verify` there, first run
-  `cargo install --locked template-press-cli --version 7.0.0`.
+  `cargo install --locked template-press-cli --version 7.1.0`.
 - **`dep-audit.yml` (`R13`):** weekly Monday (`05:00 UTC`) `cargo-audit`,
   `cargo-deny`, and OSV-Scanner audit (`weekly-audit`).
 - **`dependency-review.yml` (`F046`):** blocks PRs introducing vulnerable Cargo
