@@ -191,6 +191,8 @@ fn press_verify_workflow_ships_clean_and_requirements_are_hash_pinned() {
         "runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}",
         "persist-credentials: false",
         "astral-sh/setup-uv@",
+        ".github/workflows/bootstrap-acceptance.yml",
+        "uvx --prerelease disallow --from template-press@latest press verify",
         "press/requirements.txt",
         "press verify",
     ] {

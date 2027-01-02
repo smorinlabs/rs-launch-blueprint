@@ -132,22 +132,26 @@ fn provision_press_bin(root: &Path, scratch: &Path) -> PathBuf {
     );
 
     let python = venv.join("bin/python");
-    let sync_out = Command::new(&uv)
+    // A fresh environment keeps preview, apply and verification on one stable release.
+    let install = Command::new(&uv)
         .args([
             "pip",
-            "sync",
+            "install",
             "--python",
             python.to_str().unwrap(),
-            "press/requirements.txt",
+            "--upgrade",
+            "--prerelease",
+            "disallow",
+            "template-press",
         ])
         .current_dir(root)
         .output()
-        .expect("sync press requirements");
+        .expect("install the latest stable template-press");
     assert!(
-        sync_out.status.success(),
-        "uv pip sync press/requirements.txt failed:\nstdout={}\nstderr={}",
-        String::from_utf8_lossy(&sync_out.stdout),
-        String::from_utf8_lossy(&sync_out.stderr)
+        install.status.success(),
+        "uv pip install template-press failed:\nstdout={}\nstderr={}",
+        String::from_utf8_lossy(&install.stdout),
+        String::from_utf8_lossy(&install.stderr)
     );
 
     let press_bin = venv.join("bin/press");
@@ -155,6 +159,15 @@ fn provision_press_bin(root: &Path, scratch: &Path) -> PathBuf {
         press_bin.is_file(),
         "expected press executable at {}",
         press_bin.display()
+    );
+    let version = Command::new(&press_bin)
+        .arg("--version")
+        .output()
+        .expect("read Press version");
+    assert!(version.status.success());
+    eprintln!(
+        "Creating project with {}",
+        String::from_utf8_lossy(&version.stdout).trim()
     );
     press_bin
 }
@@ -649,7 +662,7 @@ fn bootstrap_skill_and_agents_symlink_match_contract() {
         "cargo fetch --locked",
         "--base main",
         "press/requirements.txt",
-        "template-press==7.1.0",
+        "--upgrade --prerelease disallow template-press",
         "press check-tools",
         "press clean",
         "press rebrand",
@@ -799,7 +812,7 @@ mod live {
     use std::time::{Duration, Instant};
 
     #[test]
-    #[ignore = "live: provisions pinned template-press via uv and runs press verify --json"]
+    #[ignore = "live: provisions the latest stable template-press via uv and runs press verify --json"]
     fn press_verify_passes_hermetically_on_template() {
         let root = repo_root();
         let scratch = TempDir::new("p12-press-verify");
@@ -941,7 +954,7 @@ mod live {
     /// The root crate is named after both `repo_name` and `package_name`, so they must
     /// match. This is a documented limit: press must refuse before it writes anything.
     #[test]
-    #[ignore = "live: provisions pinned template-press via uv and presses a template copy"]
+    #[ignore = "live: provisions the latest stable template-press via uv and presses a template copy"]
     fn press_refuses_a_package_name_that_does_not_match_the_repository() {
         let root = repo_root();
         let git = find_on_path("git").expect("git on PATH");

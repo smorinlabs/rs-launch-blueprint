@@ -194,7 +194,9 @@ gap between `Swatinem/rust-cache` and `Bazel`:
 
 - **`press-verify.yml` (`R15`):** standalone required check verifying Template
   Press drift invariants (with fast-path skip for removed-only and verified
-  `release-please` PRs). PyPI has no `template-press` wheel for Windows ARM64.
+  `release-please` PRs). Template CI and project creation use the latest
+  stable Press release. The generated project uses its hash-pinned
+  `press/requirements.txt` in CI. PyPI has no `template-press` wheel for Windows ARM64.
   To run `just press-verify` there, first run
   `cargo install --locked template-press-cli --version 7.1.0`.
 - **`dep-audit.yml` (`R13`):** weekly Monday (`05:00 UTC`) `cargo-audit`,
@@ -231,3 +233,15 @@ forks without API secrets stay green and never fail:
 Delete any unused AI workflow file to opt out permanently. For the full release
 pipeline (`release-please.yml`, `publish.yml`, `release.yml`,
 `publish-container.yml`), see [Release Process](../RELEASE.md).
+
+### Template Press version selection
+
+**OVERRIDE (OV-23)** applies to R15 when creating a project and testing the template.
+
+**Argument:** A fixed generator forces a change to each template after every
+release. Template CI now tests the latest stable version that new projects use.
+Each generation run installs Press once so preview and apply agree.
+
+**Options:** Pinning the generator would keep testing an older version.
+Using the latest release in generated projects would change their checks
+without a project change. They keep the hash-pinned requirements instead.
