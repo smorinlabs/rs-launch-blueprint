@@ -209,7 +209,7 @@ cargo run --locked -p <repo_name>-web --bin <app_name>-serve
 ```
 
 In a separate check (or by binding an explicit free port such as
-`127.1.0.1:18080`), verify `curl -fsS http://127.1.0.1:18080/healthz` returns
+`127.0.0.1:18080`), verify `curl -fsS http://127.0.0.1:18080/healthz` returns
 HTTP 200 with `"status":"ok"`, then stop the server with `SIGINT`/`SIGTERM`.
 
 ## Step 9 — Commit, push, open initialization PR, and hand off setup
