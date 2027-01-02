@@ -97,7 +97,7 @@ Create an initialization branch off `main` so `main` stays clean for PR review:
 git switch -c chore/initialize-template
 ```
 
-## Step 4 — Fetch Cargo cache and install the latest stable Template Press release
+## Step 4 — Fetch Cargo cache and install the newest stable Template Press release below version 8
 
 Download the packages from the committed `Cargo.lock` now, so that a network problem
 shows up before Template Press changes any files:
@@ -111,7 +111,7 @@ project keeps the hash-pinned `press/requirements.txt` for subsequent CI runs.
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python --upgrade --prerelease disallow template-press
+uv pip install --python .venv/bin/python --upgrade --prerelease disallow 'template-press<8'
 .venv/bin/press --version
 .venv/bin/press check-tools --target .
 ```
@@ -120,11 +120,11 @@ uv pip install --python .venv/bin/python --upgrade --prerelease disallow templat
 [`smorinlabs/template-press-rs`](https://github.com/smorinlabs/template-press-rs).
 PyPI has wheels for macOS and Linux (x86_64 and ARM64), and for Windows x64.
 There is no wheel for Windows ARM64, so `uv pip install` stops there with "no wheels
-with a matching platform tag". On that platform only, build the latest stable release from
+with a matching platform tag". On that platform only, build the newest stable release below version 8 from
 crates.io instead, and run `press` wherever these steps say `.venv/bin/press`:
 
 ```bash
-cargo install --locked template-press-cli
+cargo install --locked template-press-cli --version '<8'
 press --version
 press check-tools --target .
 ```

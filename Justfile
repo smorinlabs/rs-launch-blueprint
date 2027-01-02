@@ -620,7 +620,7 @@ press-verify:
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
     # Match template CI on supported hosts. Windows ARM64 needs a source build.
     if [ -f .github/workflows/bootstrap-acceptance.yml ] && [[ "${OS:-}:${PROCESSOR_ARCHITECTURE:-}" != Windows_NT:ARM64 ]]; then
-        exec uvx --prerelease disallow --from template-press@latest press verify
+        exec uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press<8' press verify
     fi
     if [ -x .venv/bin/press ]; then
         exec .venv/bin/press verify
