@@ -39,7 +39,7 @@ Commits are validated locally by `lefthook` (`committed`) and in CI by
 
 1. Branch from `main` and keep changes focused on a single concern.
 2. Run `just check` locally before opening or updating your PR.
-3. Ensure `ci-ok` and `press-verify` are green before requesting merge.
+3. Ensure all required checks are green before requesting merge.
 4. This repository uses merge commits (squash merges are disabled).
 
 ## Requesting another review

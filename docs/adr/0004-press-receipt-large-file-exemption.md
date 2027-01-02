@@ -20,7 +20,7 @@ Record **`OVERRIDE (OV-20)`**, which supersedes only the "no active entry" basel
 `R14` to allow `press/press-receipt.toml large-file-ok` in `.gitattributes`.
 
 **Argument:** The press receipt is an auditable plain-text TOML control file required by
-`just press-verify` in every stamped child repository, not a binary asset suited for Git LFS.
+Template Press in every stamped child repository, not a binary asset suited for Git LFS.
 Scoping `large-file-ok` strictly to the single exact path `press/press-receipt.toml` and checking
 every introduced `(blob, path)` pair in `scripts/check-large-files.sh` keeps the 1 MiB ceiling
 fail-closed for every other path.
@@ -34,8 +34,7 @@ fail-closed for every other path.
   breaks zero-manual-edit stamping and makes `pre-commit` reject the initial stamped commit.
 - **Raise the global 1 MiB limit in `scripts/check-large-files.sh`:** weakens `R14` across the
   entire tree instead of scoping the exception to the one control file.
-- **Track `press/press-receipt.toml` in Git LFS:** breaks `template-press verify` and offline
-  hash-pinned receipt checks.
+- **Track `press/press-receipt.toml` in Git LFS:** breaks offline receipt checks.
 
 ## Consequences
 

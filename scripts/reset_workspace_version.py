@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reset a workspace Cargo manifest and intra-workspace path dependency pins to 0.1.0.
 
-Invoked by Template Press (`press/press-rules.toml` `[[edit]]` rules) during
+Invoked by Template Press (the template's `[[edit]]` rules) during
 stamping so newly generated repositories always start at `0.1.0` even after the
 blueprint template advances to `0.2.0`, `1.0.0`, or later releases.
 """

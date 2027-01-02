@@ -39,12 +39,14 @@ def _make_fixture(root: Path) -> None:
         root / "Cargo.toml",
         '[workspace]\nmembers = [\n    "crates/core",\n    "crates/cli",\n    "crates/web",\n]\n',
     )
+    # press:template-only start
     _write(
         root / "press/press-rules.toml",
         '[[edit]]\nfile = "crates/cli/Cargo.toml"\nexpect = \'version = "0.1.0"\'\n\n'
         '[[edit]]\nfile = "crates/web/Cargo.toml"\nexpect = \'version = "0.1.0"\'\n\n'
         '[[regenerate]]\nfile = "Cargo.lock"\n',
     )
+    # press:template-only end
     _write(
         root / ".github/dependabot.yml",
         "version: 2\n\n"
@@ -102,11 +104,13 @@ def _make_fixture(root: Path) -> None:
         "## Acceleration\n\n"
         "Live reload for `crates/web` and clippy edit loops.\n",
     )
+    # press:template-only start
     _write(
         root / "press/stubs/readme.md",
         "- `crates/cli/` — command-line binary\n"
         "- `crates/web/` — optional internal Axum HTTP service\n",
     )
+    # press:template-only end
     _write(
         root / ".github/workflows/publish.yml",
         '              "crates/cli/Cargo.toml",\n'
@@ -163,11 +167,13 @@ class RemoveWebCrateTest(unittest.TestCase):
             self.assertNotIn("crates/web", cargo_toml)
             self.assertIn('"crates/cli"', cargo_toml)
 
+            # press:template-only start
             rules = (root / "press/press-rules.toml").read_text(encoding="utf-8")
             self.assertNotIn("crates/web/Cargo.toml", rules)
             self.assertIn("crates/cli/Cargo.toml", rules)
             self.assertIn("[[regenerate]]", rules)
 
+            # press:template-only end
             dependabot = (root / ".github/dependabot.yml").read_text(
                 encoding="utf-8"
             )
@@ -204,10 +210,12 @@ class RemoveWebCrateTest(unittest.TestCase):
             self.assertIn("## Acceleration", readme)
             self.assertIn("Live reload for clippy edit loops.", readme)
 
+            # press:template-only start
             stub_readme = (root / "press/stubs/readme.md").read_text(encoding="utf-8")
             self.assertNotIn("crates/web/", stub_readme)
             self.assertIn("crates/cli/", stub_readme)
 
+            # press:template-only end
             publish_yml = (root / ".github/workflows/publish.yml").read_text(
                 encoding="utf-8"
             )
@@ -313,6 +321,7 @@ class RemoveWebCrateTest(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertTrue((root / "crates/web/Cargo.toml").is_file())
 
+    # press:template-only start
     def test_press_rules_web_edit_preserves_adjacent_table(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -335,5 +344,6 @@ class RemoveWebCrateTest(unittest.TestCase):
             self.assertIn('[[regenerate]]\nfile = "Cargo.lock"\n', rules)
 
 
+    # press:template-only end
 if __name__ == "__main__":
     unittest.main()

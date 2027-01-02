@@ -1,5 +1,6 @@
 # Verify Template Press drift invariants on every PR and push to main (R15).
-# Ships verbatim to stamped child repositories (carries zero source identity literals).
+# Press removes this workflow from a new project. A project made with `press rebrand --keep-press`
+# keeps it verbatim (it carries zero source identity literals).
 name: Press Verify
 
 on:
@@ -140,9 +141,10 @@ jobs:
         if: ${{ steps.gate.outputs.run == 'true' }}
         run: |
           set -euo pipefail
-          # Rebranding removes this workflow marker. Generated projects keep their fixed release.
+          # `press rebrand --keep-press` removes the file named below and keeps this workflow. Such
+          # a project uses its fixed release. The next major version may need template changes.
           if [ -f .github/workflows/bootstrap-acceptance.yml ]; then
-            exec uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press<8' press verify
+            exec uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press>=8,<9' press verify
           fi
           uv venv --python 3.13 .venv
           uv pip sync --python .venv/bin/python press/requirements.txt

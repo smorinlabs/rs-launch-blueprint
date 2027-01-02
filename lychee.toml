@@ -5,7 +5,9 @@ exclude_path = [
     "target",
     "book",
     "clients",
+    # press:template-only start
     "press/stubs",
+    # press:template-only end
     "^(?:\\./)?research(?:/|$)",
     "docs/planning",
     "docs/port",

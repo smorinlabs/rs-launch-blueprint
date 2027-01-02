@@ -23,8 +23,7 @@ Before changing any files:
 3. **Never commit `press/press-answers.toml` or `.venv/`.** Both are
    gitignored transient files; remove them before committing.
 4. **Always commit `press/press-receipt.toml` in the stamped child repository.**
-   The receipt arms `.github/workflows/press-verify.yml` so CI continuously
-   guards against template identity drift.
+   The receipt records the template and the names, and it turns the fork guard off.
 
 ## Step 1 — Gather project identity
 
@@ -81,9 +80,8 @@ cd <repo_name>
 
 (Pass `--public` instead of `--private` when requested.)
 
-Verify this is a fresh, unstamped repository on default branch `main` (both
-`.github/workflows/ci.yml` and `.github/workflows/press-verify.yml` run
-`pull_request` checks targeting `main`; if your organization creates new
+Verify this is a fresh, unstamped repository on default branch `main`
+(`.github/workflows/ci.yml` runs `pull_request` checks targeting `main`; if your organization creates new
 repositories with a different default branch, rename it to `main` first):
 
 ```bash
@@ -97,7 +95,7 @@ Create an initialization branch off `main` so `main` stays clean for PR review:
 git switch -c chore/initialize-template
 ```
 
-## Step 4 — Fetch Cargo cache and install the newest stable Template Press release below version 8
+## Step 4 — Fetch Cargo cache and install the newest stable Template Press 8 release
 
 Download the packages from the committed `Cargo.lock` now, so that a network problem
 shows up before Template Press changes any files:
@@ -106,12 +104,12 @@ shows up before Template Press changes any files:
 cargo fetch --locked
 ```
 
-Use a single environment for preview, rebranding and verification. A new
-project keeps the hash-pinned `press/requirements.txt` for subsequent CI runs.
+Use a single environment for preview and rebranding. The limit below version 9
+exists because the next major version may need template changes.
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python --upgrade --prerelease disallow 'template-press<8'
+uv pip install --python .venv/bin/python --upgrade --prerelease disallow 'template-press>=8,<9'
 .venv/bin/press --version
 .venv/bin/press check-tools --target .
 ```
@@ -120,11 +118,11 @@ uv pip install --python .venv/bin/python --upgrade --prerelease disallow 'templa
 [`smorinlabs/template-press-rs`](https://github.com/smorinlabs/template-press-rs).
 PyPI has wheels for macOS and Linux (x86_64 and ARM64), and for Windows x64.
 There is no wheel for Windows ARM64, so `uv pip install` stops there with "no wheels
-with a matching platform tag". On that platform only, build the newest stable release below version 8 from
+with a matching platform tag". On that platform only, build the newest stable Press 8 release from
 crates.io instead, and run `press` wherever these steps say `.venv/bin/press`:
 
 ```bash
-cargo install --locked template-press-cli --version '<8'
+cargo install --locked template-press-cli --version '>=8,<9'
 press --version
 press check-tools --target .
 ```
@@ -165,8 +163,9 @@ Apply cleanup and rebranding, regenerate `Cargo.lock`, write
 rm -f press/press-answers.toml
 ```
 
-Verify the generated receipt records `verified = true` and the exact target
-identity:
+Press removes itself from the new project: its rules, its stubs, and its check
+are gone, so `press` does not run there again. Verify the generated receipt
+records `verified = true`, `self_removed = true`, and the exact target identity:
 
 ```bash
 cat press/press-receipt.toml
@@ -185,7 +184,6 @@ git diff --cached --check
 just check
 just lib-check
 just check-packaging
-.venv/bin/press verify --target .
 rm -rf .venv
 ```
 
@@ -225,10 +223,10 @@ git push -u origin chore/initialize-template
 gh pr create \
   --base main \
   --title "chore: initialize repository from template" \
-  --body "Stamps the repository with Template Press and verifies \`just check\`, \`just check-packaging\`, and \`press verify\`."
+  --body "Stamps the repository with Template Press and verifies \`just check\` and \`just check-packaging\`."
 ```
 
-Wait for `ci-ok` and `press-verify` to pass on the PR, then hand the user
+Wait for `ci-ok` to pass on the PR, then hand the user
 [`docs/PROJECT_SETUP.md`](../../../docs/PROJECT_SETUP.md) to complete
 human-only repository settings (secrets, branch protection rulesets, crates.io,
 GHCR visibility, GitHub Pages, and Code Scanning setup).

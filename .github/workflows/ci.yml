@@ -1105,7 +1105,10 @@ jobs:
 
   # Always-on aggregate required status check (R12) on `vars.RUNNER_UBUNTU`.
   # Configure branch protection / repository ruleset to require ONLY `ci-ok`
-  # (plus standalone `press-verify`; expected source: GitHub Actions app, integration_id 15368).
+  # (expected source: GitHub Actions app, integration_id 15368).
+  # press:template-only start
+  # The template also requires the standalone check `press-verify`.
+  # press:template-only end
   ci-ok:
     name: ci-ok
     needs:

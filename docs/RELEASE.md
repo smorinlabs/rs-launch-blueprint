@@ -205,11 +205,17 @@ drop either or both front-end crates cleanly:
    `Dockerfile`, `.dockerignore`, `openapi/`, `openapi-to-rust.toml`, `EXAMPLEWEB.md`,
    `.github/workflows/publish-container.yml`, `scripts/publish_container.py`,
    `scripts/sync_generated.py`, and `docs/reference/web-api-reference.md` and update `Cargo.toml`,
-   `press/press-rules.toml`, `.github/dependabot.yml`, `.github/workflows/publish.yml`,
-   `docs/SUMMARY.md`, `EXAMPLECLI.md`, `README.md`, `press/stubs/readme.md`, and
+   `.github/dependabot.yml`, `.github/workflows/publish.yml`,
+   `docs/SUMMARY.md`, `EXAMPLECLI.md`, `README.md`, and
    `scripts/check-packed-artifacts.sh` (`scripts/test_ci_scripts.py` automatically skips
    `SyncGeneratedSpec` when `scripts/sync_generated.py` is absent). Then remove any custom
    `docker-web`/`oasdiff`/web steps from `.github/workflows/ci.yml`, `Justfile`, and contract tests.
+   <!-- press:template-only start -->
+
+   While Template Press is in the repository, the script also updates `press/press-rules.toml`
+   and `press/stubs/readme.md`.
+
+   <!-- press:template-only end -->
 2. **Drop the CLI (`crates/cli`):** remove `crates/cli/`, `"crates/cli"` from `[workspace] members`
    and `default-members`, delete `EXAMPLECLI.md`, `dist-workspace.toml`,
    `.github/workflows/release.yml`, and `ci/expected-packed-*/<repo>-cli.*`, and update
