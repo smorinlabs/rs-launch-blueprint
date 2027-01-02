@@ -283,12 +283,18 @@ fn lychee_config_gitignore_and_workflows_satisfy_r81_and_r82() {
         .iter()
         .filter_map(toml::Value::as_str)
         .collect();
-    for path in ["target", "book", "press/stubs"] {
+    for path in ["target", "book"] {
         assert!(
             excluded.contains(&path),
             "lychee.toml exclude_path missing `{path}`: {excluded:?}"
         );
     }
+    // press:template-only start
+    assert!(
+        excluded.contains(&"press/stubs"),
+        "lychee.toml exclude_path missing `press/stubs`: {excluded:?}"
+    );
+    // press:template-only end
 
     // .gitignore ignores .lycheecache (R82) and /book/ (R81).
     let gitignore = read_text(&root, ".gitignore");

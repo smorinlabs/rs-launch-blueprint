@@ -612,6 +612,7 @@ check-template-receipt:
     fi
     echo "check-template-receipt passed."
 
+# press:template-only start
 # Verify Template Press drift invariants against press/press-source.toml and press/press-rules.toml (R15)
 [group('dev')]
 press-verify:
@@ -620,7 +621,7 @@ press-verify:
     export PATH="${HOME}/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
     # Match template CI on supported hosts. Windows ARM64 needs a source build.
     if [ -f .github/workflows/bootstrap-acceptance.yml ] && [[ "${OS:-}:${PROCESSOR_ARCHITECTURE:-}" != Windows_NT:ARM64 ]]; then
-        exec uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press<8' press verify
+        exec uvx --prerelease disallow --isolated --refresh-package template-press --from 'template-press>=8,<9' press verify
     fi
     if [ -x .venv/bin/press ]; then
         exec .venv/bin/press verify
@@ -642,6 +643,7 @@ press-verify:
     fi
     "${tmpdir}/venv/bin/press" verify
 
+# press:template-only end
 # Scan staged changes and commits ahead of origin/main for secrets with gitleaks (R39)
 [group('dev')]
 [positional-arguments]
@@ -1249,7 +1251,9 @@ ci-local *args:
         echo "  - just check-lockfile"
         echo "  - just check-large-files"
         echo "  - just check-template-receipt"
+        # press:template-only start
         echo "  - just press-verify"
+        # press:template-only end
         echo "  - just check-gitleaks"
         echo "  - just check-committed"
         echo "  - just deny"
@@ -1341,10 +1345,12 @@ ci-local *args:
         hint="${entry#*:}"
         require_cmd "$cmd" "$hint"
     done
+    # press:template-only start
     if ! [ -x .venv/bin/press ] && ! command -v press >/dev/null 2>&1 && ! command -v uv >/dev/null 2>&1; then
         printf '[ci-local] MISSING press / uv -> install uv (https://docs.astral.sh/uv/) for press verify\n' >&2
         missing=$((missing + 1))
     fi
+    # press:template-only end
     if git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null 2>&1; then
         ahead=$(git rev-list --count "origin/main..HEAD")
         if [ "${ahead}" -gt 0 ]; then
@@ -1378,7 +1384,9 @@ ci-local *args:
     just check-lockfile
     just check-large-files
     just check-template-receipt
+    # press:template-only start
     just press-verify
+    # press:template-only end
     just check-gitleaks
     just check-committed
     just deny

@@ -132,7 +132,7 @@ fn provision_press_bin(root: &Path, scratch: &Path) -> PathBuf {
     );
 
     let python = venv.join("bin/python");
-    // A fresh environment keeps preview, apply and verification on one stable release below version 8.
+    // A fresh environment keeps preview and apply on one stable Press 8 release.
     let install = Command::new(&uv)
         .args([
             "pip",
@@ -142,14 +142,14 @@ fn provision_press_bin(root: &Path, scratch: &Path) -> PathBuf {
             "--upgrade",
             "--prerelease",
             "disallow",
-            "template-press<8",
+            "template-press>=8,<9",
         ])
         .current_dir(root)
         .output()
-        .expect("install the newest stable template-press below version 8");
+        .expect("install the newest stable template-press 8");
     assert!(
         install.status.success(),
-        "uv pip install template-press<8 failed:\nstdout={}\nstderr={}",
+        "uv pip install template-press>=8,<9 failed:\nstdout={}\nstderr={}",
         String::from_utf8_lossy(&install.stdout),
         String::from_utf8_lossy(&install.stderr)
     );
@@ -661,12 +661,11 @@ fn bootstrap_skill_and_agents_symlink_match_contract() {
         "gh repo create",
         "cargo fetch --locked",
         "--base main",
-        "press/requirements.txt",
-        "--upgrade --prerelease disallow 'template-press<8'",
+        "--upgrade --prerelease disallow 'template-press>=8,<9'",
         "press check-tools",
         "press clean",
         "press rebrand",
-        "press verify",
+        "self_removed = true",
         "press/press-receipt.toml",
         "docs/PROJECT_SETUP.md",
         "just setup",
@@ -812,7 +811,7 @@ mod live {
     use std::time::{Duration, Instant};
 
     #[test]
-    #[ignore = "live: provisions the newest stable template-press below version 8 via uv and runs press verify --json"]
+    #[ignore = "live: provisions the newest stable template-press 8 via uv and runs press verify --json"]
     fn press_verify_passes_hermetically_on_template() {
         let root = repo_root();
         let scratch = TempDir::new("p12-press-verify");
@@ -954,7 +953,7 @@ mod live {
     /// The root crate is named after both `repo_name` and `package_name`, so they must
     /// match. This is a documented limit: press must refuse before it writes anything.
     #[test]
-    #[ignore = "live: provisions the newest stable template-press below version 8 via uv and presses a template copy"]
+    #[ignore = "live: provisions the newest stable template-press 8 via uv and presses a template copy"]
     fn press_refuses_a_package_name_that_does_not_match_the_repository() {
         let root = repo_root();
         let git = find_on_path("git").expect("git on PATH");
@@ -1073,6 +1072,7 @@ mod live {
         let receipt_doc: toml::Value =
             toml::from_str(&read_text(&child, "press/press-receipt.toml")).expect("parse receipt");
         assert_eq!(receipt_doc["press"]["verified"].as_bool(), Some(true));
+        assert_eq!(receipt_doc["press"]["self_removed"].as_bool(), Some(true));
         assert_eq!(receipt_doc["press"]["to"]["repo_name"].as_str(), Some(repo));
         assert_eq!(receipt_doc["press"]["to"]["app_name"].as_str(), Some(app));
         let new_source: toml::Value = toml::from_str(&read_text(&child, "press/press-source.toml"))
@@ -1107,6 +1107,11 @@ mod live {
             "tests/bootstrap_acceptance.rs",
             "scripts/chain-next.sh",
             "scripts/check-research-tree.sh",
+            ".github/workflows/press-verify.yml",
+            "press/press-rules.toml",
+            "press/requirements.txt",
+            "press/stubs",
+            "tests/contracts/press_verify.rs",
         ] {
             assert!(
                 !child.join(removed).exists(),
@@ -1140,7 +1145,7 @@ mod live {
         ] {
             assert_eq!(
                 read_text(&child, target_rel),
-                read_text(&child, stub_rel),
+                read_text(&root, stub_rel),
                 "reset file `{target_rel}` must match `{stub_rel}`"
             );
         }
@@ -1158,7 +1163,6 @@ mod live {
 
         let target_env = [("CARGO_TARGET_DIR", child_target.to_str().unwrap())];
         run_checked(&child, &just, &["check"], &target_env);
-        run_checked(&child, &press, &["verify", "--target", "."], &[]);
         run_checked(&child, &just, &["check-packaging"], &target_env);
         run_checked(&child, &just, &["lib-check"], &target_env);
 

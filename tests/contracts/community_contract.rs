@@ -162,7 +162,9 @@ fn project_setup_and_post_init_docs_cover_required_human_configuration() {
     let setup_doc = read_text(&root, "docs/PROJECT_SETUP.md");
     for required in [
         "ci-ok",
+        // press:template-only start
         "press-verify",
+        // press:template-only end
         "RELEASE_PLEASE_CLIENT_ID",
         "RELEASE_PLEASE_PRIVATE_KEY",
         "RELEASE_PLEASE_APP_TOKEN",

@@ -8,6 +8,5 @@ bootstrap workflow.
 - **Remaining repository setup:** [`docs/PROJECT_SETUP.md`](../PROJECT_SETUP.md)
 
 The bootstrap skill itself was retired during stamping so it does not trigger
-re-initialization inside this project. To verify that no template identity tokens
-have drifted back into the repository, run `press verify` (also enforced in CI by
-`.github/workflows/press-verify.yml`).
+re-initialization inside this project. Template Press also removed itself: its
+rules, its stubs, and its checks are not part of this project.

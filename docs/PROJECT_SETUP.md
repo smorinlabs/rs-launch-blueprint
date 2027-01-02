@@ -24,7 +24,6 @@ Configure a repository ruleset targeting `main`:
 - Require pull requests before merging.
 - Require status checks to pass before merging:
   - `ci-ok`
-  - `press-verify`
 - Disable squash merges so merge commits and Conventional Commits history remain
   intact for Release Please and `ci.yml` commit linting:
 
@@ -34,6 +33,12 @@ gh api --method PATCH "repos/{owner}/{repo}" \
   -F allow_squash_merge=false \
   -F allow_rebase_merge=false
 ```
+
+<!-- press:template-only start -->
+
+In the template repository, also require the `press-verify` check. A new project does not have it.
+
+<!-- press:template-only end -->
 
 Optional CI repository variables under **Settings -> Secrets and variables ->
 Actions -> Variables**:

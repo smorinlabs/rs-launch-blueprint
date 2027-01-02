@@ -165,7 +165,7 @@ class ClassificationSpec(unittest.TestCase):
             self.assertEqual(plan.packages, ["example-web"])
 
     def test_non_rs_repo_contract_routes_to_ci_contracts(self) -> None:
-        for rel in ("lefthook.yml", "Justfile", "docs/SUMMARY.md", "press/press-rules.toml", ".github/workflows/ci.yml"):
+        for rel in ("lefthook.yml", "Justfile", "docs/SUMMARY.md", "press/press-source.toml", ".github/workflows/ci.yml"):
             plan = test_changed.classify_changes("wt", [rel], None, self.graph)
             self.assertEqual(plan.mode, "targeted", rel)
             self.assertEqual(plan.packages, [], rel)

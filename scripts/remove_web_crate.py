@@ -87,6 +87,7 @@ def _strip_cargo_web_member(text: str) -> str:
     return updated
 
 
+# press:template-only start
 def _strip_press_rules_web_edit(text: str) -> str:
     pattern = re.compile(
         r'\[\[edit\]\]\r?\nfile = "crates/web/Cargo\.toml"\r?\n'
@@ -95,6 +96,7 @@ def _strip_press_rules_web_edit(text: str) -> str:
     return pattern.sub("", text)
 
 
+# press:template-only end
 def _strip_dependabot_docker(text: str) -> str:
     # Remove only the rust-and-images entry under multi-ecosystem-groups:, keeping
     # sibling groups intact and dropping the top-level header only when empty.
@@ -206,6 +208,7 @@ def _strip_readme_web_refs(text: str) -> str:
     return text
 
 
+# press:template-only start
 def _strip_stub_readme_web_line(text: str) -> str:
     return re.sub(
         r"^[ \t]*-[ \t]+`crates/web/`[^\n]*\r?\n",
@@ -215,6 +218,7 @@ def _strip_stub_readme_web_line(text: str) -> str:
     )
 
 
+# press:template-only end
 def _strip_publish_yml_web_manifest(text: str) -> str:
     return re.sub(
         r'^[ \t]*"crates/web/Cargo\.toml",[ \t]*\r?\n',
@@ -280,6 +284,7 @@ def remove_web_crate(root: Path, *, dry_run: bool = False) -> list[str]:
             if (root / "Cargo.toml").is_file()
             else None,
         ),
+        # press:template-only start
         (
             "press/press-rules.toml",
             _strip_press_rules_web_edit(
@@ -288,6 +293,7 @@ def remove_web_crate(root: Path, *, dry_run: bool = False) -> list[str]:
             if (root / "press/press-rules.toml").is_file()
             else None,
         ),
+        # press:template-only end
         (
             ".github/dependabot.yml",
             _strip_dependabot_docker(
@@ -328,6 +334,7 @@ def remove_web_crate(root: Path, *, dry_run: bool = False) -> list[str]:
             if (root / "README.md").is_file()
             else None,
         ),
+        # press:template-only start
         (
             "press/stubs/readme.md",
             _strip_stub_readme_web_line(
@@ -336,6 +343,7 @@ def remove_web_crate(root: Path, *, dry_run: bool = False) -> list[str]:
             if (root / "press/stubs/readme.md").is_file()
             else None,
         ),
+        # press:template-only end
         (
             "scripts/check-packed-artifacts.sh",
             _strip_packed_guard_web_pkg(

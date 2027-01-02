@@ -260,3 +260,27 @@ stub_file = "press/stubs/bootstrap-provenance.md"
 [[reset]]
 file = ".claude/skills/new-rust-project/README.md"
 stub_file = "press/stubs/retired-bootstrap.md"
+
+# Press removes itself from a new project. It deletes these files and cuts the
+# lines between `press:template-only` markers from the files in `blocks`.
+# `press rebrand --keep-press` keeps everything.
+[self_remove]
+files = [
+    ".github/workflows/press-verify.yml",
+    "press/requirements.in",
+    "press/requirements.txt",
+    "tests/contracts/press_verify.rs",
+]
+blocks = [
+    ".github/workflows/ci.yml",
+    "Justfile",
+    "docs/PROJECT_SETUP.md",
+    "docs/RELEASE.md",
+    "docs/tasks/ci-cd-and-security.md",
+    "lychee.toml",
+    "scripts/remove_web_crate.py",
+    "scripts/test_remove_web_crate.py",
+    "tests/contracts/community_contract.rs",
+    "tests/contracts/docs_contract.rs",
+    "tests/contracts/main.rs",
+]
