@@ -36,7 +36,8 @@ gh api --method PATCH "repos/{owner}/{repo}" \
 
 <!-- press:template-only start -->
 
-In the template repository, also require the `press-verify` check. A new project does not have it.
+In the template repository, and in a project made with `press rebrand --keep-press`, also require the
+`press-verify` check. Other new projects do not have it.
 
 <!-- press:template-only end -->
 
