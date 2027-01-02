@@ -99,9 +99,8 @@ git switch -c chore/initialize-template
 
 ## Step 4 — Fetch Cargo cache and provision pinned Template Press (`template-press==7.1.0`)
 
-Pre-populate the local Cargo registry cache from the committed `Cargo.lock` so
-Template Press's offline `cargo update --workspace --offline` regeneration
-succeeds even on a machine with an empty Cargo cache:
+Download the packages from the committed `Cargo.lock` now, so that a network problem
+shows up before Template Press changes any files:
 
 ```bash
 cargo fetch --locked
@@ -155,7 +154,7 @@ Confirm `git status --short` is empty after `--dry-run`.
 
 ## Step 6 — Apply Template Press clean and rebrand
 
-Apply cleanup and rebranding, regenerate `Cargo.lock` offline, write
+Apply cleanup and rebranding, regenerate `Cargo.lock`, write
 `press/press-receipt.toml`, and remove transient files:
 
 ```bash

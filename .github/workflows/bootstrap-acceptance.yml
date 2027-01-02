@@ -107,8 +107,7 @@ jobs:
         uses: ./.github/actions/setup-ci-tools
         with:
           tools: actionlint ast-grep ryl editorconfig-checker lefthook mdbook lychee shellcheck
-      # The press rebuilds Cargo.lock offline, which needs every locked package, not only the
-      # ones this platform compiles.
+      # Do the downloads first, so that a network problem fails here and not in the press.
       - name: Download every locked package
         run: cargo fetch --locked
       - name: Run Template Press and stamped-child bootstrap acceptance suite

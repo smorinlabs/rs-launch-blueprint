@@ -207,6 +207,17 @@ fn press_rules_stubs_and_gitignore_match_p12_contract() {
         .iter()
         .find(|e| e.get("file").and_then(toml::Value::as_str) == Some("Cargo.lock"))
         .expect("[[regenerate]] must rebuild Cargo.lock");
+    // The command runs after files have changed, so it must also work when Cargo has not
+    // downloaded the packages yet (#86).
+    let regen_command: Vec<&str> = cargo_lock_regen
+        .get("command")
+        .and_then(toml::Value::as_array)
+        .expect("Cargo.lock [[regenerate]] must declare a command")
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    assert_eq!(regen_command, ["cargo", "update", "--workspace"]);
+
     let regen_env: Vec<&str> = cargo_lock_regen
         .get("env")
         .and_then(toml::Value::as_array)
