@@ -45,7 +45,9 @@ Collect and confirm all seven Template Press identity fields with the user:
 Validate before continuing:
 
 - `package_name` equals `repo_name` with `-` replaced by `_` and starts with an
-  ASCII letter.
+  ASCII letter. The root crate takes its name from both, so `press rebrand`
+  refuses any other pair before it writes anything. Adding
+  `[identity.cargo_names]` does not change that.
 - `app_name` matches `^[a-z][a-z0-9-]*$` and does not collide with common Rust
   keywords or shell built-ins.
 

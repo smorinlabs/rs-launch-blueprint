@@ -2,29 +2,21 @@
 # Stamps a fresh child repository into a temp dir and verifies `just check`,
 # `press verify`, `just check-packaging`, CLI `--version`, and web `/healthz`.
 # Removed automatically in stamped child repositories via press/press-rules.toml.
+#
+# `press verify` can pass on a template that `press rebrand` cannot press, so this workflow
+# presses real copies, then builds and tests each new project. `bootstrap-acceptance` is the
+# one job to require: it always reports. There is no `paths:` filter, because a workflow that
+# never starts leaves a required check pending forever; `plan` decides whether the heavy jobs
+# are needed.
 name: Bootstrap Acceptance
 
 on:
   schedule:
     - cron: "17 9 * * 1"
   workflow_dispatch:
+  merge_group:
   pull_request:
     branches: [main]
-    paths:
-      - "press/**"
-      - ".claude/skills/new-rust-project/**"
-      - ".agents/skills/new-rust-project/**"
-      - "tests/bootstrap_acceptance.rs"
-      - "tests/contracts/press_source.rs"
-      - "tests/contracts/community_contract.rs"
-      - ".github/workflows/bootstrap-acceptance.yml"
-      - ".github/workflows/press-verify.yml"
-      - ".github/workflows/template-receipt-guard.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "Justfile"
-      - "crates/**"
-      - "src/**"
 
 permissions: {}
 
@@ -37,9 +29,52 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  bootstrap-acceptance:
-    name: bootstrap-acceptance
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--')) }}
+  plan:
+    name: plan
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Skip only when every change adds or edits a regular file in a folder the press
+      # removes. Deletions and symlinks there do break a press.
+      - name: Decide whether the change can affect a press
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        id: decide
+        run: |
+          set -euo pipefail
+          removed='projects|research|docs/port|docs/planning|docs/superpowers|docs/handoffs'
+          run=true
+          if [ "$EVENT_NAME" = "pull_request" ] \
+              && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            changes="$(git diff --raw --no-renames --no-abbrev "${BASE_SHA}...HEAD")"
+            safe="^:(000000|100644) 100644 [0-9a-f]+ [0-9a-f]+ [AM]"$'\t'"(${removed})/"
+            # grep exits 1 only when it ran and found no unsafe change.
+            unsafe=0
+            grep -vE "$safe" <<< "$changes" || unsafe=$?
+            if [ "$unsafe" -eq 1 ]; then
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  press:
+    name: press (${{ matrix.name-set }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Must match NAME_SETS in tests/bootstrap_acceptance.rs.
+        name-set: [same-shape, unrelated, one-word]
     runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -72,16 +107,51 @@ jobs:
         uses: ./.github/actions/setup-ci-tools
         with:
           tools: actionlint ast-grep ryl editorconfig-checker lefthook mdbook lychee shellcheck
+      # The press rebuilds Cargo.lock offline, which needs every locked package, not only the
+      # ones this platform compiles.
+      - name: Download every locked package
+        run: cargo fetch --locked
       - name: Run Template Press and stamped-child bootstrap acceptance suite
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          RSLBP_NAME_SET: ${{ matrix.name-set }}
           RSLBP_BOOTSTRAP_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           set -euo pipefail
-          EXTRA_ARGS=()
-          # Required press-verify.yml already verifies the template on every PR; keep full suite on schedule/dispatch.
-          if [ "${EVENT_NAME}" = "pull_request" ]; then
-            EXTRA_ARGS=(--skip press_verify_passes_hermetically_on_template)
+          TESTS=(live::stamped_child_rebrands_cleanly_and_passes_just_check)
+          # These do not depend on the name set, so one job runs them.
+          if [ "${RSLBP_NAME_SET}" = "same-shape" ]; then
+            TESTS+=(live::press_refuses_a_package_name_that_does_not_match_the_repository)
+            # Required press-verify.yml already verifies the template on every PR.
+            if [ "${EVENT_NAME}" != "pull_request" ]; then
+              TESTS+=(live::press_verify_passes_hermetically_on_template)
+            fi
           fi
-          cargo test --locked --test bootstrap_acceptance -- --ignored --nocapture "${EXTRA_ARGS[@]}"
+          cargo test --locked --test bootstrap_acceptance -- --ignored --exact --nocapture "${TESTS[@]}"
+
+  bootstrap-acceptance:
+    name: bootstrap-acceptance
+    needs: [plan, press]
+    # Without always(), a failed need would skip this job, and GitHub counts a skipped
+    # required check as passed.
+    if: always()
+    runs-on: ${{ vars.RUNNER_UBUNTU || 'ubuntu-slim' }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Report the result
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          RUN: ${{ needs.plan.outputs.run }}
+          PRESS_RESULT: ${{ needs.press.result }}
+        id: gate
+        run: |
+          set -euo pipefail
+          echo "plan: $PLAN_RESULT, press needed: $RUN, press: $PRESS_RESULT" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$PLAN_RESULT/$RUN/$PRESS_RESULT" in
+            success/true/success) echo "PASS: every name set was pressed, built and tested" ;;
+            success/false/skipped) echo "PASS: no change can affect a press" ;;
+            *) echo "FAIL: a real press failed or did not run" >&2; exit 1 ;;
+          esac

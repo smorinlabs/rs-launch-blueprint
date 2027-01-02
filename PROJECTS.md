@@ -67,3 +67,4 @@ Planning system: **Superpowers** — specs/plans live under
 - [~] **P16** — [CI limits and update coverage](projects/P16-ci-limits-and-update-coverage.md) — a time limit on every CI job, and automatic updates for the container images and Rust toolchain
 - [x] **P17** — [Adopt template-press-rs](projects/P17-adopt-template-press-rs-.md) — Switch to Rust template-press v6, then retry press-verify on ubuntu-slim
 - [x] **P18** — [Repair the Doxa launcher](projects/P18-repair-the-doxa-launcher.md) — start with Doxa 3.3.1 again, one attempt per paid submission, and a refusal when Doxa adds an unknown retry
+- [~] **P19** — [Prove real presses in CI](projects/P19-prove-real-presses-in-ci.md) — press, build and test copies with several shapes of names, as a check that is safe to require
